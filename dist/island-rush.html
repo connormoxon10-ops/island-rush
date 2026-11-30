@@ -3969,7 +3969,8 @@ Env.update = function (dt) { Env.t += dt; if (Env.t > (Q.dpr < 1 ? 14 : 7)) { En
 
 function initCarMats() {
   const std = (o) => new THREE.MeshStandardMaterial(o);
-  MAT.carGlass = Env.reg(std({ color: lc(0x0d141b), roughness: 0.05, metalness: 0.9, envMapIntensity: 1.25 }));
+  /* glass, trim, lamps and paint sit a few thousandths of a unit apart: polygon offsets settle which layer wins, so nothing shimmers */
+  MAT.carGlass = Env.reg(std({ color: lc(0x0d141b), roughness: 0.05, metalness: 0.9, envMapIntensity: 1.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   MAT.carTrim = Env.reg(std({ vertexColors: true, roughness: 0.62, metalness: 0.15, envMapIntensity: 0.45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   MAT.carBrake = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.06, 0.05), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   MAT.carHead.polygonOffset = true; MAT.carHead.polygonOffsetFactor = -1; MAT.carHead.polygonOffsetUnits = -2;
@@ -3978,7 +3979,7 @@ function initCarMats() {
   MAT.rim = Env.reg(std({ vertexColors: true, roughness: 0.28, metalness: 0.8, envMapIntensity: 1.1, side: THREE.DoubleSide }));
 }
 function mkPaint(hex, studio, fin) {
-  const m = new THREE.MeshPhysicalMaterial({ color: lc(hex), roughness: 0.45, metalness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.16, vertexColors: true, envMapIntensity: 0.55 });
+  const m = new THREE.MeshPhysicalMaterial({ color: lc(hex), roughness: 0.45, metalness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.16, vertexColors: true, envMapIntensity: 0.55, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   if (fin && fin !== 'gloss') applyFinish(m, fin);
   return Env.reg(m, studio);
 }
