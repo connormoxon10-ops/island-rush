@@ -353,12 +353,13 @@ function setupMirrorRT() {
   MAT.mirror.map = Mirror.rt.texture; MAT.mirror.color.setHex(0xffffff); MAT.mirror.needsUpdate = true;
 }
 function renderMirror() {
-  if (!Mirror.rt || !Q.mirror || Cam.view !== 0 || Foot.on) return;
+  if (!Mirror.rt || !Q.mirror || Cam.view !== 0 || Foot.on || App.mode !== 'play') return;   /* only while driving: the title and cutscenes have no mirror to fill */
   if ((Mirror.n++ % Q.mirror) !== 0) return;
   const c = car; Mirror.cam.position.set(c.x, c.y + 1.3 + CUR.dy, c.z); Mirror.cam.rotation.set(0.02, c.yaw, 0, 'YXZ');
-  Cockpit.group.visible = false; const sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+  /* put the cabin back as it was (it is hidden on the title and in chase views; forcing it on drew the dash and door cards round the car every few frames) */
+  const cv = Cockpit.group.visible; Cockpit.group.visible = false; const sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(Mirror.rt); renderer.render(scene, Mirror.cam); renderer.setRenderTarget(null);
-  renderer.shadowMap.autoUpdate = sa; Cockpit.group.visible = true;
+  renderer.shadowMap.autoUpdate = sa; Cockpit.group.visible = cv;
 }
 
 /* ---------------- camera rig ---------------- */
