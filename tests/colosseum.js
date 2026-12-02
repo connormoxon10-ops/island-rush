@@ -40,7 +40,7 @@ const OUT = process.env.OUT || '', QUALITY = process.env.QUALITY || 'med', W = +
   for (const [w, f] of bouts) {
     await page.evaluate(([w, f]) => { const g = window.__game, C = g.Colo; g.Int.panel(null); C.wpn = w; C.pick = f; C.begin(); window.__st = { hitsOn: 0, hitsBy: 0, blocks: 0, dodges: 0, maxArm: 0, maxLean: 0, t: 0, eHp: C.E.hp, pHp: C.P.hp, rag: false, shots: 0, eMoves: {}, pMoves: {} }; }, [w, f]);
     let res = null;
-    for (let k = 0; k < 140 && !res; k++) {
+    for (let k = 0; k < 460 && !res; k++) {
       res = await page.evaluate(() => {
         const g = window.__game, C = g.Colo, K = g.Keys ? null : null, S = window.__st;
         for (let i = 0; i < 12; i++) {
@@ -64,6 +64,7 @@ const OUT = process.env.OUT || '', QUALITY = process.env.QUALITY || 'med', W = +
       if (!res && OUT && (k === 8 || k === 30)) await shot(w + '_' + f + '_' + k);
     }
     if (OUT) await shot(w + '_' + f + '_end');
+    if (!res) { ok(false, w + ' v ' + f + ': the bout never ended'); continue; }
     const S = res.S;
     console.log('  ' + w + ' v ' + f + ': ' + (res.phase === 'done' ? (res.won ? 'WON' : 'LOST') : 'unfinished') + ' in ' + res.t.toFixed(0) + ' s · hits landed ' + S.hitsOn + ', taken ' + S.hitsBy + ', blocking frames ' + S.blocks + ', dodges ' + S.dodges + ' · your moves ' + Object.keys(S.pMoves).join(' ') + ' · theirs ' + Object.keys(S.eMoves).join(' '));
     ok(res.phase === 'done' && /Victory|Defeated/.test(res.title), w + ' v ' + f + ': the bout ends with ' + (res.won ? 'a victory' : 'a defeat') + ' and the result panel');

@@ -255,7 +255,7 @@ function coloArena(K, rec) {
   K.act(A - 0.8, 0, 1.8, 'Leave the arena', () => Int.leave());
   /* the lanista himself */
   K.person({ x: A - 3.6, z: -4.0, yaw: 0, shirt: 0x6a2a20, pants: 0x3a2a1a, app: { hst: 'bald', beard: true, old: true, fem: false, glasses: false, hat: null }, kind: 'stand', face: true });
-  coloFx(K);
+  coloFx(K); coloTrails(K);
 }
 /* ---------- the crowd: posed Humans baked to plain geometry in two poses, instanced, blended in the vertex shader ---------- */
 function coloCrowdPose(h, up) {
@@ -336,6 +336,27 @@ function coloFx(K) {
   Colo.fx = [];
   for (let i = 0; i < 70; i++) { const m = new THREE.SpriteMaterial({ map: dust, transparent: true, depthWrite: false, color: 0xffffff }); m.__own = true; const s = new THREE.Sprite(m); s.visible = false; K.sc.add(s); Colo.fx.push({ s, t: 0, life: 0, vx: 0, vy: 0, vz: 0, g: 0, add: false }); }
 }
+/* swing trails: a ribbon between the weapon's grip and its point, kept for a few frames through the strike, fading at the tail */
+const CO_TN = 14;
+function coloTrails(K) {
+  Colo.trails = [0, 1].map(() => {
+    const g = new THREE.BufferGeometry(), pos = new Float32Array(CO_TN * 2 * 3), col = new Float32Array(CO_TN * 2 * 3), idx = [];
+    for (let i = 0; i < CO_TN - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); m.__own = true;
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; K.sc.add(mesh); return { mesh, pts: [], k: 0 };
+  });
+}
+const _coT1 = new THREE.Vector3(), _coT2 = new THREE.Vector3();
+Colo.trailStep = function (T, F, dt) {
+  const M = F.mv, on = !F.beast && M && M.hit && F.mt >= M.hit[0] - 0.1 && F.mt <= M.hit[1] + 0.04;
+  if (on) { Cbt.tip(F, _coT1); const h = F.h, hand = M.kick ? h.b.knR : F.mesh ? h.b.handR : (M.keys.some((k) => k[1].aL != null && k[1].aR == null) ? h.b.elL : h.b.elR); hand.updateWorldMatrix(true, false); _coT2.setFromMatrixPosition(hand.matrixWorld); if (F.mesh && !M.kick) _coT2.lerp(_coT1, 0.35); T.pts.unshift([_coT1.x, _coT1.y, _coT1.z, _coT2.x, _coT2.y, _coT2.z]); if (T.pts.length > CO_TN) T.pts.length = CO_TN; T.k = 1; T.c = M.heavy ? [1.0, 0.62, 0.25] : F.mesh ? [0.75, 0.85, 1.0] : [1.0, 0.92, 0.75]; }
+  else { T.k -= dt * 6; if (T.pts.length && T.k <= 0) T.pts.length = 0; }
+  const n = T.pts.length; T.mesh.visible = n > 1; if (n < 2) return;
+  const P = T.mesh.geometry.attributes.position, C = T.mesh.geometry.attributes.color, k = Math.max(0, T.k);
+  for (let i = 0; i < CO_TN; i++) { const q = T.pts[Math.min(i, n - 1)], f = i < n ? (1 - i / (n - 1)) ** 1.5 * k * 0.85 : 0; P.setXYZ(i * 2, q[0], q[1], q[2]); P.setXYZ(i * 2 + 1, q[3], q[4], q[5]); C.setXYZ(i * 2, T.c[0] * f, T.c[1] * f, T.c[2] * f); C.setXYZ(i * 2 + 1, T.c[0] * f * 0.15, T.c[1] * f * 0.15, T.c[2] * f * 0.15); }
+  P.needsUpdate = true; C.needsUpdate = true; T.mesh.geometry.computeBoundingSphere();
+};
 Colo.puff = function (x, y, z, n, kind) {
   for (let i = 0; i < n; i++) {
     const p = Colo.fx.find((q) => q.t >= q.life); if (!p) return; const sp = kind === 'spark';
@@ -393,6 +414,7 @@ Colo.clearFight = function () {
   const E0 = Colo.E; if (E0) { if (E0.beast) { if (E0.m.root.parent) E0.m.root.parent.remove(E0.m.root); } else Human.dispose(E0.h); }
   const P = Colo.P; if (P) Human.dispose(P.h);
   Colo.E = Colo.P = null; Int.busy = null; document.body.classList.remove('coloFight');
+  if (Colo.trails) for (const T of Colo.trails) { T.pts.length = 0; T.mesh.visible = false; }
 };
 Colo.menu = function () {
   if (Colo.phase === 'fight' || Colo.phase === 'intro' || Colo.phase === 'ko') return;
@@ -490,6 +512,7 @@ Colo.poseAll = function (dt, f, r) {
     const sy = Math.sin(F.yaw), cy = Math.cos(F.yaw), fw = F.vx * sy + F.vz * cy, sd = F.vx * cy - F.vz * sy;
     Cbt.pose(F, dt, T, O.x, O.z, fw, sd);
   }
+  if (Colo.trails) { Colo.trailStep(Colo.trails[0], P, dt); Colo.trailStep(Colo.trails[1], E0, dt); }
   for (const fx of Colo.fx) if (fx.t < fx.life) { fx.t += dt; fx.vy -= fx.g * dt; fx.s.position.x += fx.vx * dt; fx.s.position.y += fx.vy * dt; fx.s.position.z += fx.vz * dt; const u = fx.t / fx.life, sz = fx.sz * (fx.kind === 'spark' ? 1 : 1 + u * 2.2); fx.s.scale.set(sz, sz, 1); fx.s.material.opacity = (1 - u) * (fx.kind === 'spark' ? 1 : 0.35); if (fx.t >= fx.life) fx.s.visible = false; }
 };
 /* does A's strike land on B? */
@@ -582,7 +605,7 @@ Colo.beastAI = function (B0, P, dt) {
     const m = B0.mv; B0.mt += dt;
     if (m.lunge && B0.mt >= m.lunge[0] && B0.mt <= m.lunge[1]) { const v = m.lunge[2] / (m.lunge[1] - m.lunge[0]); B0.vx = Math.sin(B0.yaw) * v; B0.vz = Math.cos(B0.yaw) * v; }
     if (m.charge) { if (B0.mt < 0.25) { B0.yaw += angDiff(B0.yaw, toYaw) * Math.min(1, dt * 8); } else { B0.yaw += angDiff(B0.yaw, toYaw) * Math.min(1, dt * 0.7); const v = 10.5; B0.vx = Math.sin(B0.yaw) * v; B0.vz = Math.cos(B0.yaw) * v; if (Math.random() < dt * 10) Colo.puff(B0.x, 0.15, B0.z, 1, 'dust'); } }
-    if (B0.mt >= m.dur) { B0.mv = null; B0.move = null; B0.cd = k === 'bull' ? 1.6 : (m.air ? 1.8 : 0.9) + Math.random() * 0.8; if (m.charge) { B0.vx *= 0.3; B0.vz *= 0.3; } }
+    if (B0.mt >= m.dur) { B0.mv = null; B0.move = null; B0.cd = k === 'bull' ? (m.charge ? 2.6 : 1.2) : (m.air ? 1.8 : 0.9) + Math.random() * 0.8; if (m.charge) { B0.vx *= 0.3; B0.vz *= 0.3; } }
     return;
   }
   B0.yaw += angDiff(B0.yaw, toYaw) * Math.min(1, dt * 4);
@@ -595,9 +618,11 @@ Colo.beastAI = function (B0, P, dt) {
     if (d < 2.4 && B0.cd <= 0) return Colo.beastStart(B0, Math.random() < 0.35 ? 'rear' : 'maul');
     f = d > 2.0 ? 1 : 0; spd = 2.1;
   } else {
-    if (d < 2.3 && B0.cd <= 0) return Colo.beastStart(B0, 'toss');
-    if (d > 7 && B0.cd <= 0 && Math.random() < dt * 1.5) return Colo.beastStart(B0, 'charge');
-    f = d < 9 ? -1 : 0; r = 0.4; spd = 2.8;
+    /* after a charge it stands and paws the sand, winded: your chance. Then it backs off to run at you again */
+    if (B0.cd > 0) { f = 0; r = 0; B0.paw = (B0.paw || 0) + dt; }
+    else if (d < 2.3) return Colo.beastStart(B0, 'toss');
+    else if (d > 5.5 && Math.random() < dt * 2.2) return Colo.beastStart(B0, 'charge');
+    else { f = d < 6.5 ? -1 : 0.3; r = 0.5; spd = 2.4; }
   }
   const sy = Math.sin(B0.yaw), cy = Math.cos(B0.yaw), tvx = (sy * f - cy * r) * spd, tvz = (cy * f + sy * r) * spd;
   B0.vx += (tvx - B0.vx) * Math.min(1, dt * 4); B0.vz += (tvz - B0.vz) * Math.min(1, dt * 4);
