@@ -100,7 +100,7 @@ function initSky() {
   const g = new THREE.SphereGeometry(1, 40, 20);
   MAT.sky = new THREE.ShaderMaterial({ vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { uSunDir: { value: env.sunDir }, uZen: { value: env.zen }, uHor: { value: env.hor }, uSunCol: { value: env.sunCol }, uTime: { value: 0 }, uDay: { value: 1 }, uNight: { value: 0 }, uSpace: { value: 0 }, uHaze: { value: 0 } } });
-  Sky.mesh = new THREE.Mesh(g, MAT.sky); Sky.mesh.scale.setScalar(2000); Sky.mesh.renderOrder = -1000; Sky.mesh.frustumCulled = false; scene.add(Sky.mesh);
+  Sky.mesh = new THREE.Mesh(g, MAT.sky); Sky.mesh.scale.setScalar(2000); Sky.mesh.renderOrder = 1000;   /* after everything solid: it sits at the far plane, so the depth test throws away every covered pixel before its clouds are worked out */ Sky.mesh.frustumCulled = false; scene.add(Sky.mesh);
   MAT.water = new THREE.ShaderMaterial({ vertexShader: WATER_V, fragmentShader: WATER_F, transparent: true, depthWrite: false, fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uNight: { value: 0 }, uDay: { value: 1 }, uSunDir: { value: env.sunDir }, uSunCol: { value: env.sunCol }, uSky: { value: env.hor }, uZen: { value: env.zen },
       uDeep: { value: lc(0x06233f) }, uShallow: { value: lc(0x2fa5a0) } }]) });
@@ -169,9 +169,10 @@ float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fr
 void main(){
   vec2 c=vUv-0.5; float r=length(c*vec2(uRes.x/uRes.y,1.0));
   float blur=uSpeed*0.07; vec3 col=vec3(0.0);
-  for(int i=0;i<6;i++){ float t=float(i)/5.0; float s=1.0-blur*t*smoothstep(0.1,0.75,r);
-    col+=vec3(texture2D(tScene,0.5+c*s*(1.0+uChroma)).r,texture2D(tScene,0.5+c*s).g,texture2D(tScene,0.5+c*s*(1.0-uChroma)).b); }
-  col/=6.0;
+  float nb=0.0;   /* with no speed blur every tap lands in the same place: one is the same picture for a sixth of the fetches */
+  for(int i=0;i<6;i++){ if(i>0 && blur<=0.0) break; float t=float(i)/5.0; float s=1.0-blur*t*smoothstep(0.1,0.75,r);
+    col+=vec3(texture2D(tScene,0.5+c*s*(1.0+uChroma)).r,texture2D(tScene,0.5+c*s).g,texture2D(tScene,0.5+c*s*(1.0-uChroma)).b); nb+=1.0; }
+  col/=nb;
 #ifdef HYPER
   { vec2 px=1.0/uRes; vec3 n_=texture2D(tScene,vUv+vec2(0.0,px.y)).rgb, s_=texture2D(tScene,vUv-vec2(0.0,px.y)).rgb, e_=texture2D(tScene,vUv+vec2(px.x,0.0)).rgb, w_=texture2D(tScene,vUv-vec2(px.x,0.0)).rgb;
     vec3 mn_=min(min(n_,s_),min(e_,w_)), mx_=max(max(n_,s_),max(e_,w_)); vec3 amp_=clamp(min(mn_,2.0-mx_)/max(mx_,1e-3),0.0,1.0);

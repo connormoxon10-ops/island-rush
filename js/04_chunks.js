@@ -194,6 +194,13 @@ function genTownLots(ch, T, gbB, gbP) {
 function gb(x) { return x; }
 
 /* ---------------- chunk build ---------------- */
+/* a built chunk never moves: compose its matrices once and let the per-frame scene update skip them (its children are terrain, roads, props, trees,
+   buildings and signs, all placed at build time; anything that animates lives outside the chunk groups) */
+function chunkFreeze(ch) {
+  const g = ch.group; g.updateMatrix(); g.matrixAutoUpdate = false;
+  for (const o of g.children) { o.updateMatrix(); o.matrixAutoUpdate = false; }
+  g.updateMatrixWorld(true);
+}
 function buildChunk(cx, cz) {
   const key = ckey(cx, cz), x0 = cx * CHUNK, z0 = cz * CHUNK, step = CHUNK / GRID, W = GRID + 3;
   const H = new Float32Array(W * W), D = new Float32Array(W * W), HWd = new Float32Array(W * W);
@@ -400,7 +407,7 @@ const Chunks = {
       for (const [k, ch] of this.map) { const dx = ch.cx - ccx, dz = ch.cz - ccz; if (dx * dx + dz * dz > lim) { this.group.remove(ch.group); ch.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); this.map.delete(k); } }
     }
     let n = 0; const t0 = performance.now();
-    while (this.pending.length && n < budget && performance.now() - t0 < 9) { const p = this.pending.shift(); if (this.map.has(ckey(p.cx, p.cz))) continue; const ch = buildChunk(p.cx, p.cz); this.map.set(ch.key, ch); this.group.add(ch.group); n++; }
+    while (this.pending.length && n < budget && performance.now() - t0 < 9) { const p = this.pending.shift(); if (this.map.has(ckey(p.cx, p.cz))) continue; const ch = buildChunk(p.cx, p.cz); this.map.set(ch.key, ch); this.group.add(ch.group); chunkFreeze(ch); n++; }
     return n;
   },
   get(cx, cz) { return this.map.get(ckey(cx, cz)); }

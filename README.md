@@ -121,6 +121,7 @@ node tests/car_buggy.js   # the Sandviper: model, performance, and as the rally 
 node tests/cars_custom.js   # the hand-built cars: models, front/rear tyres, performance, stability (browser)
 node tests/cutscenes.js   # every court venue, the arrest and the booking room: their people animate on screen (browser)
 node tests/rally_stages.js   # every rally stage as a model: builds, never crosses itself, drivable grades, gates on straights, surfaces
+node tests/perf.js   # where a frame's time goes while driving through town: JS self time by function, every render pass timed, draw calls (browser; QUALITY=, FRAMES=, SYNC=0)
 node tests/island.js        # the bigger island: 14 towns in 14 regions, the coast all round, highways to every town, the volcano and bayous, every new town builds and drives
 node tests/beach.js         # beaches all round the island: sand, umbrellas, loungers, lifeguard towers, people in swimwear lying, sitting, wading; cars knock them over
 node tests/swimwear.js      # beachwear: men and boys in swim trunks, women in bikinis, girls in a swimsuit (checks which parts are cloth and which skin)
