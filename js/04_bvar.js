@@ -23,10 +23,12 @@ const BV_BLADE = { bar: 'BAR', cafe: 'CAFE', diner: 'DINER', books: 'BOOKS', bak
 
 /* ---------- facade textures (256 px = 16 m, four floors of 4 m) ---------- */
 function bvFacade(style) {
-  const S = 256, c = mkCanvas(S, S), g = c.getContext('2d'), ce = mkCanvas(S, S), ge = ce.getContext('2d'), rnd = mulberry32(91 + BV_STYLES.indexOf(style) * 13);
+  /* drawn on a 256 px plan, rendered at 512 px (twice the old detail) */
+  const S = 256, c = mkCanvas(S * 2, S * 2), g = c.getContext('2d'), ce = mkCanvas(S * 2, S * 2), ge = ce.getContext('2d'), rnd = mulberry32(91 + BV_STYLES.indexOf(style) * 13);
+  g.scale(2, 2); ge.scale(2, 2);
   ge.fillStyle = '#000'; ge.fillRect(0, 0, S, S);
-  const litCol = () => (rnd() < 0.8 ? `rgb(255,${190 + rnd() * 50 | 0},${110 + rnd() * 60 | 0})` : 'rgb(170,205,255)');
-  const lit = (x, y, w, h, p) => { if (rnd() < p) { ge.globalAlpha = 0.5 + rnd() * 0.5; ge.fillStyle = litCol(); ge.fillRect(x, y, w, h); ge.globalAlpha = 1; } };
+  const litFill = (y, h) => bvLitFill(ge, y, h, rnd);
+  const lit = (x, y, w, h, p) => { if (rnd() < p) { ge.globalAlpha = 0.35 + rnd() * 0.6; ge.fillStyle = litFill(y, h); ge.fillRect(x, y, w, h); ge.globalAlpha = 1; bvBlinds(ge, x, y, w, h, rnd); } };
   const grad = (x, y, w, h, a, b) => { const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(x, y, w, h); };
   const speckle = (n, lo, span, a) => { for (let i = 0; i < n; i++) { const v = lo + rnd() * span | 0; g.fillStyle = `rgba(${v},${v},${v},${a})`; g.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 10, 2 + rnd() * 10); } };
   const arch = (gg, x, y, w, h) => { gg.beginPath(); gg.moveTo(x, y + h); gg.lineTo(x, y + w / 2); gg.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); gg.lineTo(x + w, y + h); gg.closePath(); gg.fill(); };
@@ -46,7 +48,7 @@ function bvFacade(style) {
       g.fillStyle = '#f2eee6'; arch(g, x - 4, y - 4, w + 8, h + 4); g.fillRect(x - 5, y + h, w + 10, 5);
       const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#7f9ab2'); gr.addColorStop(0.5, '#2e4458'); gr.addColorStop(1, '#1a2836'); g.fillStyle = gr; arch(g, x, y, w, h);
       g.fillStyle = '#eae4da'; g.fillRect(x + w / 2 - 1, y + 2, 2, h - 2); g.fillRect(x, y + 24, w, 2);
-      if (rnd() < 0.5) { ge.globalAlpha = 0.55 + rnd() * 0.45; ge.fillStyle = litCol(); arch(ge, x, y, w, h); ge.globalAlpha = 1; }
+      if (rnd() < 0.5) { ge.globalAlpha = 0.4 + rnd() * 0.55; ge.fillStyle = litFill(y, h); arch(ge, x, y, w, h); ge.globalAlpha = 1; bvBlinds(ge, x, y + w / 2, w, h - w / 2, rnd); }
     }
   } else if (style === 'ribbon') {   /* continuous bands of glass along every floor */
     g.fillStyle = '#e6e4de'; g.fillRect(0, 0, S, S); speckle(400, 140, 90, 0.05);
@@ -74,14 +76,35 @@ function bvFacade(style) {
       g.fillStyle = '#5a3a24'; arch(g, x - 3, y - 3, w + 6, h + 4);
       const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#93aec0'); gr.addColorStop(1, '#22323e'); g.fillStyle = gr; arch(g, x, y, w, h);
       g.fillStyle = '#5a3a24'; g.fillRect(x + w / 2 - 1.5, y, 3, h); g.fillStyle = '#e6dccb'; g.fillRect(x - 5, y + h, w + 10, 4);
-      if (rnd() < 0.5) { ge.globalAlpha = 0.55 + rnd() * 0.45; ge.fillStyle = litCol(); arch(ge, x, y, w, h); ge.globalAlpha = 1; }
+      if (rnd() < 0.5) { ge.globalAlpha = 0.4 + rnd() * 0.55; ge.fillStyle = litFill(y, h); arch(ge, x, y, w, h); ge.globalAlpha = 1; bvBlinds(ge, x, y + w / 2, w, h - w / 2, rnd); }
     }
   }
+  bvGrime(g, S, rnd);
   return [canvasTex(c), canvasTex(ce)];
+}
+/* a lit room seen from outside: brightest under the ceiling light, falling off to the sill; warm, cool white or the blue of a television */
+function bvLitFill(ge, y, h, rnd) {
+  const u = rnd(), col = u < 0.62 ? [255, 196 + rnd() * 40 | 0, 120 + rnd() * 50 | 0] : u < 0.88 ? [235, 238, 255] : [120, 170, 255], gr = ge.createLinearGradient(0, y, 0, y + h), q = (k) => 'rgb(' + col.map((v) => v * k | 0).join(',') + ')';
+  gr.addColorStop(0, q(1)); gr.addColorStop(0.45, q(0.78)); gr.addColorStop(1, q(0.42)); return gr;
+}
+/* some windows have blinds half down, some curtains drawn to the sides */
+function bvBlinds(ge, x, y, w, h, rnd) {
+  const u = rnd(); if (u > 0.55) return;
+  ge.fillStyle = 'rgba(0,0,0,0.55)';
+  if (u < 0.25) { const d = h * (0.2 + rnd() * 0.5); for (let yy = y; yy < y + d; yy += 2) ge.fillRect(x, yy, w, 1); }
+  else { const cw = w * (0.15 + rnd() * 0.2); ge.fillRect(x, y, cw, h); ge.fillRect(x + w - cw, y, cw, h); }
+}
+/* weathering: soft dirt washed down under every ledge, darker toward the ground, faint stains */
+function bvGrime(g, S, rnd) {
+  for (let i = 0; i < 60; i++) { const x = rnd() * S, y = rnd() * S, w = 2 + rnd() * 10, h = 12 + rnd() * 40, gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(30,26,20,0.09)'); gr.addColorStop(1, 'rgba(30,26,20,0)'); g.fillStyle = gr; g.fillRect(x, y, w, h); }
+  for (let r = 0; r < 4; r++) { const y = r * 64 + 58, gr = g.createLinearGradient(0, y - 6, 0, y + 6); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(25,22,18,0.07)'); g.fillStyle = gr; g.fillRect(0, y - 6, S, 6); }
+  for (let i = 0; i < 1400; i++) { const v = 90 + rnd() * 120 | 0; g.fillStyle = `rgba(${v},${v},${v},0.035)`; g.fillRect(rnd() * S, rnd() * S, 0.5 + rnd() * 1.5, 0.5 + rnd() * 1.5); }
 }
 function bvInitMats() {
   MAT.bv = {};
-  for (const s of BV_STYLES) { const [m, e] = bvFacade(s); MAT.bv[s] = new THREE.MeshStandardMaterial({ vertexColors: true, map: m, emissive: new THREE.Color(1, 1, 1), emissiveMap: e, emissiveIntensity: 0, roughness: s === 'glass' ? 0.25 : s === 'brick' ? 0.9 : 0.72, metalness: s === 'glass' ? 0.2 : 0.03 }); }
+  for (const s of BV_STYLES) { const [m, e] = bvFacade(s); MAT.bv[s] = new THREE.MeshStandardMaterial({ vertexColors: true, map: m, emissive: new THREE.Color(1, 1, 1), emissiveMap: e, emissiveIntensity: 0, roughness: s === 'glass' ? 0.16 : s === 'brick' ? 0.92 : s === 'ribbon' ? 0.45 : 0.78, metalness: s === 'glass' ? 0.45 : s === 'ribbon' ? 0.15 : 0.02 }); }
+  /* the glass and ribbon-window towers mirror the sky (the probe in 06_carmodel.js); plaster and brick only a little */
+  for (const s of BV_STYLES) { const m = MAT.bv[s]; m.envMapIntensity = s === 'glass' ? 1.1 : s === 'ribbon' ? 0.7 : 0.25; Env.mats.add(m); }
   MAT.neon = new THREE.MeshBasicMaterial({ vertexColors: true });   /* neon tubes, warning lights and lit shop windows: brighter at night */
   MAT.win = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });   /* the light inside the shop windows, added over the glass at night */
   MAT.halo = new THREE.MeshBasicMaterial({ map: MAT.glow, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -89,8 +112,8 @@ function bvInitMats() {
 /* night: lit windows, neon, the glow around the signs (called every frame from the sky) */
 function bvNight(l) {
   if (!MAT.bv) return;
-  for (const s of BV_STYLES) MAT.bv[s].emissiveIntensity = l * 1.6;
-  MAT.neon.color.setScalar(0.8 + 0.9 * l); MAT.halo.opacity = l * 0.55; MAT.win.color.setScalar(l);
+  for (const s of BV_STYLES) MAT.bv[s].emissiveIntensity = l * 1.35;
+  MAT.neon.color.setScalar(0.8 + 0.9 * l); MAT.halo.opacity = l * 0.55; MAT.win.color.setScalar(l * 0.5);
   for (const m of BV.signMats) m.color.setScalar(1.05 + 0.6 * l);
 }
 

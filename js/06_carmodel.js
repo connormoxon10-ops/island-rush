@@ -34,7 +34,26 @@ Env.refresh = function () {
     if (old) old.dispose();
   } catch (e) { Env.ok = false; }
 };
-Env.update = function (dt) { Env.t += dt; if (Env.t > (Q.dpr < 1 ? 14 : 7)) { Env.t = 0; Env.refresh(); } };
+Env.update = function (dt) {
+  Env.t += dt;
+  if (Q.probe && Env.ok && App.mode !== 'load') { if (Env.t > 0.7) { Env.t = 0; Env.probe(); } return; }
+  if (Env.t > (Q.dpr < 1 ? 14 : 7)) { Env.t = 0; Env.refresh(); }
+};
+/* Hyper: a live reflection probe of the real world round the car (buildings, trees, the street, the sky), so paint and glass mirror
+   what is actually there; rendered small, blurred into a PMREM, refreshed a little over once a second */
+Env.probe = function () {
+  try {
+    if (!Env.cube) { Env.cubeRT = new THREE.WebGLCubeRenderTarget(160, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: false }); Env.cube = new THREE.CubeCamera(0.6, 700, Env.cubeRT); }
+    const f = Fly.on ? Fly.focus : Boat.on ? Boat.focus : car; Env.cube.position.set(f.x, (f.y || 0) + 1.3, f.z);
+    const bv = car.body.visible, cv = Cockpit.group.visible, wv = Weather.group ? Weather.group.visible : false, sa = renderer.shadowMap.autoUpdate;
+    car.body.visible = false; Cockpit.group.visible = false; if (Weather.group) Weather.group.visible = false; renderer.shadowMap.autoUpdate = false;
+    Env.cube.update(renderer, scene);
+    car.body.visible = bv; Cockpit.group.visible = cv; if (Weather.group) Weather.group.visible = wv; renderer.shadowMap.autoUpdate = sa;
+    const rt = Env.pm.fromCubemap(Env.cubeRT.texture), old = Env.rt; Env.rt = rt; Env.tex = rt.texture;
+    for (const m of Env.mats) { const first = !m.envMap; m.envMap = Env.tex; if (first) m.needsUpdate = true; }
+    if (old) old.dispose();
+  } catch (e) { Q.probe = false; }
+};
 
 function initCarMats() {
   const std = (o) => new THREE.MeshStandardMaterial(o);
@@ -48,7 +67,7 @@ function initCarMats() {
   MAT.rim = Env.reg(std({ vertexColors: true, roughness: 0.28, metalness: 0.8, envMapIntensity: 1.1, side: THREE.DoubleSide }));
 }
 function mkPaint(hex, studio, fin) {
-  const m = new THREE.MeshPhysicalMaterial({ color: lc(hex), roughness: 0.45, metalness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.16, vertexColors: true, envMapIntensity: 0.55, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  const m = new THREE.MeshPhysicalMaterial({ color: lc(hex), roughness: 0.4, metalness: 0.32, clearcoat: 1.0, clearcoatRoughness: 0.05, vertexColors: true, envMapIntensity: 0.85, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   if (fin && fin !== 'gloss') applyFinish(m, fin);
   return Env.reg(m, studio);
 }
@@ -738,4 +757,30 @@ const TRAFFIC_DEFS = [
   { name: 'van', p: { a: 1.55, b: 1.45 }, body: { L: 5.0, W: 1.95, H: 0.64, y1: 1.0, C: 0.95, wr: 0.36, y0: 0.3, tw: 0.28, rim: [0.55, 0.56, 0.6], rimStyle: 'steel', boxy: true, noseR: 0.4, hoodDrop: 0.2, deckDrop: 0.0, cab: { cz: -0.5, bd: 2.2, tw: 0.9, td: 1.75, zoff: -0.4, inset: 0.05 }, squareback: true, win: [[0.15, 1.5]], exhaust: 0 } }
 ];
 const CAR_VARIANTS = TRAFFIC_DEFS.map((d) => d.body);
-function buildCarMesh(hex, vi) { return buildCarModel(TRAFFIC_DEFS[vi || 0], hex, { lod: 1 }); }
+function buildCarMesh(hex, vi) { const d = TRAFFIC_DEFS[vi || 0], g = buildCarModel(d, hex, { lod: 1 }); g.add(carContactMesh(d)); return g; }
+/* a soft contact shadow: a blurred dark rounded rectangle on the ground under the body, so cars sit on the road in every quality */
+function carContactTex() {
+  if (MAT.contactTex) return MAT.contactTex;
+  const W = 128, H = 256, c = mkCanvas(W, H), g = c.getContext('2d'), gr = (x0, y0, x1, y1, a) => { g.fillStyle = 'rgba(0,0,0,' + a + ')'; g.fillRect(x0, y0, x1 - x0, y1 - y0); };
+  /* layered rectangles with soft edges: a dense core under the car fading out past the body */
+  for (let k = 0; k < 24; k++) { const t = k / 23, ix = 6 + t * 36, iy = 8 + t * 60; gr(ix, iy, W - ix, H - iy, 0.06 + t * 0.03); }
+  const t = canvasTex(c, false, false); t.anisotropy = 1; return (MAT.contactTex = t);
+}
+function carContactMesh(d) {
+  if (!MAT.contact) MAT.contact = new THREE.MeshBasicMaterial({ map: carContactTex(), color: 0x000000, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+  const S = carSpec(d), m = new THREE.Mesh(new THREE.PlaneGeometry(S.hw * 2 + 0.55, S.hl * 2 + 0.8), MAT.contact);
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.025; m.renderOrder = 2; m.castShadow = m.receiveShadow = false; m.name = 'contact'; return m;
+}
+/* the player's: on the ground under the car, fading as the car leaves it */
+const Contact = { mesh: null, mat: null };
+const _cgs = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
+Contact.update = function () {
+  const c = car, d = CUR; if (!d || !c.body) return;
+  if (!Contact.mesh) { Contact.mat = new THREE.MeshBasicMaterial({ map: carContactTex(), color: 0x000000, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); Contact.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), Contact.mat); Contact.mesh.renderOrder = 2; scene.add(Contact.mesh); }
+  const M = Contact.mesh, S = carSpec(d); groundAt(c.x, c.z, _cgs);
+  /* on the ground the car's own height is the road's; in the air measure down to the terrain (plus the road's 12 cm when over one) */
+  const gh = _cgs.h, up = c.air ? Math.max(0, c.y - gh) : 0, vis = c.body.visible && !isBike(d) && !_cgs.water && up < 3 && scene === Weather.main;
+  M.visible = vis; if (!vis) return;
+  M.position.set(c.x, (c.air ? gh : c.y) + 0.03, c.z); M.rotation.set(-Math.PI / 2, c.yaw, 0, 'YXZ');
+  const k = 1 + up * 0.35; M.scale.set((S.hw * 2 + 0.55) * k, (S.hl * 2 + 0.8) * k, 1); Contact.mat.opacity = 0.85 * (1 - sstep(0, 2.6, up));
+};
