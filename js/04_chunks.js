@@ -234,7 +234,7 @@ function buildChunk(cx, cz) {
 
   /* roads + furniture */
   const gbF = new GB(x0, z0, true); ch.gbF = gbF;
-  const gbHw = new GB(x0, z0, true), gbSt = new GB(x0, z0, true), gbP = new GB(x0, z0, false), gbL = new GB(x0, z0, false), gbPool = new GB(x0, z0, true), gbB = new GB(x0, z0, true);
+  const gbHw = new GB(x0, z0, true), gbSt = new GB(x0, z0, true), gbRd = new GB(x0, z0, true), gbMk = new GB(x0, z0, true), gbP = new GB(x0, z0, false), gbL = new GB(x0, z0, false), gbPool = new GB(x0, z0, true), gbB = new GB(x0, z0, true);
   const list = roadsByChunk.get(key);
   if (list) {
     for (let li = 0; li < list.length; li++) {
@@ -259,8 +259,25 @@ function buildChunk(cx, cz) {
         }
       } else {
         const yo = 0.12 + (r.axis === 'z' ? 0.006 : 0);
-        quad(gbSt, hw + 2.6, yo - 0.04, 0.2, 0.2);
-        quad(gbSt, hw, yo, 0.8, 0.8);
+        /* pavement in world-space slabs, the carriageway with its texture across the street, then the paint: a dashed centre line,
+           parking-lane lines, and at the junction end a stop line and a zebra crossing (nothing is painted inside the junction itself) */
+        const wq = (g, w, yy) => { const A = [p0.x + s0x * w, p0.z + s0z * w], B = [p1.x + s1x * w, p1.z + s1z * w], C = [p1.x - s1x * w, p1.z - s1z * w], D = [p0.x - s0x * w, p0.z - s0z * w];
+          g.quadA([A[0], p0.h + yy, A[1], A[0] / 3, A[1] / 3], [B[0], p1.h + yy, B[1], B[0] / 3, B[1] / 3], [C[0], p1.h + yy, C[1], C[0] / 3, C[1] / 3], [D[0], p0.h + yy, D[1], D[0] / 3, D[1] / 3], 0, 1, 0, 1, 1, 1); };
+        wq(gbSt, hw + 2.6, yo - 0.04);
+        quad(gbRd, hw, yo, 0, 1);
+        if (r.town != null) {
+          const L = r.cum[i + 1] - r.cum[i], jEnd = (i & 1) ? 1 : 0, tx = (p1.x - p0.x) / (L || 1), tz = (p1.z - p0.z) / (L || 1), nx = -tz, nz = tx;
+          const stripe = (a0, a1, c0, c1) => {   /* a painted rectangle: a0..a1 along this half-block from its p0 end, c0..c1 across from the centre */
+            const P = (a, c) => [p0.x + tx * a + nx * c, p0.h + yo + 0.004, p0.z + tz * a + nz * c, (p0.x + tx * a + nx * c) / 2, (p0.z + tz * a + nz * c) / 2];
+            gbMk.quadA(P(a0, c0), P(a1, c0), P(a1, c1), P(a0, c1), 0, 1, 0, 1, 1, 1);
+          };
+          const free0 = jEnd === 0 ? hw + 5.2 : 0, free1 = jEnd === 1 ? L - hw - 5.2 : L;   /* the stretch clear of the junction and its crossing */
+          for (let a = free0 + 0.8; a + 2.6 <= free1; a += 5.6) stripe(a, a + 2.6, -0.09, 0.09);
+          for (const sd of [-1, 1]) stripe(free0, free1, sd * 4.62, sd * 4.5);
+          const jx = jEnd === 0 ? hw + 0.6 : L - hw - 0.6, dir = jEnd === 0 ? 1 : -1;
+          for (let c = -hw + 0.9; c < hw - 0.6; c += 1.1) stripe(jx, jx + dir * 3.4, c, c + 0.55);   /* zebra */
+          stripe(jx + dir * 4.0, jx + dir * 4.45, 0.15, hw - 0.6);   /* stop line, our side */
+        }
         const side = ((i + (r.axis === 'z' ? 1 : 0)) & 1) ? 1 : -1;
         const mx = (p0.x + p1.x) / 2, mz = (p0.z + p1.z) / 2, mh = (p0.h + p1.h) / 2;
         const lx = mx + s0x * (hw + 1.5) * side, lz = mz + s0z * (hw + 1.5) * side;
@@ -338,6 +355,8 @@ function buildChunk(cx, cz) {
   }
   if (gbHw.count) { const m = gbHw.mesh(MAT.hw, false, true); ch.group.add(m); }
   if (gbSt.count) { const m = gbSt.mesh(MAT.st, false, true); ch.group.add(m); }
+  if (gbRd.count) { const m = gbRd.mesh(MAT.road, false, true); ch.group.add(m); }
+  if (gbMk.count) { const m = gbMk.mesh(MAT.mark, false, true); m.renderOrder = 1; ch.group.add(m); }
   if (gbP.count) { const m = gbP.mesh(MAT.prop, true, true); ch.group.add(m); }
   if (gbF.count) { const m = gbF.mesh(MAT.foliage, true, true); ch.group.add(m); }
   if (gbB.count) { const m = gbB.mesh(MAT.build, true, true); ch.group.add(m); }
