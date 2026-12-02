@@ -36,8 +36,8 @@ const BLD_NAMES = {
   resto: [['The Salty Crab', 'Dockside Fish & Chips'], ['Cantina Roja'], ['Harvest Table'], ['Tiki Shack', 'Coral Grill'], ['Fondue Haus'], ['Lakeside Grill'], ['Kaito Sushi', 'Bistro Lumière']],
   clothes: [['Deckhand Outfitters'], ['Trail & Turquoise'], ['Barnyard Threads'], ['Sun & Sand Boutique'], ['Peak Outfitters'], ['Timberline Wear'], ['Maison Fairhaven', 'Uptown Threads']]
 };
-const BLD_ICO = { casino: ['🎰', 0xff3ad8], bank: ['🏦', 0x3fbf6a], reserve: ['🏦', 0xffd23a], apts: ['🏢', 0x8aa8ff], gym: ['🏋', 0xff7a3a], pool: ['🏊', 0x3ac8ff], dealer: ['🚗', 0xff4a6a], kitlab: ['🔧', 0x4be08a], jail: ['⛓', 0x9a9aa6], resto: ['🍽', 0xffb23a], clothes: ['👕', 0xd07aff] };
-const BLD_SUB = { casino: 'Casino · slots, roulette, blackjack', bank: 'Bank', reserve: 'Bank · the island’s main vault', apts: 'Apartments · rooms for sale', gym: 'Gym', pool: 'Indoor pool', dealer: 'Car dealership', kitlab: 'Custom car workshop · build your own car', jail: 'County jail & police', resto: 'Restaurant', clothes: 'Clothing' };
+const BLD_ICO = { colosseum: ['🏛', 0xe0a840], casino: ['🎰', 0xff3ad8], bank: ['🏦', 0x3fbf6a], reserve: ['🏦', 0xffd23a], apts: ['🏢', 0x8aa8ff], gym: ['🏋', 0xff7a3a], pool: ['🏊', 0x3ac8ff], dealer: ['🚗', 0xff4a6a], kitlab: ['🔧', 0x4be08a], jail: ['⛓', 0x9a9aa6], resto: ['🍽', 0xffb23a], clothes: ['👕', 0xd07aff] };
+const BLD_SUB = { colosseum: 'Arena · fight for the crowd', casino: 'Casino · slots, roulette, blackjack', bank: 'Bank', reserve: 'Bank · the island’s main vault', apts: 'Apartments · rooms for sale', gym: 'Gym', pool: 'Indoor pool', dealer: 'Car dealership', kitlab: 'Custom car workshop · build your own car', jail: 'County jail & police', resto: 'Restaurant', clothes: 'Clothing' };
 /* generic kinds: name lists, signs */
 const BLD_GEN = {
   office: { names: ['Harbourview House', 'Atlas Building', 'One Market Place', 'Sterling Tower', 'Northgate Plaza', 'Corwin & Vale', 'The Exchange', 'Pinnacle House'], sub: 'Offices', sign: false },
@@ -65,8 +65,9 @@ const BLD_SHOPMIX = { harbor: ['cafe', 'store', 'bar', 'hardware', 'diner', 'lau
 Bld.plan = function (T) {
   if (Bld.plans.has(T.id)) return Bld.plans.get(T.id);
   const ti = Math.max(0, towns.indexOf(T)), list = BLD_SPECIAL[ti % BLD_SPECIAL.length], cand = [];
+  if (Colo.isTown(T)) Bld.sites.push(Colo.site(T));
   for (let i = 0; i < T.N; i++) for (let j = 0; j < T.N; j++) {
-    const dn = Math.max(Math.abs(i + 0.5 - T.N / 2), Math.abs(j + 0.5 - T.N / 2)); if (dn >= 2 || Home.isBlock(T, i, j)) continue;
+    const dn = Math.max(Math.abs(i + 0.5 - T.N / 2), Math.abs(j + 0.5 - T.N / 2)); if (dn >= 2 || Home.isBlock(T, i, j) || Colo.block(T, i, j)) continue;
     for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { if ((i === SHOP_I && j === SHOP_J) || (i === VEN_I && j === VEN_J && b === 0)) continue; cand.push({ i, j, a, b, dn, h: ihash(T.id * 71 + i * 7 + a, j * 13 + b, 99) }); }
   }
   cand.sort((p, q) => (p.dn < 1) - (q.dn < 1) || p.h - q.h);   /* the middle ring first (shorter buildings), the downtown towers last */

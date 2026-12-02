@@ -141,6 +141,9 @@ node tests/casino.js        # the casino: two of them, slots, roulette and black
 node tests/volcano.js       # Mount Cinder and the Eruption Escape
 node tests/cockpit.js       # the car cabin: sculpted, one of four looks per car
 node tests/gym.js          # gym workouts: every machine animated, quick-time events (timing, mash, keys, A/D), fitness, the spotter
+node tests/colosseum.js    # the colosseum: the building and its door, the arena and crowd, the lanista's menu, four bouts (hits, blocks, dodges, KOs), parry/block/dodge mechanics
+node tests/street_fight.js # street fighting on the combat engine: jab-cross-hook combos, heavies, kicks, hit reactions, people fighting back, blending back to walking
+QUALITY=hyper OUT=dir node tests/colo_shots.js   # pictures of the colosseum outside and of fights caught mid-move
 node tests/wildlife.js      # wildlife: every kind, the right ones in each region, they scatter, a cow dents the car, an elephant stops it, gulls fly
 node tests/buildings.js     # building variety: facade styles, footprints and heights, tower shapes and crowns, neon/board/plate signs, blade and OPEN signs, night glow
 ```

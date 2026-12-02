@@ -825,6 +825,7 @@ function loadSave() {
       if (s.dune && typeof s.dune === 'object') save.dune = { races: s.dune.races | 0, wins: s.dune.wins | 0, best: +s.dune.best || 0 };
       KIT.load(s.kit);
       if (s.vit && typeof s.vit === 'object') save.vit = { hp: clamp(+s.vit.hp || 100, 0, 100), food: clamp(isFinite(+s.vit.food) ? +s.vit.food : 100, 0, 100), water: clamp(isFinite(+s.vit.water) ? +s.vit.water : 100, 0, 100), drunk: clamp(+s.vit.drunk || 0, 0, 100) };
+      if (s.colo && typeof s.colo === 'object') { const c = s.colo, w = {}; if (c.wins && typeof c.wins === 'object') for (const k of Object.keys(c.wins).slice(0, 32)) if (/^[a-z]{2,12}$/.test(k)) w[k] = Math.max(0, c.wins[k] | 0); save.colo = { wins: w, fights: Math.max(0, c.fights | 0), won: Math.max(0, c.won | 0), fame: Math.max(0, c.fame | 0), earned: Math.max(0, +c.earned || 0), best: clamp(c.best | 0, 0, 5) }; }
       if (s.casino && typeof s.casino === 'object') save.casino = { won: Math.max(0, +s.casino.won || 0), lost: Math.max(0, +s.casino.lost || 0), plays: Math.max(0, s.casino.plays | 0), best: Math.max(0, +s.casino.best || 0) };
       save.car = (s.car && (save.owned[s.car] || (save.jack && save.jack.id === s.car))) ? s.car : save.heist.prev && save.owned[save.heist.prev] ? save.heist.prev : 'rook';
       if (s.story && typeof s.story === 'object') { const q = s.story, ob = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.assign({}, o) : {}); save.story = { ch: clamp(q.ch | 0, 0, 99), st: clamp(q.st | 0, 0, 99), base: ob(q.base), fin: q.fin ? 1 : 0, f: ob(q.f), sq: ob(q.sq), met: ob(q.met), track: typeof q.track === 'string' ? q.track : null, said: Array.isArray(q.said) ? q.said.slice(-40).map(String) : [],
@@ -2144,6 +2145,7 @@ function genTownLots(ch, T, gbB, gbP) {
       if (Shop.lot(T, i, j, a, b)) { Shop.build(ch, Shop.sites[ri], gbB, gbP); continue; }
       if (Ven.lot(T, i, j, a, b)) { Ven.build(ch, Ven.sites[ri], gbB, gbP); continue; }
       if (Ven.clubLot(T, i, j, a, b)) { Ven.buildClub(ch, Ven.clubs[ri], gbB, gbP); continue; }
+      if (Colo.lot(T, i, j)) { if (a === 0 && b === 0) Colo.build(ch, T, gbP); continue; }   /* the colosseum fills the whole block (08_int_zcolo.js) */
       const r = mulberry32((ihash(T.id * 977 + i * 31 + a, j * 57 + b, 11) * 4294967296) >>> 0);   /* (each lot its own seed: ihash is a fraction, mulberry32 wants an integer) */
       const uo = ((r() * 4) | 0) * 0.25, vo = ((r() * 4) | 0) * 0.25;
       if (dn < 1) {
@@ -8239,6 +8241,284 @@ Boat.drawFullIcons = function (g, k) {
   }
 };
 
+/* ---- js/07_combat.js ---- */
+/* ================= COMBAT: fluid, physical fighting for the game's Humans =================
+   A fighter is a Human (06_human.js) driven through 25 pose channels (shoulders, elbows, forearm twist, wrists, the lean, twist and side-bend of
+   the trunk, the hips, thighs, knees, the head) instead of bone by bone. Every frame a TARGET pose is built in layers:
+     stance     the weapon's guard (fists high, a blade cocked, a spear levelled, a hammer across the body), breathing and a slow weight shift;
+     footwork   a step cycle driven by the fighter's real velocity: forward, back and sideways, knees lifting, the hips bobbing over the feet;
+     move       the attack, kick, dodge, block or reaction being played: keyframes on some channels, eased, with the trunk winding up before the arm
+                and following through after it;
+     look       the head and eyes stay on the opponent whatever the body does.
+   The body then CHASES that target through damped springs (each channel its own stiffness: legs quick, trunk heavy, arms snappy, a strike's keys
+   stiffer still), so motion overshoots and settles like muscle instead of snapping between poses. Hits add impulses straight into the springs:
+   the head snaps, the trunk recoils, the knees give. Knockouts hand the body to the ragdoll.
+   Moves carry their own hit window, reach, arc, damage, poise damage, knockback, lunge and stamina cost; weapons carry their move lists.
+   Used by the colosseum (08_int_zcolo.js). */
+const CB_CH = ['aL', 'aR', 'sL', 'sR', 'eL', 'eR', 'tL', 'tR', 'wL', 'wR', 'yL', 'yR', 'lean', 'twist', 'roll', 'hipY', 'thL', 'thR', 'kL', 'kR', 'lsL', 'lsR', 'crouch', 'hy', 'hp'];
+const CBI = {}; CB_CH.forEach((n, i) => { CBI[n] = i; });
+const CBN = CB_CH.length;
+/* spring frequency (Hz) and damping per channel: arms snappy and a little springy, the trunk heavier, legs quick, the head steady */
+const CB_HZ = [6.5, 6.5, 6, 6, 7, 7, 6, 6, 7, 7, 5, 5, 3.6, 4.2, 3.6, 4, 7.5, 7.5, 8, 8, 6, 6, 4.5, 5, 5];
+const CB_Z = [0.55, 0.55, 0.6, 0.6, 0.55, 0.55, 0.65, 0.65, 0.6, 0.6, 0.7, 0.7, 0.62, 0.58, 0.62, 0.66, 0.72, 0.72, 0.7, 0.7, 0.7, 0.7, 0.68, 0.8, 0.8];
+const CB_REST = { aL: 0.06, aR: 0.06, sL: 0.06, sR: 0.06, eL: 0.2, eR: 0.2, kL: 0.04, kR: 0.04 };
+function cbPose(o, base) { const P = base ? Float32Array.from(base) : new Float32Array(CBN); if (!base) for (const k in CB_REST) P[CBI[k]] = CB_REST[k]; for (const k in o) P[CBI[k]] = o[k]; return P; }
+
+/* ---------- weapons: how each is held, how far it reaches, what it does ---------- */
+const CB_GUARD = {
+  fists: cbPose({ aL: 0.78, eL: 2.05, sL: 0.12, tL: 0.55, wL: 0.15, aR: 0.62, eR: 2.2, sR: 0.14, tR: -0.55, wR: 0.15, lean: 0.12, twist: -0.28, thL: 0.32, thR: -0.2, kL: 0.36, kR: 0.32, hp: -0.12, lsL: 0.05, lsR: 0.08 }),
+  sword: cbPose({ aL: 0.6, eL: 1.75, sL: 0.18, tL: 0.6, aR: 0.55, eR: 1.3, sR: 0.08, tR: -0.15, wR: 0.35, lean: 0.1, twist: -0.32, thL: 0.32, thR: -0.24, kL: 0.36, kR: 0.32, hp: -0.06, lsL: 0.05, lsR: 0.08 }),
+  shield: cbPose({ aL: 0.95, eL: 1.55, sL: 0.08, tL: 1.1, aR: 0.4, eR: 1.65, sR: 0.28, tR: 0.0, wR: 0.55, lean: 0.14, twist: -0.12, thL: 0.36, thR: -0.25, kL: 0.4, kR: 0.34, hp: -0.06, lsL: 0.06, lsR: 0.1 }),
+  axe: cbPose({ aL: 0.6, eL: 1.7, sL: 0.2, tL: 0.6, aR: 0.95, eR: 1.6, sR: 0.25, tR: -0.1, wR: 0.5, lean: 0.12, twist: -0.3, thL: 0.32, thR: -0.24, kL: 0.38, kR: 0.33, hp: -0.06, lsL: 0.05, lsR: 0.08 }),
+  spear: cbPose({ aL: 0.95, eL: 0.7, sL: -0.05, tL: 0.95, aR: 0.28, eR: 1.45, sR: 0.3, tR: 0.0, wR: 0.15, lean: 0.16, twist: -0.6, thL: 0.38, thR: -0.3, kL: 0.4, kR: 0.34, hp: -0.04, lsL: 0.04, lsR: 0.1 }),
+  hammer: cbPose({ aL: 0.85, eL: 1.15, sL: -0.45, tL: 0.6, aR: 0.55, eR: 1.3, sR: -0.25, tR: 0.2, wR: 0.4, lean: 0.14, twist: -0.4, thL: 0.34, thR: -0.26, kL: 0.4, kR: 0.34, hp: -0.04, lsL: 0.06, lsR: 0.1 })
+};
+/* moves: dur (s), keys [[t, {channel: value}]], hit [t0, t1], reach (m from the body), arc (half-angle), dmg, poise, kb (knockback m/s), st (stamina),
+   lunge [t0, t1, metres], spin (turns), heavy (breaks a guard), next (the move a second press chains into) and when (from what time it may). */
+const CB_MOVES = {
+  /* fists */
+  jab: { dur: 0.36, keys: [[0.07, { aL: 1.5, eL: 0.12, sL: 0.02, tL: 0.15, wL: 0, twist: 0.12, lean: 0.2, hy: -0.15 }], [0.17, { aL: 1.45, eL: 0.18 }]], hit: [0.06, 0.15], reach: 1.2, arc: 0.7, dmg: 6, poise: 9, kb: 1.0, st: 6, lunge: [0.0, 0.1, 0.22], stiff: 2.2, next: 'cross', when: 0.16, snd: 'jab' },
+  cross: { dur: 0.42, keys: [[0.04, { twist: -0.45, aR: 0.55, eR: 2.1 }], [0.13, { aR: 1.55, eR: 0.08, sR: 0.0, tR: -0.15, twist: 0.5, lean: 0.3, thR: -0.42, kR: 0.14, hipY: 0.25 }], [0.24, { aR: 1.45, eR: 0.15 }]], hit: [0.1, 0.19], reach: 1.3, arc: 0.6, dmg: 9, poise: 14, kb: 1.4, st: 8, lunge: [0.04, 0.14, 0.3], stiff: 2.2, next: 'hook', when: 0.2, snd: 'cross' },
+  hook: { dur: 0.5, keys: [[0.09, { aL: 0.85, eL: 1.65, sL: 1.0, tL: 0.0, twist: 0.38, lean: 0.06 }], [0.21, { aL: 1.35, eL: 1.5, sL: 0.15, tL: 0.3, twist: -0.75, lean: 0.2, hipY: -0.3, kL: 0.5 }], [0.32, { aL: 1.15, eL: 1.6, sL: -0.2, twist: -0.85 }]], hit: [0.17, 0.27], reach: 1.15, arc: 1.2, dmg: 11, poise: 18, kb: 1.6, st: 10, lunge: [0.08, 0.2, 0.2], stiff: 1.9, next: 'jab', when: 0.32, snd: 'hook' },
+  upper: { dur: 0.64, keys: [[0.16, { aR: 0.2, eR: 2.25, sR: 0.1, crouch: 0.14, lean: 0.32, twist: -0.35, kL: 0.6, kR: 0.6 }], [0.31, { aR: 1.95, eR: 1.6, sR: 0.0, tR: -0.4, crouch: -0.04, lean: -0.08, twist: 0.38, hp: -0.25, kL: 0.15, kR: 0.15 }], [0.44, { aR: 2.1, eR: 1.5 }]], hit: [0.27, 0.38], reach: 1.15, arc: 0.7, dmg: 18, poise: 40, kb: 3.2, st: 16, lunge: [0.12, 0.3, 0.35], stiff: 1.8, heavy: 1, launch: 1, snd: 'heavy' },
+  haymaker: { dur: 0.78, keys: [[0.24, { aR: 1.3, eR: 1.3, sR: 1.3, twist: 0.75, lean: -0.1, crouch: 0.05, thR: -0.3 }], [0.42, { aR: 1.5, eR: 0.5, sR: -0.4, twist: -0.95, lean: 0.35, hipY: 0.45, thL: 0.55, kL: 0.6 }], [0.56, { aR: 1.2, sR: -0.7, twist: -1.0 }]], hit: [0.36, 0.48], reach: 1.35, arc: 1.3, dmg: 22, poise: 50, kb: 4, st: 18, lunge: [0.25, 0.42, 0.45], stiff: 1.6, heavy: 1, snd: 'heavy' },
+  fkick: { dur: 0.62, keys: [[0.14, { thR: 1.15, kR: 1.95, lean: -0.12, crouch: 0.02, aL: 0.95, aR: 0.8 }], [0.27, { thR: 1.5, kR: 0.12, lean: -0.32, hipY: 0.2, crouch: -0.02 }], [0.4, { thR: 1.0, kR: 1.4 }]], hit: [0.23, 0.35], reach: 1.5, arc: 0.6, dmg: 10, poise: 55, kb: 5.5, st: 12, lunge: [0.1, 0.25, 0.25], stiff: 1.9, kick: 1, guardBreak: 1, snd: 'kick' },
+  rkick: { dur: 0.78, keys: [[0.18, { thR: 0.9, kR: 2.0, lsR: 0.9, twist: 0.4, lean: -0.2, hipY: 0.6 }], [0.34, { thR: 1.1, kR: 0.25, lsR: 1.35, twist: -0.6, lean: -0.42, hipY: -0.5, roll: 0.35 }], [0.5, { thR: 0.5, kR: 1.2, lsR: 0.4 }]], hit: [0.28, 0.42], reach: 1.6, arc: 1.1, dmg: 16, poise: 45, kb: 4, st: 16, stiff: 1.7, kick: 1, heavy: 1, snd: 'kick' },
+  /* one-handed blades: the sword and the axe */
+  slash1: { dur: 0.52, keys: [[0.13, { aR: 2.55, sR: 0.75, eR: 1.45, tR: 0.35, wR: 0.7, twist: 0.6, lean: -0.05 }], [0.27, { aR: 1.1, sR: -0.55, eR: 0.35, tR: -0.35, wR: -0.25, twist: -0.7, lean: 0.27, thL: 0.55, kL: 0.6, hipY: -0.2 }], [0.4, { aR: 0.65, sR: -0.7, eR: 0.55, twist: -0.8 }]], hit: [0.2, 0.31], reach: 1.85, arc: 1.3, dmg: 14, poise: 18, kb: 1.4, st: 10, lunge: [0.12, 0.26, 0.35], stiff: 1.9, next: 'slash2', when: 0.34, blade: 1, snd: 'blade' },
+  slash2: { dur: 0.52, keys: [[0.12, { aR: 1.0, sR: -0.85, eR: 1.65, tR: -0.7, wR: 0.3, twist: -0.75, lean: 0.05 }], [0.26, { aR: 1.65, sR: 0.95, eR: 0.25, tR: 0.45, wR: 0.0, twist: 0.55, lean: 0.22, thL: 0.5, kL: 0.55, hipY: 0.2 }], [0.4, { aR: 1.25, sR: 1.15, twist: 0.65 }]], hit: [0.19, 0.3], reach: 1.85, arc: 1.3, dmg: 14, poise: 18, kb: 1.4, st: 10, lunge: [0.1, 0.24, 0.3], stiff: 1.9, next: 'thrust', when: 0.34, blade: 1, snd: 'blade' },
+  thrust: { dur: 0.5, keys: [[0.14, { aR: 0.55, eR: 2.15, sR: 0.35, tR: 0.0, wR: 0.1, twist: 0.35, lean: -0.06, crouch: 0.04 }], [0.25, { aR: 1.52, eR: 0.04, sR: 0.04, wR: -0.05, twist: -0.6, lean: 0.38, thL: 0.65, kL: 0.75, thR: -0.55, kR: 0.2, crouch: 0.1 }], [0.36, { aR: 1.45, eR: 0.1 }]], hit: [0.2, 0.3], reach: 2.0, arc: 0.45, dmg: 13, poise: 14, kb: 1.6, st: 10, lunge: [0.14, 0.26, 0.65], stiff: 2.1, next: 'slash1', when: 0.34, blade: 1, snd: 'blade' },
+  overhead: { dur: 0.86, keys: [[0.3, { aR: 3.0, eR: 1.25, sR: 0.2, tR: 0.0, wR: 0.85, aL: 2.4, eL: 1.2, lean: -0.22, twist: 0.2, crouch: -0.04 }], [0.46, { aR: 1.05, eR: 0.2, wR: -0.45, aL: 0.9, eL: 0.6, lean: 0.5, crouch: 0.18, thL: 0.62, kL: 0.85, thR: -0.4 }], [0.6, { aR: 0.75, eR: 0.35, lean: 0.48 }]], hit: [0.41, 0.53], reach: 1.95, arc: 0.8, dmg: 30, poise: 60, kb: 2, st: 20, lunge: [0.3, 0.46, 0.45], stiff: 1.6, heavy: 1, shake: 1, blade: 1, snd: 'heavyBlade' },
+  spin: { dur: 1.0, keys: [[0.22, { aR: 1.4, sR: 1.25, eR: 0.3, wR: 0.2, twist: 0.7, crouch: 0.08, lean: 0.05, aL: 0.9, sL: 0.9 }], [0.6, { aR: 1.45, sR: 1.3, eR: 0.2, twist: -0.3, crouch: 0.12 }], [0.78, { aR: 0.9, sR: 0.6, twist: -0.4 }]], hit: [0.28, 0.62], reach: 2.15, arc: 3.2, dmg: 24, poise: 45, kb: 3, st: 22, spin: [0.24, 0.66, 1], lunge: [0.24, 0.62, 0.6], stiff: 1.6, heavy: 1, blade: 1, snd: 'heavyBlade' },
+  bash: { dur: 0.56, keys: [[0.12, { aL: 0.6, eL: 1.9, twist: -0.45, lean: 0.0 }], [0.24, { aL: 1.3, eL: 0.9, sL: 0.2, twist: 0.35, lean: 0.38, thL: 0.6, kL: 0.65, crouch: 0.08 }], [0.36, { aL: 1.2, eL: 1.0 }]], hit: [0.18, 0.3], reach: 1.3, arc: 0.8, dmg: 7, poise: 60, kb: 5.5, st: 12, lunge: [0.1, 0.24, 0.6], stiff: 2.0, guardBreak: 1, snd: 'bash' },
+  /* the spear: quick pokes, a sweeping cut, a long lunge */
+  poke: { dur: 0.42, keys: [[0.1, { aR: 0.15, eR: 1.75, aL: 0.75, eL: 1.0, twist: -0.45, lean: 0.06 }], [0.2, { aR: 0.85, eR: 0.45, aL: 1.15, eL: 0.15, twist: -0.75, lean: 0.3, thL: 0.5, kL: 0.55 }], [0.3, { aR: 0.6, eR: 0.9 }]], hit: [0.15, 0.25], reach: 2.7, arc: 0.35, dmg: 11, poise: 12, kb: 1.3, st: 8, lunge: [0.08, 0.2, 0.35], stiff: 2.2, next: 'sweep', when: 0.26, blade: 1, snd: 'blade' },
+  sweep: { dur: 0.6, keys: [[0.15, { aR: 0.9, sR: 1.0, eR: 1.0, aL: 1.0, sL: 0.5, twist: 0.5, lean: 0.0 }], [0.32, { aR: 1.1, sR: -0.6, eR: 0.6, aL: 0.9, sL: -0.7, twist: -0.95, lean: 0.25, thL: 0.5, kL: 0.6 }], [0.45, { twist: -1.0 }]], hit: [0.24, 0.36], reach: 2.55, arc: 1.25, dmg: 14, poise: 25, kb: 2, st: 12, stiff: 1.8, next: 'poke', when: 0.4, blade: 1, snd: 'blade' },
+  lunge: { dur: 0.84, keys: [[0.28, { aR: 0.05, eR: 2.0, aL: 0.6, eL: 1.3, twist: -0.25, lean: -0.15, crouch: 0.12, kL: 0.7, kR: 0.7 }], [0.44, { aR: 1.0, eR: 0.15, aL: 1.25, eL: 0.05, twist: -0.85, lean: 0.55, thL: 0.85, kL: 1.0, thR: -0.7, kR: 0.15, crouch: 0.2 }], [0.6, { lean: 0.5 }]], hit: [0.38, 0.5], reach: 3.0, arc: 0.4, dmg: 26, poise: 45, kb: 3, st: 18, lunge: [0.3, 0.46, 1.4], stiff: 2.0, heavy: 1, blade: 1, snd: 'heavyBlade' },
+  /* the warhammer: slow, wide, crushing */
+  hswing: { dur: 0.82, keys: [[0.26, { aR: 1.2, sR: 1.2, eR: 0.9, aL: 1.0, sL: 0.6, eL: 1.0, twist: 0.85, lean: -0.05, crouch: 0.05 }], [0.46, { aR: 1.3, sR: -0.5, eR: 0.35, aL: 1.2, sL: -0.9, eL: 0.6, twist: -1.0, lean: 0.25, thL: 0.55, kL: 0.65, hipY: -0.5 }], [0.62, { twist: -1.1, sR: -0.7 }]], hit: [0.38, 0.52], reach: 2.1, arc: 1.4, dmg: 20, poise: 40, kb: 3.5, st: 16, lunge: [0.25, 0.46, 0.4], stiff: 1.6, heavy: 1, snd: 'heavy' },
+  slam: { dur: 1.08, keys: [[0.4, { aR: 3.05, eR: 1.0, sR: 0.0, aL: 2.9, eL: 1.0, sL: 0.0, lean: -0.3, crouch: -0.05, twist: 0.0 }], [0.58, { aR: 1.1, eR: 0.2, aL: 1.05, eL: 0.3, lean: 0.75, crouch: 0.3, thL: 0.75, kL: 1.0, thR: -0.4 }], [0.82, { lean: 0.7, crouch: 0.28 }]], hit: [0.52, 0.64], reach: 2.2, arc: 0.7, dmg: 38, poise: 80, kb: 3, st: 26, lunge: [0.4, 0.58, 0.5], stiff: 1.5, heavy: 1, shake: 2, snd: 'slam' },
+  /* everyone: dodge, a reaction when hit, a stagger, a guard knocked open, a taunt, a victory */
+  dodge: { dur: 0.48, keys: [[0.1, { crouch: 0.22, kL: 0.8, kR: 0.8, lean: 0.25 }], [0.3, { crouch: 0.12, kL: 0.5, kR: 0.5 }]], st: 14, stiff: 1.4, dodge: 1 },
+  hurt: { dur: 0.42, keys: [[0.05, { lean: -0.3, hp: 0.3, kL: 0.55, kR: 0.55, crouch: 0.05 }], [0.22, { lean: -0.05 }]], stiff: 1.4, react: 1 },
+  stagger: { dur: 1.0, keys: [[0.12, { lean: -0.45, hp: 0.4, aL: 0.4, eL: 0.6, sL: 0.8, aR: 0.5, eR: 0.5, sR: 0.9, kL: 0.6, kR: 0.4, crouch: 0.1, roll: 0.2 }], [0.45, { lean: -0.15, roll: -0.15, kL: 0.4, kR: 0.6, aL: 0.5, sL: 0.5, aR: 0.6, sR: 0.6 }], [0.75, { lean: 0.15, hp: 0.0 }]], stiff: 1.0, react: 1, stagger: 1 },
+  broken: { dur: 0.8, keys: [[0.1, { aL: 0.3, eL: 0.5, sL: 0.9, aR: 0.4, eR: 0.5, sR: 1.0, lean: -0.35, hp: 0.2, kL: 0.5, kR: 0.5 }], [0.5, { lean: -0.1 }]], stiff: 1.1, react: 1, stagger: 1 },
+  taunt: { dur: 1.3, keys: [[0.2, { aR: 2.9, eR: 0.3, sR: 0.25, aL: 0.6, eL: 1.2, lean: -0.15, hp: 0.35, twist: 0.0 }], [0.55, { aR: 3.0, eR: 0.2, sR: 0.4, aL: 2.8, eL: 0.4, sL: 0.4, hp: 0.4 }], [0.95, { aR: 2.8, aL: 2.6 }]], stiff: 1.0, taunt: 1 },
+  win: { dur: 99, keys: [[0.3, { aR: 2.95, eR: 0.25, sR: 0.35, aL: 2.8, eL: 0.35, sL: 0.35, lean: -0.12, hp: 0.4, twist: 0, thL: 0.05, thR: -0.05, kL: 0.05, kR: 0.05 }]], stiff: 0.8, taunt: 1 }
+};
+const CB_W = {
+  fists: { name: 'Bare fists', guard: 'fists', light: ['jab', 'cross', 'hook'], heavy: 'haymaker', alt: 'upper', kick: 'fkick', kick2: 'rkick', speed: 1.1, dmg: 1, block: 0.7, ico: '👊', desc: 'Fast combos: jab, cross, hook; a haymaker and an uppercut; front and round kicks. Light on your feet, weak against steel.' },
+  sword: { name: 'Gladius', guard: 'sword', light: ['slash1', 'slash2', 'thrust'], heavy: 'overhead', kick: 'fkick', speed: 1, dmg: 1, block: 0.8, mesh: 'gladius', ico: '🗡', desc: 'The legionary\'s short sword: a forehand, a backhand and a thrust that flow into each other, and an overhead cleave.' },
+  shield: { name: 'Gladius & scutum', guard: 'shield', light: ['slash1', 'thrust', 'slash2'], heavy: 'overhead', kick: 'bash', speed: 0.92, dmg: 0.9, block: 0.95, mesh: 'gladius', off: 'scutum', ico: '🛡', desc: 'Sword and a tall shield: blocks almost everything, and the shield bash knocks guards open.' },
+  axe: { name: 'War axe', guard: 'axe', light: ['slash1', 'slash2'], heavy: 'spin', kick: 'fkick', speed: 0.9, dmg: 1.25, block: 0.65, mesh: 'axe', ico: '🪓', desc: 'Heavy chops and a whirling spin that hits all round you. Hard on guards, slow to recover.' },
+  spear: { name: 'Spear', guard: 'spear', light: ['poke', 'sweep'], heavy: 'lunge', kick: 'fkick', speed: 1, dmg: 1, block: 0.7, mesh: 'spear', ico: '🔱', desc: 'The longest reach in the arena: keep them at the point, sweep them back, and a lunge from three metres.' },
+  hammer: { name: 'Warhammer', guard: 'hammer', light: ['hswing'], heavy: 'slam', kick: 'fkick', speed: 0.85, dmg: 1.3, block: 0.75, mesh: 'hammer', ico: '🔨', desc: 'Slow, wide and crushing: every swing staggers, and the overhead slam shakes the sand.' }
+};
+const CB_WLIST = ['fists', 'sword', 'shield', 'axe', 'spear', 'hammer'];
+
+/* ---------- weapon models (attached to the hand bones) ---------- */
+const CBM = {};
+function cbMats() {
+  if (CBM.steel) return CBM;
+  const std = (c, r, m) => { const o = new THREE.MeshStandardMaterial({ color: lc(c), roughness: r, metalness: m }); if (typeof Env !== 'undefined' && Env.reg) Env.reg(o); return o; };
+  CBM.steel = std(0xc8ccd2, 0.28, 0.9); CBM.dark = std(0x4a4c52, 0.45, 0.8); CBM.gold = std(0xd8a838, 0.3, 0.9); CBM.wood = std(0x6a4224, 0.7, 0); CBM.leather = std(0x4a2a16, 0.8, 0); CBM.red = std(0x8a1a14, 0.75, 0); CBM.bronze = std(0xb07a3a, 0.35, 0.85);
+  return CBM;
+}
+/* a weapon's group: the grip at the origin, the blade or head along +z (forward out of a closed fist when the arm hangs down) */
+function cbWeaponMesh(kind) {
+  const M = cbMats(), g = new THREE.Group(), add = (geo, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = true; g.add(o); return o; }, H = Math.PI / 2;
+  if (kind === 'gladius') {
+    add(new THREE.CylinderGeometry(0.018, 0.02, 0.14, 8), M.wood, 0, 0, 0, H);   /* grip */
+    add(new THREE.SphereGeometry(0.032, 10, 8), M.gold, 0, 0, -0.08);   /* pommel */
+    add(new THREE.BoxGeometry(0.12, 0.03, 0.03), M.gold, 0, 0, 0.08);   /* guard */
+    const bl = new THREE.Shape(); bl.moveTo(-0.028, 0); bl.lineTo(-0.032, 0.42); bl.lineTo(-0.02, 0.5); bl.lineTo(0, 0.56); bl.lineTo(0.02, 0.5); bl.lineTo(0.032, 0.42); bl.lineTo(0.028, 0); bl.lineTo(-0.028, 0);
+    const bg = new THREE.ExtrudeGeometry(bl, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 }); bg.translate(0, 0, -0.004);
+    add(bg, M.steel, 0, 0, 0.09, H); g.userData.len = 0.66;
+  } else if (kind === 'axe') {
+    add(new THREE.CylinderGeometry(0.02, 0.024, 0.72, 8), M.wood, 0, 0, 0.26, H);
+    const hd = new THREE.Shape(); hd.moveTo(0, -0.05); hd.lineTo(0.06, -0.06); hd.quadraticCurveTo(0.2, -0.14, 0.22, -0.02); hd.lineTo(0.22, 0.12); hd.quadraticCurveTo(0.2, 0.2, 0.06, 0.1); hd.lineTo(0, 0.09); hd.lineTo(0, -0.05);
+    const hg = new THREE.ExtrudeGeometry(hd, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 1 }); hg.translate(0, 0, -0.01);
+    add(hg, M.steel, 0.0, 0.0, 0.52, H, 0, 0); add(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 8), M.dark, 0, 0, 0.56, H); g.userData.len = 0.72;
+  } else if (kind === 'spear') {
+    add(new THREE.CylinderGeometry(0.018, 0.02, 2.2, 8), M.wood, 0, 0, 0.55, H);
+    add(new THREE.ConeGeometry(0.045, 0.3, 4), M.steel, 0, 0, 1.78, H); add(new THREE.CylinderGeometry(0.024, 0.024, 0.08, 8), M.bronze, 0, 0, 1.61, H); add(new THREE.ConeGeometry(0.025, 0.1, 6), M.bronze, 0, 0, -0.58, -H);
+    g.userData.len = 1.95;
+  } else if (kind === 'hammer') {
+    add(new THREE.CylinderGeometry(0.024, 0.028, 1.15, 8), M.wood, 0, 0, 0.32, H);
+    add(new THREE.BoxGeometry(0.15, 0.15, 0.3), M.dark, 0, 0, 0.88, 0, H, 0); add(new THREE.BoxGeometry(0.17, 0.17, 0.04), M.steel, 0.15, 0, 0.88, 0, H, 0); add(new THREE.ConeGeometry(0.06, 0.18, 4), M.dark, -0.2, 0, 0.88, 0, 0, H);
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.08, 8), M.leather, 0, 0, 0.0, H); g.userData.len = 0.95;
+  } else if (kind === 'scutum') {   /* a curved tall shield, red with a gold boss and trim; held on the forearm */
+    const sh = new THREE.CylinderGeometry(0.62, 0.62, 1.05, 16, 1, true, -0.55, 1.1), m = new THREE.MeshStandardMaterial({ color: lc(0x9a1e18), roughness: 0.7, metalness: 0.05, side: THREE.DoubleSide });
+    const o = new THREE.Mesh(sh, m); o.position.set(0, -0.05, -0.55); o.castShadow = true; g.add(o);
+    add(new THREE.SphereGeometry(0.09, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.gold, 0, -0.05, 0.07, H);
+    for (const y of [-0.57, 0.47]) add(new THREE.BoxGeometry(0.62, 0.03, 0.03), M.gold, 0, y, 0.03);
+    g.userData.len = 0.4;
+  }
+  g.userData.kind = kind; return g;
+}
+/* gladiator kit on a body: a crested helmet, an armguard on the weapon arm, a belt, greaves */
+function cbArmour(h, o) {
+  const M = cbMats(), b = h.b, parts = [], add = (bone, geo, m, x, y, z, rx, ry, rz, sx, sy, sz) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); k.rotation.set(rx || 0, ry || 0, rz || 0); if (sx) k.scale.set(sx, sy, sz); k.castShadow = true; bone.add(k); parts.push(k); return k; };
+  if (o.helm) {
+    add(b.head, new THREE.SphereGeometry(0.125, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), o.helm === 'gold' ? M.gold : M.bronze, 0, 0.1, 0.0, 0, 0, 0, 1, 1.05, 1.1);
+    add(b.head, new THREE.CylinderGeometry(0.16, 0.16, 0.012, 20), o.helm === 'gold' ? M.gold : M.bronze, 0, 0.07, 0.0);   /* brim */
+    if (o.crest !== false) add(b.head, new THREE.BoxGeometry(0.03, 0.1, 0.28), o.crestM || M.red, 0, 0.27, -0.02);
+    if (o.visor) for (let i = -2; i <= 2; i++) add(b.head, new THREE.BoxGeometry(0.006, 0.08, 0.006), M.dark, i * 0.02, 0.07, 0.125);
+  }
+  if (o.manica) { for (let k = 0; k < 4; k++) add(b.elR, new THREE.CylinderGeometry(0.052 - k * 0.003, 0.055 - k * 0.003, 0.07, 10), M.steel, 0, -0.04 - k * 0.065, 0); add(b.armR, new THREE.SphereGeometry(0.085, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.steel, 0.02, 0.0, 0, 0, 0, -0.4); }
+  if (o.belt) { add(b.hips, new THREE.TorusGeometry(0.165, 0.025, 6, 20), o.belt === 'gold' ? M.gold : M.leather, 0, 0.05, 0, Math.PI / 2, 0, 0, 1, 0.75, 1); }
+  if (o.greaves) for (const k of ['knL', 'knR']) add(b[k], new THREE.CylinderGeometry(0.058, 0.05, 0.3, 10, 1, true, -1.3, 2.6), M.bronze, 0, -0.2, 0.0);
+  return parts;
+}
+
+/* ---------- a fighter ---------- */
+const Cbt = {};
+Cbt.make = function (h, o) {
+  const F = { h, x: 0, z: 0, y: 0, yaw: 0, vx: 0, vz: 0, wpn: o.wpn || 'fists', hpMax: o.hp || 100, hp: o.hp || 100, stMax: o.st || 100, st: o.st || 100, poise: 0, poiseMax: o.poise || 60,
+    move: null, mt: 0, mv: null, hitDone: false, block: false, blockT: 0, stun: 0, ko: false, inv: 0, freeze: 0, ph: 0, combo: 0, comboT: 0, queue: null, spinYaw: 0,
+    x0: cbPose({}), v: new Float32Array(CBN), tg: new Float32Array(CBN), init: false, kick: 0, speed: o.speed || 1, power: o.power || 1, name: o.name || '', seed: o.seed || Math.random() * 10, r: 0.42, mesh: null, off: null, armour: [] };
+  Cbt.arm(F, F.wpn); return F;
+};
+/* give a fighter a weapon (and the shield, for the shield set) */
+Cbt.arm = function (F, w) {
+  const h = F.h, W = CB_W[w] || CB_W.fists; F.wpn = w;
+  for (const k of ['mesh', 'off']) if (F[k]) { F[k].parent && F[k].parent.remove(F[k]); F[k] = null; }
+  if (W.mesh) { const g = cbWeaponMesh(W.mesh); g.position.set(0, -0.075, 0.015); h.b.handR.add(g); F.mesh = g; }
+  if (W.off) { const g = cbWeaponMesh(W.off); h.b.chest.add(g); F.off = g; }   /* the shield rides on the shield side of the chest, upright; it comes across and forward with the arm (Cbt.apply) */
+};
+/* start a move (false if busy or out of breath) */
+Cbt.can = function (F) { return !F.ko && F.stun <= 0 && (!F.move || (F.mv && F.mv.next && F.mt >= F.mv.when) || (F.mv && (F.mv.taunt || F.mv.react) && !F.mv.stagger)); };
+Cbt.start = function (F, name, dir) {
+  const M = CB_MOVES[name]; if (!M || F.ko) return false; if (M.st && F.st < M.st * 0.5) return false;
+  F.move = name; F.mv = M; F.mt = 0; F.hitDone = false; F.st -= M.st || 0; F.block = false; F.spinYaw = 0;
+  if (M.dodge) { const d = dir || [0, -1]; F.dodgeV = [d[0], d[1]]; F.inv = 0.3; }
+  return true;
+};
+/* the next attack of the weapon's chain (light), its heavy, its kick */
+Cbt.attack = function (F, kind) {
+  const W = CB_W[F.wpn] || CB_W.fists;
+  if (kind === 'light') {
+    let nm = W.light[0]; if (F.mv && F.mv.next && F.mt >= F.mv.when && W.light.includes(F.mv.next)) nm = F.mv.next; else if (F.comboT > 0) nm = W.light[F.combo % W.light.length];
+    if (!Cbt.can(F)) { F.queue = 'light'; return false; }
+    if (Cbt.start(F, nm)) { F.combo = W.light.indexOf(nm) + 1; F.comboT = 0.9; return true; }
+  } else if (kind === 'heavy') { if (!Cbt.can(F)) { F.queue = 'heavy'; return false; } return Cbt.start(F, W.alt && F.comboT > 0 ? W.alt : W.heavy); }
+  else if (kind === 'kick') { if (!Cbt.can(F)) { F.queue = 'kick'; return false; } return Cbt.start(F, W.kick2 && F.comboT > 0 && F.mv && F.mv.kick ? W.kick2 : W.kick); }
+  return false;
+};
+/* what a move is doing now: { on: in its hit window } */
+Cbt.active = function (F) { const M = F.mv; return !!(M && M.hit && !F.hitDone && F.mt >= M.hit[0] && F.mt <= M.hit[1]); };
+/* the current move's numbers, scaled by the weapon and the fighter */
+Cbt.stats = function (F) { const M = F.mv, W = CB_W[F.wpn] || CB_W.fists; return { reach: M.reach, arc: M.arc, dmg: M.dmg * W.dmg * F.power, poise: M.poise * (M.heavy ? 1.2 : 1), kb: M.kb, heavy: !!M.heavy || !!M.guardBreak, guardBreak: !!M.guardBreak, kick: !!M.kick, blade: !!M.blade, shake: M.shake || 0 }; };
+/* a hit lands on F from direction (ux, uz) (unit, attacker to F) */
+Cbt.hurt = function (F, ux, uz, S, blocked) {
+  const V = F.v, k = blocked ? 0.35 : 1, side = Math.sign(Math.sin(F.yaw) * uz - Math.cos(F.yaw) * ux) || 1;
+  /* straight into the springs: the head snaps, the trunk recoils away from the blow, the knees give */
+  V[CBI.lean] -= 7 * k; V[CBI.hp] += 9 * k; V[CBI.twist] += side * 6 * k; V[CBI.roll] += side * 3.5 * k; V[CBI.crouch] += 1.2 * k; V[CBI.kL] += 5 * k; V[CBI.kR] += 5 * k; V[CBI.hy] += side * 6 * k;
+  F.vx += ux * S.kb * (blocked ? 0.5 : 1); F.vz += uz * S.kb * (blocked ? 0.5 : 1);
+  if (blocked) { F.st -= S.dmg * 0.9 + (S.heavy ? 14 : 4); if (S.guardBreak || F.st <= 0) { F.st = Math.max(0, F.st); Cbt.start(F, 'broken'); F.stun = 0.75; return 'broken'; } return 'blocked'; }
+  F.hp -= S.dmg; F.poise += S.poise;
+  if (F.hp <= 0) { F.hp = 0; F.ko = true; F.move = null; F.mv = null; return 'ko'; }
+  if (F.poise >= F.poiseMax) { F.poise = 0; Cbt.start(F, 'stagger'); F.stun = 0.9; return 'stagger'; }
+  if (!F.mv || !F.mv.heavy || F.mt > F.mv.hit[1]) { Cbt.start(F, 'hurt'); F.stun = 0.22; }   /* heavy swings are not interrupted mid-swing (hyper armour) */
+  return 'hit';
+};
+
+/* ---------- per frame ---------- */
+const _cbT = new Float32Array(CBN);
+/* advance the move, stamina, recoveries; movement (vx, vz) is the owner's, a move's lunge and a dodge add to it */
+Cbt.update = function (F, dt) {
+  if (F.freeze > 0) { F.freeze -= dt; return; }
+  F.comboT -= dt; F.inv -= dt; F.stun -= dt; F.poise = Math.max(0, F.poise - dt * 12);
+  F.blockT = F.block ? F.blockT + dt : 0;
+  F.st = Math.min(F.stMax, F.st + dt * (F.block ? 6 : F.move ? 4 : 16));
+  const M = F.mv;
+  if (M) {
+    const sp = M.react || M.dodge ? 1 : (CB_W[F.wpn] || CB_W.fists).speed * F.speed; F.mt += dt * sp;
+    if (M.lunge && F.mt >= M.lunge[0] && F.mt <= M.lunge[1]) { const v = M.lunge[2] / (M.lunge[1] - M.lunge[0]); F.x += Math.sin(F.yaw) * v * dt * sp; F.z += Math.cos(F.yaw) * v * dt * sp; }
+    if (M.dodge && F.mt < 0.34) { const d = F.dodgeV, c = Math.cos(F.yaw), s = Math.sin(F.yaw), v = 7.2 * (1 - F.mt / 0.34); F.x += (s * d[1] + c * d[0]) * v * dt; F.z += (c * d[1] - s * d[0]) * v * dt; }
+    if (M.spin && F.mt >= M.spin[0] && F.mt <= M.spin[1]) F.spinYaw = -TAU * M.spin[2] * sm01((F.mt - M.spin[0]) / (M.spin[1] - M.spin[0])); else if (M.spin && F.mt > M.spin[1]) F.spinYaw = 0;
+    if (F.mt >= M.dur) { F.move = null; F.mv = null; F.spinYaw = 0; if (F.queue && F.stun <= 0) { const q = F.queue; F.queue = null; Cbt.attack(F, q); } }
+  } else if (F.queue) { const q = F.queue; F.queue = null; Cbt.attack(F, q); }
+};
+/* build the target pose and chase it; (lx, lz) the point to look at; mv = [forward, right] speed in m/s for the footwork */
+Cbt.pose = function (F, dt, time, lx, lz, fwd, side) {
+  const h = F.h, b = h.b, T = _cbT, G = CB_GUARD[(CB_W[F.wpn] || CB_W.fists).guard], sd = F.seed;
+  if (F.ko) return;
+  T.set(G);
+  /* breathing, a slow shift of weight, the guard bobbing */
+  const br = Math.sin(time * 2.1 + sd), ws = Math.sin(time * 0.8 + sd * 2);
+  T[CBI.lean] += br * 0.02; T[CBI.roll] += ws * 0.03; T[CBI.crouch] += 0.012 + 0.01 * br; T[CBI.aL] += br * 0.03; T[CBI.aR] -= br * 0.025; T[CBI.hipY] += ws * 0.05;
+  /* footwork: a step cycle from the real speed; the feet move where the body goes (forward/back and sideways) */
+  const spd = Math.hypot(fwd, side), cyc = 1.15;
+  F.ph += dt * TAU * Math.max(spd, 0.0) / cyc;
+  if (spd > 0.08) {
+    const s1 = Math.sin(F.ph), c1 = Math.cos(F.ph), k = Math.min(1, spd / 2.2), f = fwd / (spd || 1), sx = side / (spd || 1), run = clamp((spd - 2.6) / 2, 0, 1);
+    T[CBI.thL] += s1 * 0.42 * k * f; T[CBI.thR] -= s1 * 0.42 * k * f;
+    T[CBI.lsL] += Math.max(0, -s1) * 0.22 * k * sx; T[CBI.lsR] += Math.max(0, s1) * 0.22 * k * sx;
+    T[CBI.kL] += Math.max(0, c1) * 0.6 * k; T[CBI.kR] += Math.max(0, -c1) * 0.6 * k;
+    T[CBI.crouch] += Math.abs(c1) * 0.03 * k - 0.02 * k; T[CBI.lean] += f * 0.12 * k + run * 0.15; T[CBI.roll] += c1 * 0.05 * k;
+    T[CBI.aL] -= s1 * 0.12 * k * run; T[CBI.aR] += s1 * 0.12 * k * run;
+  }
+  /* blocking: the guard closes up in front of the face (or the shield comes up) */
+  if (F.block && !F.move) {
+    const w = F.wpn;
+    if (w === 'shield') { T[CBI.aL] = 1.2; T[CBI.eL] = 1.2; T[CBI.sL] = -0.05; T[CBI.tL] = 1.2; T[CBI.twist] = 0.15; }
+    else if (w === 'fists') { T[CBI.aL] = 1.0; T[CBI.eL] = 2.4; T[CBI.sL] = -0.15; T[CBI.aR] = 1.0; T[CBI.eR] = 2.4; T[CBI.sR] = -0.15; T[CBI.hp] = -0.25; T[CBI.lean] = 0.2; }
+    else if (w === 'spear' || w === 'hammer') { T[CBI.aR] = 1.0; T[CBI.eR] = 1.5; T[CBI.sR] = -0.6; T[CBI.aL] = 1.4; T[CBI.eL] = 1.0; T[CBI.sL] = 0.4; T[CBI.twist] = -0.1; }
+    else { T[CBI.aR] = 1.35; T[CBI.eR] = 1.2; T[CBI.sR] = -0.45; T[CBI.tR] = -0.9; T[CBI.wR] = 0.9; T[CBI.aL] = 1.0; T[CBI.eL] = 2.0; T[CBI.twist] = 0.05; }
+    T[CBI.crouch] += 0.05; T[CBI.kL] += 0.12; T[CBI.kR] += 0.12;
+  }
+  /* the move's keys, eased between; before the first key the pose eases out of the stance */
+  let stiff = 1; const M = F.mv;
+  if (M) {
+    stiff = M.stiff || 1; const K = M.keys; let i = 0; while (i < K.length && K[i][0] <= F.mt) i++;
+    const pa = i === 0 ? null : K[i - 1][1], pb = i < K.length ? K[i][1] : null, ta = i === 0 ? 0 : K[i - 1][0], tb = i < K.length ? K[i][0] : M.dur;
+    const u = sm01(clamp((F.mt - ta) / Math.max(1e-3, tb - ta), 0, 1)), end = M.dur < 50 ? sm01(clamp((M.dur - F.mt) / Math.min(0.22, M.dur * 0.4), 0, 1)) : 1;
+    for (let c = 0; c < CBN; c++) {
+      const n = CB_CH[c], a = pa && pa[n] != null ? pa[n] : null, bb = pb && pb[n] != null ? pb[n] : null;
+      let v = null;
+      if (a != null && bb != null) v = a + (bb - a) * u; else if (a != null) v = a + (T[c] - a) * (pb ? u : 0); else if (bb != null) v = T[c] + (bb - T[c]) * u;
+      if (v != null) T[c] = T[c] + (v - T[c]) * end;   /* the last stretch hands back to the stance */
+    }
+  }
+  /* the head (and a little of the chest) keeps the opponent in view */
+  if (lx != null) { const rel = angDiff(F.yaw + F.spinYaw, Math.atan2(lx - F.x, lz - F.z)); T[CBI.hy] += clamp(rel, -1.1, 1.1) * 0.8; T[CBI.twist] += clamp(rel, -0.6, 0.6) * 0.25; }
+  /* springs */
+  const X = F.x0, V = F.v;
+  if (!F.init) { X.set(T); V.fill(0); F.init = true; }
+  if (F.freeze <= 0) {
+    const n = Math.max(1, Math.ceil(dt / (1 / 120))), hdt = Math.min(dt, 0.05) / n;
+    for (let s = 0; s < n; s++) for (let c = 0; c < CBN; c++) { const w = TAU * CB_HZ[c] * (c <= 11 || c >= 16 ? stiff : Math.sqrt(stiff)), z = CB_Z[c]; V[c] += (w * w * (T[c] - X[c]) - 2 * z * w * V[c]) * hdt; X[c] += V[c] * hdt; }
+  }
+  Cbt.apply(F, time);
+};
+/* the channels onto the bones (same conventions as the pedestrian poses: 07_peds.js) */
+Cbt.apply = function (F, time) {
+  const h = F.h, b = h.b, X = F.x0, g = (n) => X[CBI[n]];
+  const thL = g('thL'), thR = g('thR'), kL = Math.max(0.02, g('kL')), kR = Math.max(0.02, g('kR')), lean = g('lean'), tw = g('twist'), roll = g('roll'), hipY = g('hipY');
+  const dL = 0.43 * Math.cos(thL) + 0.43 * Math.cos(thL - kL) + 0.076, dR = 0.43 * Math.cos(thR) + 0.43 * Math.cos(thR - kR) + 0.076, yHip = Math.max(dL, dR) + 0.016 - g('crouch');
+  h.root.position.set(F.x, F.y, F.z); h.root.rotation.set(0, F.yaw + F.spinYaw, 0);
+  b.hips.position.set(Math.sin(roll) * 0.05, yHip, 0); b.hips.rotation.set(0, hipY + tw * 0.25, roll * 0.5);
+  b.tor.position.set(0, 0.085, 0); b.tor.rotation.set(lean * 0.5, tw * 0.35, -roll * 0.4); b.chest.rotation.set(lean * 0.5, tw * 0.45, -roll * 0.3);
+  const hy = g('hy') - (hipY + tw) * 0.75, hp = g('hp') - lean * 0.75;
+  b.neck.rotation.set(hp * 0.35, hy * 0.35, roll * 0.15); b.head.rotation.set(hp * 0.65, hy * 0.65, roll * 0.2);
+  b.armL.rotation.set(-g('aL'), g('yL'), -g('sL')); b.elL.rotation.set(-Math.max(0, g('eL')), g('tL'), 0); b.handL.rotation.set(-g('wL'), 0, -0.04);
+  b.armR.rotation.set(-g('aR'), g('yR'), g('sR')); b.elR.rotation.set(-Math.max(0, g('eR')), g('tR'), 0); b.handR.rotation.set(-g('wR'), 0, 0.04);
+  if (F.off) { const a = clamp((g('aL') - 0.85) / 0.45, 0, 1), fw = clamp((g('aL') - 1.15) / 0.3, 0, 1); F.off.position.set(-0.3 + 0.2 * a, -0.08 + 0.12 * a, 0.2 + 0.08 * a + 0.22 * fw); F.off.rotation.set(-0.05 - 0.1 * a, 0.35 - 0.35 * a, 0); }
+  const lyw = -(hipY + tw * 0.25);
+  b.legL.rotation.set(-thL, lyw, -0.04 - g('lsL') - roll * 0.5); b.knL.rotation.set(kL, 0, 0); b.footL.rotation.set(thL - kL, -0.12, 0);
+  b.legR.rotation.set(-thR, lyw, 0.04 + g('lsR') - roll * 0.5); b.knR.rotation.set(kR, 0, 0); b.footR.rotation.set(thR - kR, 0.12, 0);
+  if (!F.street) { Human.alive(h, 1 / 60, time, F.seed); Human.physics(h, 1 / 60); }
+};
+/* where the weapon's business end (or the striking fist / foot) is, in the world */
+const _cbV = new THREE.Vector3();
+Cbt.tip = function (F, out) {
+  const M = F.mv, o = out || _cbV, h = F.h;
+  if (M && M.kick) { h.b.footR.updateWorldMatrix(true, false); return o.setFromMatrixPosition(h.b.footR.matrixWorld); }
+  if (F.mesh && (!M || !M.react)) { F.mesh.updateWorldMatrix(true, false); return o.set(0, 0, (F.mesh.userData.len || 0.5) * 0.85).applyMatrix4(F.mesh.matrixWorld); }
+  const hand = M && M.keys && M.keys.some((k) => k[1].aL != null && k[1].aR == null) ? h.b.handL : h.b.handR; hand.updateWorldMatrix(true, false); return o.setFromMatrixPosition(hand.matrixWorld);
+};
+
 /* ---- js/07_dmg.js ---- */
 /* ---------- car damage: dents that follow the hit, scraped paint, smoke and fire, and the explosion ----------
    The player's body meshes are subdivided once, then every vertex is re-placed from its pristine position whenever the damage list changes:
@@ -8894,8 +9174,12 @@ Dock.tick = function (dt, force) {
    On foot, Q (or a left click once the mouse is captured, or the PUNCH button, or X on a pad) throws a punch, alternating hands.
    Whoever you hit either squares up and punches back (they chase you down and take a few hits to drop) or backs off, points at you
    and phones the police (see Police: a patrol car arrives, the officer runs you down, you are fined). Pedestrians use the same
-   punch animation as the player through ped.pn (0..1 progress) and ped.hand, drawn in writePed. */
-const Fight = { t: -1, cool: 0, hand: 0, done: true, taken: 0, takenT: 0, view: null };
+   punch animation as the player through ped.pn (0..1 progress) and ped.hand, drawn in writePed.
+   The bodies are driven by the combat engine (07_combat.js) once a fight starts: jab, cross and hook flow into each other (Q or click, again to
+   chain), Z or right click throws a heavy (a haymaker, or an uppercut out of a combo), X kicks. Whoever is hit takes it in the springs (the head
+   snaps, the trunk recoils) and heavy blows and kicks count double. People who square up fight the same way. When it is over the body blends
+   back into walking. */
+const Fight = { t: -1, cool: 0, hand: 0, done: true, taken: 0, takenT: 0, view: null, F: null, combatT: 0, kind: 'light', tipT: 0 };
 const FIGHT_T = 0.42, FIGHT_HIT = 0.168;
 /* mood -> [chance they hit back instead of calling the police, hits to put them down] */
 const FMOOD = { grumpy: [0.82, 4], sporty: [0.78, 4], busy: [0.55, 3], friendly: [0.4, 3], chatty: [0.35, 3], dreamy: [0.2, 2], shy: [0.08, 2], kid: [0, 1] };
@@ -8907,7 +9191,7 @@ const _fn = (P) => (P && P.name ? P.name.split(' ')[0] : 'Someone');
 Fight.say = function (p, text) { UI.toast(_fn(p.pers) + ': ' + text, 'bad'); };
 Fight.reset = function () { Fight.t = -1; Fight.cool = 0; Fight.taken = 0; if (Fight.view) Fight.view.g.visible = false; };
 /* put a pedestrian back into normal life */
-Fight.clear = function (p) { p.own = false; p.keep = false; p.hp = null; p.stun = 0; p.pn = 0; p.phone = false; p.called = false; p.report = false; p.cop = false; p.callT = 0; };
+Fight.clear = function (p) { if (p.cb) Fight.cbOff(p); p.own = false; p.keep = false; p.hp = null; p.stun = 0; p.pn = 0; p.phone = false; p.called = false; p.report = false; p.cop = false; p.callT = 0; };
 Fight.calm = function (p) { Fight.clear(p); p.state = 'walk'; p.v = 0; pedReattach(p); };
 /* a cop (or anybody the story is finished with) goes back to being a random ped somewhere else */
 Fight.release = function (p) {
@@ -8923,15 +9207,61 @@ Fight.move = function (p, dx, dz) {
 };
 
 /* ---------- the player's punch ---------- */
-Fight.punch = function () {
-  const F = Foot;
+Fight.punch = function (kind) {
+  const F = Foot; kind = kind || 'light';
   if (!F.on || F.state !== 'walk' || Talk.on || GAR.edit || App.mode !== 'play' || Police.hold || Fight.cool > 0) return;
-  if (Vit.st < VIT.punch) { UI.toast('Too out of breath to fight', 'bad'); return; } Vit.st -= VIT.punch;
-  Fight.t = 0; Fight.cool = 0.46; Fight.hand ^= 1; Fight.done = false; Snd.whoosh();
+  if (Vit.st < VIT.punch) { UI.toast('Too out of breath to fight', 'bad'); return; }
+  const C = Fight.me(); if (!C) return;
+  const was = C.move; if (!Cbt.attack(C, kind) || C.move === was && C.mt > 0.05) { if (!C.queue) return; }
+  Vit.st -= VIT.punch * (kind === 'light' ? 1 : 1.6); Fight.combatT = 5;
+  Fight.t = 0; Fight.cool = 0.12; Fight.hand ^= 1; Fight.done = true; Snd.whoosh();
+  if (!Fight.tipT && kind === 'light') { Fight.tipT = 1; UI.toast('Q / click again to chain a combo · Z or right click heavy · X kick', 'info'); }
+};
+/* your fighter (the combat engine on your own body) */
+Fight.me = function () {
+  const P = Foot.ped; if (!P || !P.hu) return null;
+  if (!P.cb || P.cb.h !== P.hu) { P.cb = Cbt.make(P.hu, { wpn: 'fists', hp: 100, poise: 60, seed: 3.7 }); P.cb.street = true; P.cb.me = true; }
+  Fight.F = P.cb; return P.cb;
+};
+/* a pedestrian's fighter */
+Fight.pcb = function (p) {
+  const h = p.hu; if (!h) return null;
+  if (!p.cb || p.cb.h !== h) { p.cb = Cbt.make(h, { wpn: 'fists', hp: 100, poise: 40, seed: p.seed || 1, speed: 0.9 }); p.cb.street = true; }
+  return p.cb;
+};
+/* the end of a fight: remember the pose so walking blends in over it (06_human.js: Human.blend) */
+Fight.cbOff = function (p) {
+  const h = p.hu; p.cb = null; if (p === Foot.ped) Fight.F = null; if (!h || h.rag) return;
+  h.from = { q: h.bones.map((bn) => bn.quaternion.clone()), hp: h.b.hips.position.clone(), rp: h.root.position.clone(), rq: h.root.quaternion.clone() }; h.blendT = 0;
+};
+/* called at the end of pedPose for anyone with a fighter: the engine poses the body instead */
+Fight.cbPose = function (p, h, dt, time) {
+  const C = p.cb; if (!C) return;
+  if (C.h !== h) { p.cb = null; return; }
+  C.x = p.x; C.y = p.y; C.z = p.z; C.yaw = p.yaw;
+  let tx = null, tz = null, fwd = p.v || 0, side = 0;
+  if (p === Foot.ped) { const T = Fight.target(); if (T) { tx = T.x; tz = T.z; } const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw); fwd = Foot.vx * sy + Foot.vz * cy; side = Foot.vx * cy - Foot.vz * sy; }
+  else if (Foot.on) { tx = Foot.x; tz = Foot.z; }
+  Cbt.pose(C, dt, time, tx, tz, fwd, side);
+};
+/* who you are fighting: the nearest person squaring up, accusing you or a cop chasing you */
+Fight.target = function () {
+  const F = Foot; let best = null, bd = 49;
+  for (const p of Peds.list) { if (!(p.state === 'fight' || p.state === 'accuse' || p.state === 'chase' || p.state === 'arrest' || (p.cb && p.cb.mv))) continue; const d = (p.x - F.x) ** 2 + (p.z - F.z) ** 2; if (d < bd) { bd = d; best = p; } }
+  return best;
 };
 Fight.update = function (dt) {
   if (Fight.freezeT != null) { Fight.t = Fight.freezeT; return; }
-  Fight.cool -= dt;
+  Fight.cool -= dt; Fight.combatT -= dt;
+  const C = Fight.F, P = Foot.ped;
+  if (C && P && P.cb === C) {
+    /* a move's lunge carries you forward; its hit window lands the blow */
+    const x0 = Foot.x, z0 = Foot.z; C.x = x0; C.z = z0; C.yaw = P.yaw; Cbt.update(C, dt);
+    const mx = C.x - x0, mz = C.z - z0; if (mx || mz) { if (!footBlockedAt(x0 + mx, z0)) Foot.x += mx; if (!footBlockedAt(Foot.x, z0 + mz)) Foot.z += mz; }
+    if (Cbt.active(C)) { C.hitDone = true; Fight.impact(Cbt.stats(C)); }
+    if (Fight.combatT <= 0 && !C.move && C.stun <= 0) Fight.cbOff(P);
+    else if (Math.hypot(Foot.vx, Foot.vz) > 4.2 && !C.move) { Fight.cbOff(P); Fight.combatT = 0; }   /* sprinting off: back to running */
+  }
   if (Fight.takenT > 0) { Fight.takenT -= dt; if (Fight.takenT <= 0) Fight.taken = 0; }
   if (Fight.t >= 0) {
     Fight.t += dt;
@@ -8939,24 +9269,25 @@ Fight.update = function (dt) {
     if (Fight.t >= FIGHT_T) Fight.t = -1;
   }
 };
-Fight.impact = function () {
-  const F = Foot, fs = Math.sin(F.yaw), fc = Math.cos(F.yaw); let best = null, bd = 9;
+Fight.impact = function (S) {
+  const F = Foot, yw = Foot.ped && Foot.ped.cb ? Foot.ped.yaw : F.yaw, fs = Math.sin(yw), fc = Math.cos(yw), reach = S ? S.reach + 0.45 : 1.85, cosA = S ? Math.cos(Math.min(1.3, S.arc + 0.2)) : 0.6; let best = null, bd = 9;
   for (const p of Peds.list) {
     const st = p.state; if (!(st === 'walk' || st === 'stand' || st === 'wait' || st === 'flee' || st === 'fight' || st === 'accuse' || st === 'chase' || st === 'arrest')) continue;
-    const dx = p.x - F.x, dz = p.z - F.z, d = Math.hypot(dx, dz); if (d > 1.85 || d >= bd || Math.abs(p.y - F.y) > 1.4) continue;
-    if (d > 0.55 && (dx * fs + dz * fc) / d < 0.6) continue;
+    const dx = p.x - F.x, dz = p.z - F.z, d = Math.hypot(dx, dz); if (d > reach || d >= bd || Math.abs(p.y - F.y) > 1.4) continue;
+    if (d > 0.55 && (dx * fs + dz * fc) / d < cosA) continue;
     bd = d; best = p;
   }
-  if (best) Fight.hit(best, best.x - F.x, best.z - F.z);
+  if (best) Fight.hit(best, best.x - F.x, best.z - F.z, S);
 };
-Fight.hit = function (p, dx, dz) {
-  const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
-  Snd.punch(1); Cam.shake = Math.max(Cam.shake, 0.5); sparks(p.x - dx * 0.2, p.y + 1.4, p.z - dz * 0.2, 6, 2.2);
+Fight.hit = function (p, dx, dz, S) {
+  const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; const big = !!(S && (S.heavy || S.kick));
+  Snd.punch(big ? 1.3 : 1); Cam.shake = Math.max(Cam.shake, big ? 0.8 : 0.5); sparks(p.x - dx * 0.2, p.y + 1.4, p.z - dz * 0.2, big ? 10 : 6, 2.2);
+  Fight.react(p, dx, dz, S); Fight.combatT = 5;
   if (p.cop) { Police.copHit(p, dx, dz); return; }
   const P = Talk.persona(p), M = FMOOD[P.mood] || FMOOD.friendly;
   if (p.reg) Rel.hurt(p.reg.id, p.hp == null ? 15 : 5, 'you hit them', 900);
   if (p.hp == null) p.hp = M[1];
-  p.hp--; p.stun = 0.5; Fight.move(p, dx * 0.5, dz * 0.5); p.yaw = Math.atan2(-dx, -dz);
+  p.hp -= big ? 2 : 1; p.stun = big ? 0.8 : 0.5; Fight.move(p, dx * (big ? 1.1 : 0.5), dz * (big ? 1.1 : 0.5)); p.yaw = Math.atan2(-dx, -dz);
   if (p.hp <= 0) { Fight.ko(p, dx, dz); return; }
   if (p.state === 'fight') return;
   if (p.state === 'accuse') { if (!p.called) p.callT += 0.9; return; }
@@ -8966,8 +9297,13 @@ Fight.hit = function (p, dx, dz) {
   else { Fight.say(p, P.mood === 'kid' ? F_KID_SAY[(Math.random() * F_KID_SAY.length) | 0] : F_CALL_SAY[(Math.random() * F_CALL_SAY.length) | 0]); Fight.accuse(p); }
 };
 Fight.accuse = function (p) { p.own = true; p.state = 'accuse'; p.callT = 2.5 + Math.random() * 0.8; p.backT = 0.9; p.called = false; p.pn = 0; p.stun = Math.max(p.stun || 0, 0.35); };
+/* a blow taken in the springs: the head snaps back, the trunk recoils, the knees give (07_combat.js) */
+Fight.react = function (p, ux, uz, S) {
+  const C = p === Foot.ped ? Fight.me() : Fight.pcb(p); if (!C) return;
+  Cbt.hurt(C, ux, uz, S || { dmg: 0, poise: 10, kb: 0, heavy: false }, false); C.hp = C.hpMax; C.ko = false; C.vx = C.vz = 0;   /* the street keeps its own count of hits */
+};
 Fight.ko = function (p, dx, dz) {
-  const wasAccusing = p.state === 'accuse' || p.called; if (p.reg) Rel.hurt(p.reg.id, 10, 'knocked out', 1500);
+  p.cb = null; const wasAccusing = p.state === 'accuse' || p.called; if (p.reg) Rel.hurt(p.reg.id, 10, 'knocked out', 1500);
   p.state = 'down'; p.t = 0; p.air = true; p.vx = dx * 2.6; p.vz = dz * 2.6; p.vy = 2.5; p.spin = (Math.random() < 0.5 ? -1 : 1) * 5; p.tilt = 0; p.crossing = false; p.onRoad = false;
   p.own = false; p.phone = false; p.pn = 0; p.hp = null; p.report = wasAccusing || Math.random() < 0.45;
   if (p.called) p.keep = true; Snd.crash(6); Cam.shake = Math.max(Cam.shake, 0.9); UI.toast('Knocked out', 'good');
@@ -8993,13 +9329,13 @@ Fight.pedFight = function (p, dt) {
   let vt = 0;
   if (p.pn > 0) vt = 0;
   else if (d > 1.2) vt = d > 6 ? 4.2 : 3.0;
-  else { p.fcool -= dt; if (p.fcool <= 0) { p.pn = 0.001; p.hand ^= 1; p.pdone = false; p.fcool = 0.95 + Math.random() * 0.7; Snd.whoosh(); } }
+  else { p.fcool -= dt; const C = Fight.pcb(p); if (p.fcool <= 0 && C && Cbt.can(C)) { const u = Math.random(), k = u < 0.18 ? 'kick' : u < 0.36 ? 'heavy' : 'light'; Cbt.attack(C, k); if (k === 'light' && Math.random() < 0.5) C.queue = 'light'; p.fcool = 0.95 + Math.random() * 0.7; Snd.whoosh(); } }
   p.v += (vt - p.v) * Math.min(1, dt * 7);
   if (p.v > 0.05) Fight.move(p, Math.sin(p.yaw) * p.v * dt, Math.cos(p.yaw) * p.v * dt); else Fight.ground(p);
-  if (p.pn > 0) {
-    p.pn += dt / 0.5;
-    if (!p.pdone && p.pn >= 0.4) { p.pdone = true; if (d < 1.75) Fight.hitPlayer(p, dx / (d || 1), dz / (d || 1)); }
-    if (p.pn >= 1) p.pn = 0;
+  const C = p.cb;
+  if (C) {
+    const x0 = p.x, z0 = p.z; C.x = x0; C.z = z0; C.yaw = p.yaw; Cbt.update(C, dt); if (C.x !== x0 || C.z !== z0) Fight.move(p, C.x - x0, C.z - z0);
+    if (Cbt.active(C)) { C.hitDone = true; const S = Cbt.stats(C); if (d < S.reach + 0.45) Fight.hitPlayer(p, dx / (d || 1), dz / (d || 1), S); }
   }
 };
 Fight.pedAccuse = function (p, dt) {
@@ -9014,10 +9350,10 @@ Fight.pedAccuse = function (p, dt) {
 };
 
 /* a punch lands on you */
-Fight.hitPlayer = function (p, ux, uz) {
-  const F = Foot; if (F.state !== 'walk') return;
-  Snd.punch(0.9); Cam.shake = Math.max(Cam.shake, 1.0); App.dmg = Math.min(1, App.dmg + 0.4);
-  F.vx += ux * 3.4; F.vz += uz * 3.4; Fight.taken++; Fight.takenT = 7; Vit.hurt(8, 'Beaten up');
+Fight.hitPlayer = function (p, ux, uz, S) {
+  const F = Foot; if (F.state !== 'walk') return; const big = !!(S && (S.heavy || S.kick));
+  Snd.punch(big ? 1.2 : 0.9); Cam.shake = Math.max(Cam.shake, big ? 1.4 : 1.0); App.dmg = Math.min(1, App.dmg + (big ? 0.55 : 0.4));
+  F.vx += ux * (big ? 5 : 3.4); F.vz += uz * (big ? 5 : 3.4); Fight.taken += big ? 2 : 1; Fight.takenT = 7; Vit.hurt(big ? 13 : 8, 'Beaten up'); Fight.react(Foot.ped, ux, uz, S); Fight.combatT = 5;
   if (Fight.taken >= 3) { Fight.taken = 0; Fight.t = -1; F.knock({ vx: ux * 3, vz: uz * 3 }, 'Knocked out'); }
   else UI.toast('Ouch! ' + (3 - Fight.taken) + ' more and you are down', 'bad');
 };
@@ -10761,6 +11097,7 @@ function pedPose(p, time, dt, hideHead, far) {
   const lyw = -(hipYaw - twist * 0.5), lz = -roll - hx / 0.86;
   b.legL.rotation.set(-thL, lyw, -0.03 + lz); b.knL.rotation.set(bnL, 0, 0); b.footL.rotation.set(thL - bnL + toL, -0.1, 0);
   b.legR.rotation.set(-thR, lyw, 0.03 + lz); b.knR.rotation.set(bnR, 0, 0); b.footR.rotation.set(thR - bnR + toR, 0.1, 0);
+  if (p.cb) Fight.cbPose(p, h, dt, time);   /* in a fight the combat engine has the body (07_combat.js, 07_fight.js) */
   Human.alive(h, dt, time, sd);
   if (h.from) { h.blendT += dt; Human.blend(h, sm01(Math.min(1, h.blendT / 0.9))); }
   if (!far) Human.physics(h, dt);
@@ -15374,8 +15711,8 @@ const BLD_NAMES = {
   resto: [['The Salty Crab', 'Dockside Fish & Chips'], ['Cantina Roja'], ['Harvest Table'], ['Tiki Shack', 'Coral Grill'], ['Fondue Haus'], ['Lakeside Grill'], ['Kaito Sushi', 'Bistro Lumière']],
   clothes: [['Deckhand Outfitters'], ['Trail & Turquoise'], ['Barnyard Threads'], ['Sun & Sand Boutique'], ['Peak Outfitters'], ['Timberline Wear'], ['Maison Fairhaven', 'Uptown Threads']]
 };
-const BLD_ICO = { casino: ['🎰', 0xff3ad8], bank: ['🏦', 0x3fbf6a], reserve: ['🏦', 0xffd23a], apts: ['🏢', 0x8aa8ff], gym: ['🏋', 0xff7a3a], pool: ['🏊', 0x3ac8ff], dealer: ['🚗', 0xff4a6a], kitlab: ['🔧', 0x4be08a], jail: ['⛓', 0x9a9aa6], resto: ['🍽', 0xffb23a], clothes: ['👕', 0xd07aff] };
-const BLD_SUB = { casino: 'Casino · slots, roulette, blackjack', bank: 'Bank', reserve: 'Bank · the island’s main vault', apts: 'Apartments · rooms for sale', gym: 'Gym', pool: 'Indoor pool', dealer: 'Car dealership', kitlab: 'Custom car workshop · build your own car', jail: 'County jail & police', resto: 'Restaurant', clothes: 'Clothing' };
+const BLD_ICO = { colosseum: ['🏛', 0xe0a840], casino: ['🎰', 0xff3ad8], bank: ['🏦', 0x3fbf6a], reserve: ['🏦', 0xffd23a], apts: ['🏢', 0x8aa8ff], gym: ['🏋', 0xff7a3a], pool: ['🏊', 0x3ac8ff], dealer: ['🚗', 0xff4a6a], kitlab: ['🔧', 0x4be08a], jail: ['⛓', 0x9a9aa6], resto: ['🍽', 0xffb23a], clothes: ['👕', 0xd07aff] };
+const BLD_SUB = { colosseum: 'Arena · fight for the crowd', casino: 'Casino · slots, roulette, blackjack', bank: 'Bank', reserve: 'Bank · the island’s main vault', apts: 'Apartments · rooms for sale', gym: 'Gym', pool: 'Indoor pool', dealer: 'Car dealership', kitlab: 'Custom car workshop · build your own car', jail: 'County jail & police', resto: 'Restaurant', clothes: 'Clothing' };
 /* generic kinds: name lists, signs */
 const BLD_GEN = {
   office: { names: ['Harbourview House', 'Atlas Building', 'One Market Place', 'Sterling Tower', 'Northgate Plaza', 'Corwin & Vale', 'The Exchange', 'Pinnacle House'], sub: 'Offices', sign: false },
@@ -15403,8 +15740,9 @@ const BLD_SHOPMIX = { harbor: ['cafe', 'store', 'bar', 'hardware', 'diner', 'lau
 Bld.plan = function (T) {
   if (Bld.plans.has(T.id)) return Bld.plans.get(T.id);
   const ti = Math.max(0, towns.indexOf(T)), list = BLD_SPECIAL[ti % BLD_SPECIAL.length], cand = [];
+  if (Colo.isTown(T)) Bld.sites.push(Colo.site(T));
   for (let i = 0; i < T.N; i++) for (let j = 0; j < T.N; j++) {
-    const dn = Math.max(Math.abs(i + 0.5 - T.N / 2), Math.abs(j + 0.5 - T.N / 2)); if (dn >= 2 || Home.isBlock(T, i, j)) continue;
+    const dn = Math.max(Math.abs(i + 0.5 - T.N / 2), Math.abs(j + 0.5 - T.N / 2)); if (dn >= 2 || Home.isBlock(T, i, j) || Colo.block(T, i, j)) continue;
     for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { if ((i === SHOP_I && j === SHOP_J) || (i === VEN_I && j === VEN_J && b === 0)) continue; cand.push({ i, j, a, b, dn, h: ihash(T.id * 71 + i * 7 + a, j * 13 + b, 99) }); }
   }
   cand.sort((p, q) => (p.dn < 1) - (q.dn < 1) || p.h - q.h);   /* the middle ring first (shorter buildings), the downtown towers last */
@@ -16889,6 +17227,707 @@ Casino.css = function () {
     '.cshist{text-align:center}.cshist span{display:inline-block;min-width:24px;margin:1px;border-radius:4px;color:#fff;font-weight:600}.cshist .r{background:#b81c1c}.cshist .k{background:#222}.cshist .g{background:#1a8a3a}' +
     '.cshand{margin:6px 0}.cshand small{opacity:.8}.cshand div{display:flex;gap:6px;min-height:62px}.cscard{width:44px;height:60px;border-radius:6px;background:#f8f6f0;color:#141414;display:grid;place-items:center;font:700 17px Rajdhani,system-ui,sans-serif}.cscard.red{color:#c01c1c}.cscard.back{background:repeating-linear-gradient(45deg,#8a1a2a 0 6px,#5a0e1a 6px 12px)}';
   document.head.appendChild(s);
+};
+
+/* ---- js/08_int_zcolo.js ---- */
+/* ================= THE COLOSSEUM =================
+   A full city block of Fairhaven holds an amphitheatre: three tiers of arches round an oval, an attic with the masts for the awning, banners and
+   braziers at the gate. Walk in and you stand on the sand of the arena (an interior, 08_int_core.js): an oval floor inside a marble podium wall,
+   seventeen rows of seats in three bands rising to a colonnade, the emperor's box under a purple canopy, sails of the awning overhead, braziers
+   round the wall, and some two thousand spectators who sit, stand, wave and roar with the fight (instanced bodies baked in two poses from the
+   game's own Humans, blended on the GPU).
+   At the lanista's table you choose your weapon (fists, gladius, sword and shield, axe, spear, warhammer) and what you face: five gladiators,
+   each with their own weapon, armour and way of fighting, or a lion, a bear or a bull. The fight uses the combat engine (07_combat.js): light
+   combos, heavies, kicks, blocks with a parry window, dodges with invulnerable frames, stamina, poise and staggers, knockback, hit-stop, slow
+   motion on the knockout and a ragdoll for whoever goes down. The crowd's excitement rises with every clean hit, combo, parry and dodge and pays
+   out with the purse. */
+const COLO = { TI: 6, BI: 4, BJ: 1, A: 23, B: 16.5, GATE: 2.6 };
+const Colo = { on: false, phase: null, P: null, E: null, foe: null, wpn: 'sword', pick: 'tiro', t: 0, ts: 1, tsT: 0, shake: 0, hype: 0.25, combo: 0, comboT: 0, msg: '', msgT: 0, cam: null, look: null,
+  fx: [], crowd: [], snd: null, ref: null, K: null, mouse: null, hold: {}, hits: 0, res: null };
+function coloSave() { const s = save.colo || (save.colo = { wins: {}, fights: 0, won: 0, fame: 0, earned: 0, best: 0 }); s.wins = s.wins || {}; return s; }
+
+/* ---------- who you can fight ---------- */
+const CO_FOES = [
+  { id: 'tiro', name: 'Tiro', title: 'the Novice', kind: 'human', wpn: 'fists', hp: 80, power: 0.8, speed: 0.92, prize: 250, stars: 1, ai: { agg: 0.35, block: 0.15, dodge: 0.1, heavy: 0.15, react: 0.45 }, look: { skin: 0xd8a882, hair: 0x3a2a1a, hst: 'short' }, arm: { belt: 1 }, desc: 'A first-season recruit. Brave, slow and wide open.' },
+  { id: 'brutus', name: 'Brutus', title: 'the Brute', kind: 'human', wpn: 'hammer', hp: 150, power: 1.0, speed: 0.85, prize: 700, stars: 2, stout: 1.22, s: 1.06, ai: { agg: 0.55, block: 0.1, dodge: 0.05, heavy: 0.45, react: 0.35 }, look: { skin: 0xb07850, hair: 0x1a1410, hst: 'buzz', beard: 1 }, arm: { helm: 'bronze', visor: 1, belt: 1, greaves: 1 }, desc: 'Huge and patient. Every swing of that hammer can end it; make him miss.' },
+  { id: 'livia', name: 'Livia', title: 'the Swift', kind: 'human', fem: 1, wpn: 'sword', hp: 95, power: 0.95, speed: 1.15, prize: 1000, stars: 3, ai: { agg: 0.7, block: 0.25, dodge: 0.45, heavy: 0.2, react: 0.75 }, look: { skin: 0xe0b08a, hair: 0x8a3a1a, hst: 'pony' }, arm: { manica: 1, belt: 'gold', greaves: 1 }, desc: 'Fast feet and a faster sword. She dodges what she cannot block.' },
+  { id: 'cassius', name: 'Cassius', title: 'the Spear', kind: 'human', wpn: 'spear', hp: 115, power: 1.0, speed: 1.0, prize: 1400, stars: 3, ai: { agg: 0.5, block: 0.3, dodge: 0.25, heavy: 0.3, react: 0.65, keep: 1 }, look: { skin: 0x8a5a3a, hair: 0x0e0c0a, hst: 'short', beard: 1 }, arm: { helm: 'bronze', belt: 1, greaves: 1, manica: 1 }, desc: 'Keeps you at the point of a spear three metres long. Get inside it.' },
+  { id: 'ferox', name: 'Ferox', title: 'Champion of the Island', kind: 'human', wpn: 'shield', hp: 170, power: 1.15, speed: 1.05, prize: 3000, stars: 5, s: 1.04, ai: { agg: 0.65, block: 0.6, dodge: 0.25, heavy: 0.35, react: 0.9 }, look: { skin: 0xc8906a, hair: 0x2a1a10, hst: 'short', beard: 1 }, arm: { helm: 'gold', visor: 1, manica: 1, belt: 'gold', greaves: 1 }, desc: 'Undefeated in forty bouts. Reads every swing; the shield is a wall until you break it.' },
+  { id: 'lion', name: 'The Lion', title: 'of the Southern Plains', kind: 'beast', beast: 'lion', hp: 130, power: 1, speed: 1, prize: 1600, stars: 4, desc: 'Circles, crouches and leaps. Dodge the pounce and punish the landing.' },
+  { id: 'bear', name: 'The Bear', title: 'from the Frost Hills', kind: 'beast', beast: 'bear', hp: 190, power: 1, speed: 1, prize: 1800, stars: 4, desc: 'Slow, enormous, relentless. When it rears up, get out of the way.' },
+  { id: 'bull', name: 'The Bull', title: 'of Eastvale', kind: 'beast', beast: 'bull', hp: 160, power: 1, speed: 1, prize: 1300, stars: 3, desc: 'Charges in a straight line. Sidestep at the last moment and it hits the wall.' }
+];
+const CO_BY = {}; CO_FOES.forEach((f) => { CO_BY[f.id] = f; });
+
+/* ---------- stone: travertine blocks, mapped in world space ---------- */
+function coloStoneTex() {
+  const S = 512, c = mkCanvas(S, S), g = c.getContext('2d'), r = mulberry32(753);
+  g.fillStyle = '#ddd2bc'; g.fillRect(0, 0, S, S);
+  const rows = 8, h = S / rows;
+  for (let j = 0; j < rows; j++) {
+    let x = -((j * 37) % 97); const y = j * h;
+    while (x < S) { const w = 70 + r() * 90, v = 205 + r() * 30 | 0, t = r() * 10 | 0; g.fillStyle = `rgb(${v - t},${v - 8 - t},${v - 30 - t})`; g.fillRect(x + 2, y + 2, w - 4, h - 4);
+      for (let k = 0; k < 28; k++) { const px = x + r() * w, py = y + r() * h, q = 150 + r() * 60 | 0; g.fillStyle = `rgba(${q},${q - 12},${q - 30},0.35)`; g.fillRect(px, py, 1 + r() * 5, 1 + r() * 1.5); }   /* travertine pits */
+      if (r() < 0.3) { const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(60,50,35,0.18)'); gr.addColorStop(1, 'rgba(60,50,35,0)'); g.fillStyle = gr; g.fillRect(x + 2, y + 2, w - 4, h - 4); }
+      g.fillStyle = 'rgba(70,60,45,0.55)'; g.fillRect(x, y, 2, h); x += w; }
+    g.fillStyle = 'rgba(70,60,45,0.6)'; g.fillRect(0, y, S, 2);
+  }
+  for (let i = 0; i < 40; i++) { const x = r() * S, y = r() * S, gr = g.createLinearGradient(0, y, 0, y + 90); gr.addColorStop(0, 'rgba(40,34,26,0.16)'); gr.addColorStop(1, 'rgba(40,34,26,0)'); g.fillStyle = gr; g.fillRect(x, y, 3 + r() * 14, 90); }   /* rain streaks */
+  return canvasTex(c);
+}
+/* vertex colours times the stone, sampled on whichever world plane a face is closest to */
+function coloStoneMat() {
+  if (MAT.coloStone) return MAT.coloStone;
+  const tex = coloStoneTex(), m = new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.88, metalness: 0 });
+  m.customProgramCacheKey = () => 'coloStone';
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vWp_; varying vec3 vWn_;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp_ = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn_ = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'varying vec3 vWp_; varying vec3 vWn_;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      vec3 tw_ = pow(abs(vWn_), vec3(5.0)); tw_ /= (tw_.x + tw_.y + tw_.z + 1e-4); vec3 p_ = vWp_ / 4.5;
+      vec4 st_ = texture2D(map, p_.zy) * tw_.x + texture2D(map, p_.xz) * tw_.y + texture2D(map, p_.xy) * tw_.z;
+      diffuseColor *= mapTexelToLinear(st_) * 1.15;`);
+  };
+  Env.mats.add(m); m.envMapIntensity = 0.2;
+  return (MAT.coloStone = m);
+}
+/* a box (w, h, d) placed at (x, y, z) turned by yaw, into a GB with a colour */
+const _coM = new THREE.Matrix4(), _coQ = new THREE.Quaternion(), _coP = new THREE.Vector3(), _coS = new THREE.Vector3(), _coE = new THREE.Euler(), _coC = new THREE.Color();
+let _coBox = null, _coCyl = null;
+function coBox(G, x, y, z, w, h, d, yaw, c, k) {
+  coInit();
+  _coQ.setFromEuler(_coE.set(0, yaw, 0)); _coM.compose(_coP.set(x, y + h / 2, z), _coQ, _coS.set(w, h, d)); G.geo(_coBox, _coM, _coC.setRGB(c[0] * (k || 1), c[1] * (k || 1), c[2] * (k || 1)), 0);
+}
+function coInit() { if (!_coBox) { _coBox = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(); _coCyl = new THREE.CylinderGeometry(1, 1, 1, 10, 1).toNonIndexed(); } }
+function coCyl(G, x, y, z, r, h, c, k) { coInit(); _coM.compose(_coP.set(x, y + h / 2, z), _coQ.identity(), _coS.set(r, h, r)); G.geo(_coCyl, _coM, _coC.setRGB(c[0] * (k || 1), c[1] * (k || 1), c[2] * (k || 1)), 0); }
+/* one bay of an arcade (an arch between two piers with half columns), built once per size and reused */
+const _coArch = {};
+function coArchGeo(w, h, open, depth) {
+  const key = [w, h, open, depth].map((v) => v.toFixed(2)).join(','); if (_coArch[key]) return _coArch[key];
+  const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.lineTo(-w / 2, h); s.lineTo(-w / 2, 0);
+  const ow = open / 2, sp = h * 0.62, hole = new THREE.Path(); hole.moveTo(-ow, 0); hole.lineTo(-ow, sp); hole.absarc(0, sp, ow, Math.PI, 0, true); hole.lineTo(ow, 0); hole.lineTo(-ow, 0); s.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -depth / 2); return (_coArch[key] = g.toNonIndexed());
+}
+
+/* ---------- the building in Fairhaven ---------- */
+Colo.isTown = function (T) { return towns.indexOf(T) === COLO.TI; };
+Colo.block = function (T, i, j) { return Colo.isTown(T) && i === COLO.BI && j === COLO.BJ; };
+Colo.lot = function (T, i, j) { return Colo.block(T, i, j); };
+Colo.centre = function (T) { return [T.x0 + COLO.BI * T.cell + T.cell / 2, T.z0 + COLO.BJ * T.cell + T.cell / 2]; };
+Colo.site = function (T) { const [x, z] = Colo.centre(T); return { kind: 'colosseum', name: 'The Colosseum', ti: COLO.TI, T, i: COLO.BI, j: COLO.BJ, a: 0, b: 0, x, z: z - 27, key: T.id + ':colo', n: 0 }; };
+Colo.build = function (ch, T, gbP) {
+  const [cx, cz] = Colo.centre(T), g0 = T.baseH - 0.4, A = 31, B = 26, NB = 56, G = new GB(ch.x0, ch.z0, false), mat = coloStoneMat();
+  const ST = [0.95, 0.92, 0.84], DK = [0.2, 0.18, 0.16], WARM = [1.0, 0.96, 0.86], RED = [0.55, 0.06, 0.05], GOLD = [0.85, 0.65, 0.22];
+  const P = (t, a, b) => [cx + Math.cos(t) * a, cz + Math.sin(t) * b], yawAt = (t, a, b) => { const tx = -Math.sin(t) * a, tz = Math.cos(t) * b; return Math.atan2(tx, tz) + Math.PI / 2; };
+  const per = (a, b) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))), bw = per(A, B) / NB;
+  /* plaza */
+  G.box(cx - 34.5, g0 - 0.3, cz - 34.5, cx + 34.5, g0 + 0.42, cz + 34.5, 0.78, 0.74, 0.66);
+  /* three tiers of arcades and the attic, a dark gallery behind every arch */
+  const TH = 7.4;
+  for (let tier = 0; tier < 3; tier++) {
+    const y = g0 + 0.42 + tier * TH, ag = coArchGeo(bw + 0.02, TH, bw * 0.56, 1.6);
+    for (let k = 0; k < NB; k++) {
+      const t = (k + 0.5) / NB * TAU, [x, z] = P(t, A, B), yw = yawAt(t, A, B), ent = tier === 0 && Math.abs(angDiff(t, -Math.PI / 2)) < TAU / NB * 0.6;
+      _coQ.setFromEuler(_coE.set(0, yw, 0)); _coM.compose(_coP.set(x, y, z), _coQ, _coS.set(1, 1, 1)); G.geo(ag, _coM, _coC.setRGB(ST[0] * (0.92 + 0.08 * ((k * 7) % 5) / 4), ST[1], ST[2]), 0);
+      /* half columns on the piers, an inner wall in shadow, the gallery floor */
+      const t2 = k / NB * TAU, [px, pz] = P(t2, A + 0.95, B + 0.95); coCyl(G, px, y, pz, 0.38, TH * 0.86, tier === 0 ? WARM : ST, 0.98);
+      const [ix, iz] = P(t, A - 3.2, B - 3.2); coBox(G, ix, y, iz, bw * 0.98, TH, 0.4, yw, DK);
+      const [fx, fz] = P(t, A - 1.6, B - 1.6); coBox(G, fx, y - 0.05, fz, bw, 0.12, 3.2, yw, [0.45, 0.42, 0.38]);
+      if (ent) { /* the great gate: banners either side, braziers */
+        for (const s of [-1, 1]) { const tt = t + s * (TAU / NB) * 0.5, [bx, bz] = P(tt, A + 1.4, B + 1.4); coBox(G, bx, y + 2.2, bz, 0.9, 4.4, 0.06, yw, RED, 1.1); coBox(G, bx, y + 6.4, bz, 1.0, 0.18, 0.1, yw, GOLD); coCyl(G, bx, g0 + 0.42, bz, 0.45, 1.2, [0.25, 0.22, 0.2]); }
+      }
+    }
+    /* the cornice between tiers */
+    for (let k = 0; k < NB; k++) { const t = (k + 0.5) / NB * TAU, [x, z] = P(t, A + 0.65, B + 0.65); coBox(G, x, y + TH - 0.45, z, bw + 0.06, 0.45, 1.4, yawAt(t, A, B), WARM, 1.02); }
+  }
+  /* the attic: solid, with small windows and corbels for the masts */
+  const ya = g0 + 0.42 + 3 * TH;
+  for (let k = 0; k < NB; k++) {
+    const t = (k + 0.5) / NB * TAU, [x, z] = P(t, A + 0.1, B + 0.1), yw = yawAt(t, A, B); coBox(G, x, ya, z, bw + 0.04, 4.2, 1.5, yw, ST, 0.97);
+    if (k % 2) { const [wx, wz] = P(t, A + 0.85, B + 0.85); coBox(G, wx, ya + 1.6, wz, 1.1, 1.3, 0.05, yw, DK); }
+    const t2 = k / NB * TAU, [mx, mz] = P(t2, A + 1.0, B + 1.0); coBox(G, mx, ya + 3.3, mz, 0.5, 0.5, 0.6, yw, ST, 0.9); if (k % 4 === 0) coCyl(G, mx, ya + 3.8, mz, 0.12, 6, [0.45, 0.32, 0.2]);
+  }
+  /* what you see over the top: the cavea stepping down to the sand */
+  for (let r = 0; r < 9; r++) { const a = A - 2.5 - r * 1.25, b = B - 2.5 - r * 1.25, y = ya + 2.5 - r * 2.6; for (let k = 0; k < NB; k++) { const t = (k + 0.5) / NB * TAU, [x, z] = P(t, a, b); coBox(G, x, y - 2.6, z, per(a, b) / NB + 0.1, 2.6, 1.3, yawAt(t, a, b), ST, 0.86 + (r & 1) * 0.06); } }
+  { const sm = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({ color: lc(0xd8b880), roughness: 1 })); sm.rotation.x = -Math.PI / 2; sm.scale.set(A - 12, B - 12, 1); sm.position.set(cx - ch.x0, g0 + 0.5, cz - ch.z0); sm.receiveShadow = true; ch.group.add(sm); }
+  /* lettering over the gate */
+  {
+    const [x, z] = P(-Math.PI / 2, A + 1.5, B + 1.5), m = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.6), new THREE.MeshBasicMaterial({ map: ikText('COLOSSEVM · LVDI INSVLAE', { w: 1400, h: 160, fg: '#3a2a14' }), transparent: true, toneMapped: true }));
+    m.position.set(x - ch.x0, g0 + 0.42 + TH - 1.0, z - ch.z0 - 0.15); m.rotation.y = Math.PI; ch.group.add(m);
+  }
+  const mesh = G.mesh(mat, true, true); ch.group.add(mesh);
+  /* solid: piers round the oval */
+  for (let k = 0; k < 40; k++) { const t = k / 40 * TAU, [x, z] = P(t, A - 0.6, B - 0.6); colCyl(ch, x, z, 2.4, g0, g0 + 30); }
+  colCyl(ch, cx, cz, B - 3, g0, g0 + 30);
+  /* the door (on the street side), registered like any building's */
+  const [dx, dz] = P(-Math.PI / 2, A + 0.8, B + 0.8), key = T.id + ':colo';
+  let rec = Bld.lots.get(key);
+  if (!rec) { rec = { key, kind: 'colosseum', name: 'The Colosseum', sub: 'Arena · fight for the crowd', seed: 4242, ti: COLO.TI, tid: T.id, town: T.name, reg: 'city', x0: cx - A, z0: cz - B, x1: cx + A, z1: cz + B, y: T.baseH, h: 26, cat: 'down', W: 2 * A, D: 2 * B, special: true, door: { x: dx, z: dz, nx: 0, nz: -1, ox: dx, oz: dz - 1.6 } }; Bld.lots.set(key, rec); }
+  (ch.doors || (ch.doors = [])).push(rec);
+};
+
+/* ---------- the arena (interior) ---------- */
+function coloSandTex() {
+  const S = 512, c = mkCanvas(S, S), g = c.getContext('2d'), im = g.createImageData(S, S), r = mulberry32(31), n1 = tileNoise(8, 61), n2 = tileNoise(32, 62);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S, v = y / S, n = n1(u, v) * 0.5 + n2(u, v) * 0.3 + r() * 0.2, k = (y * S + x) * 4; im.data[k] = 196 + n * 46; im.data[k + 1] = 162 + n * 40; im.data[k + 2] = 112 + n * 34; im.data[k + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  for (let i = 0; i < 70; i++) { const x = r() * S, y = r() * S, a = r() * TAU; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(90,64,36,0.16)'; g.beginPath(); g.ellipse(0, 0, 5, 9, 0, 0, TAU); g.fill(); g.restore(); }   /* footprints */
+  for (let i = 0; i < 10; i++) { g.strokeStyle = 'rgba(120,90,50,0.12)'; g.lineWidth = 2; g.beginPath(); const y = r() * S; g.moveTo(0, y); for (let x = 0; x <= S; x += 32) g.lineTo(x, y + Math.sin(x * 0.03 + i) * 6); g.stroke(); }   /* rake lines */
+  const t = canvasTex(c); t.repeat.set(1, 1); return t;
+}
+function coloBannerTex(col, trim) {
+  const c = mkCanvas(128, 512), g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, 128, 480);
+  g.beginPath(); g.moveTo(0, 480); g.lineTo(64, 512); g.lineTo(128, 480); g.fill();
+  g.fillStyle = trim; g.fillRect(0, 0, 128, 14); g.fillRect(0, 466, 128, 10); g.fillRect(8, 0, 6, 480); g.fillRect(114, 0, 6, 480);
+  g.strokeStyle = trim; g.lineWidth = 5; for (let k = 0; k < 2; k++) { g.beginPath(); g.arc(64, 200, 34, Math.PI * (0.62 + k * 0.76), Math.PI * (1.38 + k * 0.76)); g.stroke(); }   /* a laurel wreath */
+  g.fillStyle = trim; g.font = 'bold 44px Georgia,serif'; g.textAlign = 'center'; g.fillText('IR', 64, 216); g.font = 'bold 22px Georgia,serif'; g.fillText('LVDI', 64, 330);
+  return canvasTex(c, true, false);
+}
+function coloFlameTex() { const c = mkCanvas(64, 128), g = c.getContext('2d'), gr = g.createRadialGradient(32, 92, 2, 32, 80, 60); gr.addColorStop(0, 'rgba(255,255,220,1)'); gr.addColorStop(0.25, 'rgba(255,200,90,0.9)'); gr.addColorStop(0.6, 'rgba(255,110,30,0.45)'); gr.addColorStop(1, 'rgba(255,60,10,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(32, 78, 26, 50, 0, 0, TAU); g.fill(); return canvasTex(c, true, false); }
+
+/* an oval ring of stepped stone: tread width `tr` at height y from radii (a, b) outward */
+function coRing(G, a, b, y0, y1, tr, n, c, k) {
+  const per = Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))), seg = n || Math.max(48, Math.round(per / 1.4));
+  for (let i = 0; i < seg; i++) {
+    const t0 = i / seg * TAU, t1 = (i + 1) / seg * TAU, c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+    const A0 = [c0 * a, y1, s0 * b], A1 = [c1 * a, y1, s1 * b], B0 = [c0 * (a + tr), y1, s0 * (b + tr)], B1 = [c1 * (a + tr), y1, s1 * (b + tr)], L0 = [c0 * a, y0, s0 * b], L1 = [c1 * a, y0, s1 * b];
+    const q = (k || 1) * (0.95 + 0.05 * ((i * 13) % 7) / 6);
+    G.quadA([...A0, 0, 0], [...A1, 0, 0], [...B1, 0, 0], [...B0, 0, 0], 0, 1, 0, c[0] * q, c[1] * q, c[2] * q);   /* tread */
+    const nx = -(c0 + c1) / 2 / a, nz = -(s0 + s1) / 2 / b, l = Math.hypot(nx, nz) || 1;
+    G.quadA([...L0, 0, 0], [...L1, 0, 0], [...A1, 0, 0], [...A0, 0, 0], nx / l, 0, nz / l, c[0] * q * 0.82, c[1] * q * 0.82, c[2] * q * 0.82);   /* riser, facing the arena */
+  }
+}
+/* the seats: rows of [a, b, y] for the crowd and the steps */
+function coloRows() {
+  const R = [], A = COLO.A, B = COLO.B; let a = A + 1.6, b = B + 1.6, y = 4.0;
+  for (let band = 0; band < 3; band++) { for (let r = 0; r < (band === 2 ? 5 : 6); r++) { R.push({ a, b, y, band }); a += 0.86; b += 0.86; y += 0.56; } a += 0.9; b += 0.9; y += 1.3; }
+  return R;
+}
+INT_KINDS.colosseum = {
+  name: 'Colosseum',
+  rooms: { main(K, rec) { coloArena(K, rec); } },
+  onRoom() { Colo.enterRoom(); },
+  leave() { Colo.leaveRoom(); },
+  tick(dt) { Colo.tick(dt); },
+  hud() { return Colo.hudHtml(); },
+  key(code) { Colo.key(code, true); }
+};
+function coloArena(K, rec) {
+  const A = COLO.A, B = COLO.B, sc = K.sc, G = new GB(0, 0, false), stone = coloStoneMat(), ST = [0.95, 0.92, 0.84], MARBLE = [1.02, 1.0, 0.97], DK = [0.22, 0.2, 0.18];
+  Colo.K = K; K.expo = 1.0; sc.background = null;
+  /* sky, sun and fill */
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), MAT.sky); sky.scale.setScalar(900); sky.frustumCulled = false; sky.renderOrder = -1000; sc.add(sky); K.extra = (K.extra || []); K.extra.push(() => { sky.geometry.dispose(); });
+  sky.geometry.__keep = false; sky.material.__own = false;
+  const sun = new THREE.DirectionalLight(0xfff0dd, 3.0); sun.castShadow = true; const sc2 = sun.shadow.camera; sc2.left = -48; sc2.right = 48; sc2.top = 48; sc2.bottom = -48; sc2.near = 10; sc2.far = 260;
+  sun.shadow.mapSize.set(Q.shadow ? Math.min(4096, Q.shadow * 2) : 1024, Q.shadow ? Math.min(4096, Q.shadow * 2) : 1024); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.4; sc.add(sun); sc.add(sun.target);
+  const hemi = new THREE.HemisphereLight(0xbcd4f0, 0x8a6a40, 0.9); sc.add(hemi); Colo.lights = { sun, hemi, sky };
+  /* sand */
+  const sand = new THREE.Mesh(new THREE.CircleGeometry(1, 96), new THREE.MeshStandardMaterial({ map: coloSandTex(), roughness: 1, metalness: 0 })); sand.material.__own = true; sand.material.map.repeat.set(5, 4);
+  sand.rotation.x = -Math.PI / 2; sand.scale.set(A + 0.4, B + 0.4, 1); sand.receiveShadow = true; sc.add(sand);
+  /* the podium wall: marble facing with painted panels, a parapet and a bronze net rail */
+  coRing(G, A, B, -0.1, 3.4, 1.5, 96, MARBLE, 0.98);
+  { const per = Math.PI * (3 * (A + B) - Math.sqrt((3 * A + B) * (A + 3 * B))), n = Math.round(per / 4.2);
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * TAU, x = Math.cos(t) * (A - 0.03), z = Math.sin(t) * (B - 0.03), yw = Math.atan2(-Math.sin(t) * A, Math.cos(t) * B) + Math.PI / 2;
+      if (Math.abs(x) > A - 3) continue; coBox(G, x, 0.7, z, 2.9, 1.9, 0.04, yw, i & 1 ? [0.55, 0.12, 0.08] : [0.2, 0.32, 0.4]); coBox(G, x, 0.62, z, 3.1, 0.08, 0.06, yw, [0.85, 0.65, 0.22]); coBox(G, x, 2.62, z, 3.1, 0.08, 0.06, yw, [0.85, 0.65, 0.22]); } }
+  coRing(G, A + 1.3, B + 1.3, 3.4, 4.3, 0.3, 96, MARBLE, 1.03);
+  /* the seats: three bands of stepped stone with a wall between bands, then the colonnade */
+  const rows = coloRows(); let prev = null;
+  for (const R of rows) { if (prev && R.band !== prev.band) coRing(G, R.a - 0.9, R.b - 0.9, prev.y, R.y - 0.56, 0.9, null, ST, 0.85); coRing(G, R.a, R.b, R.y - 0.56, R.y, 0.86, null, ST, R.band === 0 ? 1.04 : 0.98); prev = R; }
+  const top = rows[rows.length - 1], ca = top.a + 1.2, cb = top.b + 1.2, cy = top.y;
+  coRing(G, ca - 0.34, cb - 0.34, cy - 0.56, cy, 1.6, null, ST, 0.9);
+  { const per = Math.PI * (3 * (ca + cb) - Math.sqrt((3 * ca + cb) * (ca + 3 * cb))), n = Math.round(per / 3.4), ag = coArchGeo(per / n + 0.02, 6.2, per / n * 0.6, 0.9);
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * TAU, x = Math.cos(t) * (ca + 1.4), z = Math.sin(t) * (cb + 1.4), yw = Math.atan2(-Math.sin(t) * ca, Math.cos(t) * cb) + Math.PI / 2;
+      _coQ.setFromEuler(_coE.set(0, yw, 0)); _coM.compose(_coP.set(x, cy, z), _coQ, _coS.set(1, 1, 1)); G.geo(ag, _coM, _coC.setRGB(ST[0], ST[1], ST[2]), 0);
+      coBox(G, Math.cos(t) * (ca + 2.6), cy, Math.sin(t) * (cb + 2.6), per / n, 7.5, 0.5, yw, DK);   /* the back wall in shadow */
+      if (i % 3 === 0) coCyl(G, Math.cos(t) * (ca + 1.9), cy + 6.2, Math.sin(t) * (cb + 1.9), 0.14, 9, [0.42, 0.3, 0.18]); } }
+  coRing(G, ca + 0.95, cb + 0.95, cy + 6.2, cy + 7.6, 1.2, null, ST, 1.0);
+  /* gates at both ends of the long axis: an arch in the podium, an iron grille that lifts */
+  Colo.grilles = [];
+  for (const s of [1, -1]) {
+    const x = s * (A + 0.1); coBox(G, x + s * 0.8, 0, -COLO.GATE - 0.6, 1.6, 4.4, 0.6, 0, MARBLE); coBox(G, x + s * 0.8, 0, COLO.GATE + 0.6, 1.6, 4.4, 0.6, 0, MARBLE); coBox(G, x + s * 0.8, 3.4, 0, 1.7, 4.2, 2 * COLO.GATE + 1.8, 0, MARBLE, 1.02); coBox(G, x + s * 0.8, 7.6, 0, 2.0, 0.35, 2 * COLO.GATE + 2.2, 0, [0.85, 0.65, 0.22]); coBox(G, x + s * 0.02, 4.2, 0, 0.06, 2.2, 2 * COLO.GATE + 0.6, 0, [0.55, 0.06, 0.05]);   /* the gate tower hides the raised grille; a red hanging on its face */
+    coBox(G, x + s * 2.4, -0.1, 0, 2.0, 3.5, 2 * COLO.GATE, 0, DK, 0.6);
+    const gr = new THREE.Group(), im = new THREE.MeshStandardMaterial({ color: lc(0x2a2624), roughness: 0.5, metalness: 0.8 }); im.__own = true;
+    for (let k = -4; k <= 4; k++) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 3.3, 0.07), im); bar.position.set(0, 1.65, k * COLO.GATE / 4.5); gr.add(bar); }
+    for (const y of [0.4, 1.4, 2.4, 3.2]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 2 * COLO.GATE), im); bar.position.set(0, y, 0); gr.add(bar); }
+    gr.position.set(x + s * 0.25, 0, 0); sc.add(gr); Colo.grilles.push(gr);
+  }
+  /* the emperor's box on the north side: columns, a purple canopy, gold */
+  { const z = -(rows[0].b + 0.3), y = rows[0].y;
+    coBox(G, 0, y - 0.6, z - 1.8, 9, 0.6, 3.8, 0, MARBLE); for (const x of [-4.2, -1.4, 1.4, 4.2]) coCyl(G, x, y, z - 0.2, 0.2, 3.6, MARBLE);
+    coBox(G, 0, y + 3.6, z - 1.6, 9.4, 0.4, 4.0, 0, [0.85, 0.65, 0.22]); coBox(G, 0, y + 4.0, z - 1.6, 9.0, 0.1, 3.8, 0, [0.32, 0.06, 0.3]);
+    coBox(G, 0, y, z + 0.1, 9, 1.0, 0.2, 0, [0.32, 0.06, 0.3]); coBox(G, 0, y + 0.95, z + 0.1, 9.1, 0.08, 0.26, 0, [0.85, 0.65, 0.22]); }
+  /* the lanista's table and a weapon rack by our gate */
+  coBox(G, A - 3.6, 0, -3.2, 1.6, 0.9, 0.8, 0, [0.4, 0.26, 0.14]); coBox(G, A - 3.6, 0.9, -3.2, 1.8, 0.06, 1.0, 0, [0.5, 0.34, 0.2]);
+  coBox(G, A - 2.2, 0, 3.6, 2.4, 0.08, 0.5, 0, [0.4, 0.26, 0.14]); coBox(G, A - 2.2, 1.8, 3.6, 2.4, 0.08, 0.5, 0, [0.4, 0.26, 0.14]); for (const x of [-1.1, 1.1]) coBox(G, A - 2.2 + x, 0, 3.6, 0.1, 1.9, 0.1, 0, [0.4, 0.26, 0.14]);
+  const geo = G.mesh(stone, true, true); sc.add(geo);
+  { let k = 0; for (const w of ['sword', 'axe', 'spear', 'hammer']) { const m = cbWeaponMesh(CB_W[w].mesh); m.position.set(A - 3.0 + (k++) * 0.42, 0.25, 3.45); m.rotation.set(-Math.PI / 2 + 0.25, 0, 0); m.scale.setScalar(w === 'spear' ? 0.75 : 1); sc.add(m); } }
+  /* banners from the parapet and braziers round the wall */
+  { const bt = [coloBannerTex('#8a1610', '#e0b040'), coloBannerTex('#2a1a5a', '#e0b040')], n = 16;
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * TAU, x = Math.cos(t) * (A + 0.02), z = Math.sin(t) * (B + 0.02); if (Math.abs(x) > A - 3.5) continue;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 4.2), new THREE.MeshStandardMaterial({ map: bt[i & 1], roughness: 0.85, side: THREE.DoubleSide, transparent: true, alphaTest: 0.5 })); m.material.__own = true;
+      m.position.set(Math.cos(t) * (A + 1.34), 2.15 + 2.1, Math.sin(t) * (B + 1.34)); m.lookAt(0, m.position.y, 0); m.position.y = 6.0; sc.add(m); } }
+  Colo.flames = []; { const ft = coloFlameTex(), n = 10;
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * TAU, x = Math.cos(t) * (A - 1.0), z = Math.sin(t) * (B - 1.0); if (Math.abs(Math.sin(t)) < 0.25) continue;
+      const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.22, 0.35, 12), new THREE.MeshStandardMaterial({ color: lc(0x3a2a1a), roughness: 0.5, metalness: 0.7 })); bm.material.__own = true; bm.position.set(x, 1.15, z); sc.add(bm);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.0, 6), bm.material); leg.position.set(x, 0.5, z); sc.add(leg);
+      const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: ft, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: 0xffffff })); f.material.__own = true; f.scale.set(0.9, 1.6, 1); f.position.set(x, 1.95, z); sc.add(f);
+      const L = new THREE.PointLight(0xff9a40, 0, 11, 1.6); L.position.set(x, 2.3, z); sc.add(L); Colo.flames.push({ f, L, ph: i * 1.7 }); } }
+  /* the awning: striped sails from the masts toward the middle, leaving the arena open */
+  { const vt = (() => { const c = mkCanvas(256, 32), g = c.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i & 1 ? '#e8dcc0' : '#a8281c'; g.fillRect(i * 32, 0, 32, 32); } return canvasTex(c, true, true); })(), n = 24, geo2 = new THREE.BufferGeometry(), pos = [], uv = [];
+    for (let i = 0; i < n; i++) { if (i % 6 === 0) continue; const t0 = i / n * TAU, t1 = (i + 0.85) / n * TAU, ro = [ca + 1.9, cb + 1.9], ri = [A + 6, B + 6], yo = cy + 14.5, yi = cy + 9.5;
+      const P0 = [Math.cos(t0) * ro[0], yo, Math.sin(t0) * ro[1]], P1 = [Math.cos(t1) * ro[0], yo, Math.sin(t1) * ro[1]], P2 = [Math.cos(t1) * ri[0], yi, Math.sin(t1) * ri[1]], P3 = [Math.cos(t0) * ri[0], yi, Math.sin(t0) * ri[1]];
+      pos.push(...P0, ...P1, ...P2, ...P0, ...P2, ...P3); uv.push(0, 0, 1, 0, 1, 3, 0, 0, 1, 3, 0, 3); }
+    geo2.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo2.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo2.computeVertexNormals();
+    const vm = new THREE.MeshStandardMaterial({ map: vt, side: THREE.DoubleSide, roughness: 0.9, transparent: true, opacity: 0.92 }); vm.__own = true; const vel = new THREE.Mesh(geo2, vm); vel.castShadow = true; sc.add(vel); }
+  /* the crowd */
+  coloCrowd(K, rows);
+  /* walking about before a fight */
+  K.bounds = [-A + 0.6, -B + 0.6, A - 0.6, B - 0.6];
+  K.spawn('door', A - 2.0, 0, -Math.PI / 2);
+  K.act(A - 3.6, -3.2, 2.2, 'Talk to the lanista · choose your fight', () => Colo.menu());
+  K.act(A - 0.8, 0, 1.8, 'Leave the arena', () => Int.leave());
+  /* the lanista himself */
+  K.person({ x: A - 3.6, z: -4.0, yaw: 0, shirt: 0x6a2a20, pants: 0x3a2a1a, app: { hst: 'bald', beard: true, old: true, fem: false, glasses: false, hat: null }, kind: 'stand', face: true });
+  coloFx(K);
+}
+/* ---------- the crowd: posed Humans baked to plain geometry in two poses, instanced, blended in the vertex shader ---------- */
+function coloCrowdPose(h, up) {
+  const b = h.b; h.root.position.set(0, 0, 0); h.root.rotation.set(0, 0, 0);
+  for (const bn of h.bones) bn.rotation.set(0, 0, 0);
+  b.hips.position.set(0, 0.47, 0); b.tor.rotation.set(up ? -0.12 : 0.08, 0, 0); b.chest.rotation.set(up ? -0.1 : 0.05, 0, 0); b.head.rotation.set(up ? -0.25 : 0.05, 0, 0);
+  b.legL.rotation.set(-1.5, 0, -0.08); b.knL.rotation.set(1.0, 0, 0); b.footL.rotation.set(0.5, 0, 0); b.legR.rotation.set(-1.5, 0, 0.08); b.knR.rotation.set(1.0, 0, 0); b.footR.rotation.set(0.5, 0, 0);
+  if (up) { b.armL.rotation.set(-2.7, 0, -0.45); b.elL.rotation.set(-0.35, 0, 0); b.armR.rotation.set(-2.9, 0, 0.35); b.elR.rotation.set(-0.25, 0, 0); b.jaw.rotation.x = 0.18; }
+  else { b.armL.rotation.set(-0.55, 0, -0.12); b.elL.rotation.set(-1.1, 0, 0); b.armR.rotation.set(-0.55, 0, 0.12); b.elR.rotation.set(-1.1, 0, 0); }
+  h.root.updateMatrixWorld(true);
+}
+function coloCrowd(K, rows) {
+  Colo.crowdU = { uT: { value: 0 }, uHype: { value: 0.3 }, uWave: { value: 0 } };
+  /* the near bands are people (as many as the quality allows), the top band a painted crowd that bobs with the noise */
+  const cap = Q.hyper ? 1700 : Q.shadow >= 2048 ? 1150 : Q.shadow ? 750 : 380, NV = 8, groups = [], r = mulberry32(99);
+  let seats = 0; for (const R of rows) if (R.band < 2) seats += Math.floor(Math.PI * (3 * (R.a + R.b) - Math.sqrt((3 * R.a + R.b) * (R.a + 3 * R.b))) / 0.72);
+  const dens = Math.min(0.92, cap / Math.max(1, seats * 0.9));
+  coloCrowdPaint(K, rows.filter((R) => R.band === 2 || (!Q.shadow && R.band === 1)));
+  for (let v = 0; v < NV; v++) {
+    const look = pedRandomLook(); look.kid = false; look.hat = null; look.bag = false;
+    const h = Human.make(pedSpec(look, v)); Human.lod(h, true); K.sc.add(h.root);
+    coloCrowdPose(h, false); const gA = Human.bake(h); coloCrowdPose(h, true); const gB = Human.bake(h); Human.dispose(h);
+    gA.setAttribute('p2', gB.attributes.position); gB.dispose(); groups.push({ geo: gA, list: [] });
+  }
+  for (let ri = 0; ri < rows.length; ri++) {
+    const R = rows[ri]; if (R.band === 2 || (!Q.shadow && R.band === 1)) continue; const per = Math.PI * (3 * (R.a + R.b) - Math.sqrt((3 * R.a + R.b) * (R.a + 3 * R.b))), n = Math.floor(per / 0.72);
+    for (let i = 0; i < n; i++) {
+      const t = (i + (ri & 1) * 0.5) / n * TAU, ct = Math.cos(t), st = Math.sin(t);
+      if (Math.abs(ct) > 0.94 && R.band === 0) continue;   /* above the gates */
+      if (((t / TAU * 16) % 1) < 0.05) continue;   /* the stairways */
+      if (st < -0.9 && ri < 3 && Math.abs(ct * R.a) < 5) continue;   /* the emperor's box */
+      if (r() > dens) continue;
+      const x = ct * (R.a + 0.38), z = st * (R.b + 0.38), yaw = Math.atan2(-x, -z) + (r() - 0.5) * 0.4;
+      groups[(r() * NV) | 0].list.push([x, R.y - 0.4, z, yaw, r(), 0.94 + r() * 0.12]);
+    }
+  }
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }); mat.__own = true;
+  mat.customProgramCacheKey = () => 'coloCrowd';
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, Colo.crowdU);
+    sh.vertexShader = 'attribute vec3 p2; attribute float aPh; uniform float uT, uHype, uWave;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+      float wv_ = uWave > 0.0 ? smoothstep(0.0, 0.25, 1.0 - abs(fract(aPh * 0.9 - uT * 0.35) - 0.5) * 2.0 - 0.6) * uWave : 0.0;
+      float c_ = clamp(uHype * 1.35 - 0.35 + 0.55 * sin(uT * (2.2 + aPh * 3.1) + aPh * 41.0), 0.0, 1.0);
+      c_ = max(c_ * step(0.25, fract(aPh * 7.3) + uHype * 0.6), wv_);
+      vec3 transformed = mix(position, p2, c_); transformed.y += c_ * (0.08 + 0.1 * uHype) * abs(sin(uT * 7.0 + aPh * 19.0));`);
+  };
+  for (const gq of groups) {
+    const n = gq.list.length; if (!n) { gq.geo.dispose(); continue; }
+    const im = new THREE.InstancedMesh(gq.geo, mat, n), ph = new Float32Array(n), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
+    gq.list.forEach((o, i) => { M4.compose(p.set(o[0], o[1], o[2]), q.setFromEuler(e.set(0, o[3], 0)), s.setScalar(o[5])); im.setMatrixAt(i, M4); ph[i] = o[4]; });
+    gq.geo.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1)); im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; K.sc.add(im);
+  }
+  Colo.crowdN = groups.reduce((a, g) => a + g.list.length, 0);
+}
+/* the far rows: a strip of painted spectators along each row, standing up and sitting down with the crowd's mood */
+function coloCrowdPaint(K, rows) {
+  if (!rows.length) return;
+  const c = mkCanvas(1024, 128), g = c.getContext('2d'), r = mulberry32(4711), pal = ['#c23a2a', '#e8e0d0', '#3a5a9a', '#d8a838', '#2a6a3a', '#6a3a7a', '#f0f0ea', '#8a5a3a', '#2a2a30', '#d87a3a'], skin = ['#e8c0a0', '#c89070', '#8a5a3a', '#f0d0b0', '#5a3a22'];
+  for (let i = 0; i < 64; i++) { if (r() < 0.06) continue; const x = i * 16 + 8 + (r() - 0.5) * 3, y = 128;
+    g.fillStyle = pal[(r() * pal.length) | 0]; g.beginPath(); g.ellipse(x, y - 34, 7, 22, 0, 0, TAU); g.fill(); g.fillRect(x - 7, y - 34, 14, 34);
+    g.fillStyle = skin[(r() * skin.length) | 0]; g.beginPath(); g.arc(x, y - 62, 5.5, 0, TAU); g.fill(); g.fillStyle = 'rgba(30,20,10,0.8)'; g.beginPath(); g.arc(x, y - 64, 5.5, Math.PI, TAU); g.fill();
+    if (r() < 0.5) { g.strokeStyle = skin[(r() * skin.length) | 0]; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 6, y - 50); g.lineTo(x - 10, y - 78); g.moveTo(x + 6, y - 50); g.lineTo(x + 10, y - 76); g.stroke(); } }
+  const tex = canvasTex(c, true, true), pos = [], uv = [], ph = [];
+  for (const R of rows) {
+    const a = R.a + 0.4, b = R.b + 0.4, per = Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))), n = Math.round(per / 2), y0 = R.y - 0.05, y1 = R.y + 1.0;
+    for (let i = 0; i < n; i++) { const t0 = i / n * TAU, t1 = (i + 1) / n * TAU, u0 = i * 2 / 16 * 1.0, u1 = (i + 1) * 2 / 16, q = r();
+      const A0 = [Math.cos(t0) * a, y0, Math.sin(t0) * b], A1 = [Math.cos(t1) * a, y0, Math.sin(t1) * b], B1 = [Math.cos(t1) * a, y1, Math.sin(t1) * b], B0 = [Math.cos(t0) * a, y1, Math.sin(t0) * b];
+      pos.push(...A0, ...B1, ...A1, ...A0, ...B0, ...B1); uv.push(u0, 0, u1, 1, u1, 0, u0, 0, u0, 1, u1, 1); for (let k = 0; k < 6; k++) ph.push(q); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('aPh', new THREE.Float32BufferAttribute(ph, 1)); geo.computeVertexNormals();
+  const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 }); m.__own = true; m.customProgramCacheKey = () => 'coloPaint';
+  m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, Colo.crowdU); sh.vertexShader = 'attribute float aPh; uniform float uT, uHype;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y += (0.05 + 0.18 * uHype) * max(0.0, sin(uT * (2.5 + aPh * 2.0) + aPh * 30.0)) * uHype;'); };
+  const mesh = new THREE.Mesh(geo, m); mesh.receiveShadow = true; K.sc.add(mesh);
+}
+/* sparks, sand and dust: a pool of sprites */
+function coloFx(K) {
+  const dust = (() => { const c = mkCanvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return canvasTex(c, true, false); })();
+  Colo.fx = [];
+  for (let i = 0; i < 70; i++) { const m = new THREE.SpriteMaterial({ map: dust, transparent: true, depthWrite: false, color: 0xffffff }); m.__own = true; const s = new THREE.Sprite(m); s.visible = false; K.sc.add(s); Colo.fx.push({ s, t: 0, life: 0, vx: 0, vy: 0, vz: 0, g: 0, add: false }); }
+}
+Colo.puff = function (x, y, z, n, kind) {
+  for (let i = 0; i < n; i++) {
+    const p = Colo.fx.find((q) => q.t >= q.life); if (!p) return; const sp = kind === 'spark';
+    p.t = 0; p.life = sp ? 0.25 + Math.random() * 0.2 : 0.7 + Math.random() * 0.6; p.vx = (Math.random() - 0.5) * (sp ? 9 : 2.2); p.vy = sp ? 1 + Math.random() * 4 : 0.3 + Math.random() * 1.1; p.vz = (Math.random() - 0.5) * (sp ? 9 : 2.2); p.g = sp ? 9 : 0.4;
+    p.s.position.set(x, y, z); p.s.visible = true; p.kind = kind; p.s.material.blending = sp ? THREE.AdditiveBlending : THREE.NormalBlending; p.s.material.color.set(sp ? 0xffd080 : kind === 'hit' ? 0xb89a78 : 0xb89870); p.s.material.needsUpdate = true;
+    p.sz = sp ? 0.1 : kind === 'hit' ? 0.22 : 0.45;
+  }
+};
+
+/* ---------- fighters ---------- */
+function coloHuman(def) {
+  const R0 = Math.random, r = mulberry32((def.id.length * 977 + def.id.charCodeAt(0) * 31) >>> 0); let a; Math.random = r; try { a = pedRandomLook(); for (let k = 0; k < 12 && !!a.fem !== !!def.fem; k++) a = pedRandomLook(); } finally { Math.random = R0; }
+  const L = def.look || {}; a.kid = false; a.old = false; a.hat = null; a.bag = false; a.glasses = false; a.coat = false; a.skirt = 0; a.tights = false; a.s = def.s || 1; a.stout = def.stout || 1; a.hs = 1;
+  if (L.skin) a.skin = lc(L.skin); if (L.hair) a.hair = lc(L.hair); if (L.hst) a.hst = L.hst; a.beard = !!L.beard && !def.fem;
+  a.shoe = lc(0x5a3a1e); a.sleeve = false; a.shorts = true;
+  if (def.fem) { a.shirt = lc(0x5a3418); a.pants = lc(0x4a2a14); } else { a.swim = true; a.shirt = a.skin; a.pants = lc(def.stars >= 5 ? 0x7a1010 : 0x5a3418); }
+  const h = Human.make(pedSpec(a, def.id.length)); h.app = a; return h;
+}
+/* the beasts: built from the wildlife kit, a mane for the lion */
+function coloBeastModel(k) {
+  let m;
+  if (k === 'lion') { m = wildQuad({ L: 1.9, H: 0.66, W: 0.6, BH: 0.62, col: 0x9a6c34, belly: 0xc49a66, neckL: 0.32, neckA: 0.45, headS: 0.32, tailL: 0.85, tip: 0x4a2a10, legT: 0.14, snout: 0xd8b07a }); wp(m.head, 'sph', wildMat(0x4a2a10), 0, 0.02, 0.0, 0.62, 0.62, 0.5); wp(m.neck, 'sph', wildMat(0x4a2a10), 0, -0.15, 0, 0.42, 0.5, 0.42); }
+  else if (k === 'bear') { m = wildQuad({ L: 1.85, H: 0.62, W: 0.92, BH: 0.98, col: 0x4a3020, neckL: 0.22, neckA: 0.25, headS: 0.4, tailL: 0.1, legT: 0.24, snout: 0x8a6a48 }); }
+  else { m = wildQuad({ L: 2.2, H: 0.78, W: 0.82, BH: 0.88, col: 0x2a1c14, dark: 0x120c08, neckL: 0.3, neckA: 0.25, headS: 0.38, horns: true, hornL: 0.65, hornCol: 0xe8dcc0, tailL: 0.7, tip: 0x120c08, hoof: true, legT: 0.15, snout: 0x3a2a22 }); }
+  m.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return m;
+}
+const CO_BM = {
+  lion: { swipe: { dur: 0.7, hit: [0.3, 0.45], reach: 1.6, arc: 0.9, dmg: 12, poise: 30, kb: 2.5 }, pounce: { dur: 1.2, hit: [0.4, 0.8], reach: 1.4, arc: 1.0, dmg: 17, poise: 40, kb: 6, lunge: [0.3, 0.78, 6.5], air: 1, heavy: 1 } },
+  bear: { maul: { dur: 1.0, hit: [0.36, 0.64], reach: 1.9, arc: 1.1, dmg: 18, poise: 45, kb: 3, heavy: 1 }, rear: { dur: 1.7, hit: [1.1, 1.26], reach: 2.3, arc: 1.0, dmg: 34, poise: 90, kb: 4.5, heavy: 1, shake: 2 } },
+  bull: { charge: { dur: 1.9, hit: [0.25, 1.75], reach: 1.5, arc: 0.8, dmg: 26, poise: 90, kb: 9, heavy: 1, charge: 1 }, toss: { dur: 0.9, hit: [0.3, 0.5], reach: 2.0, arc: 0.9, dmg: 16, poise: 50, kb: 5.5, heavy: 1 } }
+};
+Colo.makeFoe = function (def) {
+  const sc = Colo.K.sc;
+  if (def.kind === 'beast') {
+    const m = coloBeastModel(def.beast); sc.add(m.root);
+    return { beast: def.beast, m, x: -COLO.A + 1.5, z: 0, y: 0, yaw: Math.PI / 2, r: def.beast === 'bull' ? 1.0 : def.beast === 'bear' ? 0.95 : 0.8, hp: def.hp, hpMax: def.hp, st: 100, stMax: 100, mv: null, mt: 0, move: null, hitDone: false, inv: 0, block: false, ko: false, stun: 0, vx: 0, vz: 0, ph: 0, freeze: 0, koT: 0, cd: 1.5, mode: 'circle', modeT: 2, def, name: def.name, chDir: null };
+  }
+  const h = coloHuman(def); sc.add(h.root); const F = Cbt.make(h, { wpn: def.wpn, hp: def.hp, speed: def.speed, power: def.power, poise: def.stars >= 4 ? 90 : 60, name: def.name, seed: def.id.length * 1.7 });
+  F.armour = cbArmour(h, def.arm || {}); F.x = -COLO.A + 1.5; F.yaw = Math.PI / 2; F.def = def; F.ai = { t: 0, cd: 1.0, chain: 0, react: false, blockT: 0, strafe: Math.random() < 0.5 ? 1 : -1, sT: 2 };
+  return F;
+};
+
+/* ---------- entering, the menu, starting a fight ---------- */
+Colo.enterRoom = function () {
+  Colo.on = true; Colo.phase = null; Colo.hype = 0.3; Colo.res = null; Colo.cam = null;
+  Colo.css(); Colo.sound(true);
+  if (!Colo.mouse) {
+    Colo.mouse = (e) => { if (App.mode !== 'int' || !Colo.on || Colo.phase !== 'fight' || Int.pan) return; if (e.button === 0) Colo.input('light'); else if (e.button === 2) Colo.input('heavy'); };
+    E.gl.addEventListener('mousedown', Colo.mouse);
+  }
+  Int.say('The crowd is waiting. Talk to the lanista at the table to choose your fight', 5);
+};
+Colo.leaveRoom = function () { Colo.on = false; Colo.phase = null; Colo.sound(false); document.body.classList.remove('coloFight'); Colo.clearFight(); return true; };
+Colo.clearFight = function () {
+  const E0 = Colo.E; if (E0) { if (E0.beast) { if (E0.m.root.parent) E0.m.root.parent.remove(E0.m.root); } else Human.dispose(E0.h); }
+  const P = Colo.P; if (P) Human.dispose(P.h);
+  Colo.E = Colo.P = null; Int.busy = null; document.body.classList.remove('coloFight');
+};
+Colo.menu = function () {
+  if (Colo.phase === 'fight' || Colo.phase === 'intro' || Colo.phase === 'ko') return;
+  const S = coloSave(), f = CO_BY[Colo.pick] || CO_FOES[0], w = CB_W[Colo.wpn] || CB_W.sword;
+  const wc = CB_WLIST.map((k) => { const W = CB_W[k]; return '<button type="button" class="coW' + (k === Colo.wpn ? ' on' : '') + '" data-ia="w:' + k + '"><i>' + W.ico + '</i><b>' + W.name + '</b></button>'; }).join('');
+  const fc = CO_FOES.map((F) => { const n = S.wins[F.id] || 0; return '<button type="button" class="coF' + (F.id === Colo.pick ? ' on' : '') + '" data-ia="f:' + F.id + '"><b>' + F.name + '</b><small>' + F.title + '</small><em>' + '★'.repeat(F.stars) + '<span>' + '★'.repeat(5 - F.stars) + '</span></em><u>' + money(F.prize) + (n ? ' · won ' + n : '') + '</u></button>'; }).join('');
+  const fw = f.kind === 'beast' ? 'claws, teeth and horns' : CB_W[f.wpn].name;
+  const body = '<div class="coMenu"><h4>Your weapon</h4><div class="coWs">' + wc + '</div><p class="coD">' + w.desc + '</p><h4>Your opponent</h4><div class="coFs">' + fc + '</div><p class="coD"><b>' + f.name + ' ' + f.title + '</b> · ' + fw + ' · ' + f.hp + ' health. ' + f.desc + '</p>' +
+    '<p class="coK"><em>Click / J</em> light attack (press again to combo) · <em>Right click / K</em> heavy · <em>Q</em> kick · <em>Shift</em> hold to block, tap just before a hit to parry · <em>Space</em> dodge · <em>R</em> play to the crowd · <em>WASD</em> move</p>' +
+    '<p class="coD">Record: ' + S.won + ' won of ' + S.fights + ' · fame ' + S.fame + (S.earned ? ' · ' + money(S.earned) + ' earned' : '') + '</p></div>';
+  Int.panel({ title: 'The Lanista', sub: 'Choose your weapon and what you face', body, btns: [['⚔ Enter the arena', () => Colo.begin(), true]], pick: (id) => { const [t, v] = id.split(':'); if (t === 'w') Colo.wpn = v; else Colo.pick = v; Colo.menu(); } });
+};
+Colo.begin = function () {
+  Int.panel(null); Colo.clearFight();
+  const def = CO_BY[Colo.pick] || CO_FOES[0], A = COLO.A;
+  /* you: your own look, a fighter's body */
+  const h = Human.make(pedSpec(footApp(), 3.7)); h.app = footApp(); Colo.K.sc.add(h.root);
+  const P = Colo.P = Cbt.make(h, { wpn: Colo.wpn, hp: 100, speed: 1, power: 1, poise: 65, name: 'You', seed: 3.7 }); P.x = A - 1.2; P.z = 0; P.yaw = -Math.PI / 2; P.me = true;
+  Colo.E = Colo.makeFoe(def); Colo.foe = def;
+  Colo.phase = 'intro'; Colo.t = 0; Colo.ts = 1; Colo.combo = 0; Colo.hits = 0; Colo.hype = Math.max(Colo.hype, 0.35); Colo.cam = null; Colo.res = null;
+  Int.tp = false; if (Int.ped && Int.ped.hu) Int.ped.hu.root.visible = false; document.body.classList.add('coloFight');
+  Int.busy = { freeze: true, lock: 'Finish the fight first (Esc to yield)', tick: (dt) => Colo.fight(dt), cam: (cam, dt) => Colo.camera(cam, dt), hud: () => Colo.hudHtml(), hint: () => Colo.hint(), cancel: () => Colo.yieldAsk() };
+  Colo.say(def.name.toUpperCase() + ' ' + def.title.toUpperCase(), 2.4); Colo.fanfare();
+};
+Colo.yieldAsk = function () { if (Colo.phase !== 'fight') return; Colo.end(false, 'You raise a finger and yield. The crowd jeers.'); };
+
+/* ---------- input ---------- */
+Colo.key = function (code) {
+  if (!Colo.P || Colo.phase !== 'fight') return;
+  if (code === 'KeyJ') Colo.input('light'); else if (code === 'KeyK') Colo.input('heavy'); else if (code === 'KeyQ') Colo.input('kick'); else if (code === 'Space') Colo.input('dodge'); else if (code === 'KeyR') Colo.input('taunt');
+};
+Colo.input = function (what) {
+  const P = Colo.P; if (!P || P.ko || Colo.phase !== 'fight') return;
+  if (what === 'dodge') { if (P.st < 10 || (P.mv && !P.mv.react && P.mt < (P.mv.hit ? P.mv.hit[1] : 0))) return; const f = (Keys.KeyW ? 1 : 0) - (Keys.KeyS ? 1 : 0), r = (Keys.KeyD ? 1 : 0) - (Keys.KeyA ? 1 : 0); const d = f || r ? [-r, f] : [0, -1], l = Math.hypot(d[0], d[1]); P.queue = null; Cbt.start(P, 'dodge', [d[0] / l, d[1] / l]); Snd.whoosh(); Colo.puff(P.x, 0.15, P.z, 4, 'dust'); return; }
+  if (what === 'taunt') { if (P.move) return; Cbt.start(P, 'taunt'); Colo.hype = Math.min(1, Colo.hype + 0.1); P.st = Math.min(P.stMax, P.st + 12); Colo.roar(0.6); return; }
+  if (P.st < 6) { Colo.say('Out of breath', 0.8, true); return; }
+  if (Cbt.attack(P, what) && P.mv) Snd.whoosh();
+};
+
+/* ---------- the fight, every frame ---------- */
+const _coV = new THREE.Vector3();
+Colo.fight = function (dt) {
+  const P = Colo.P, E0 = Colo.E; if (!P || !E0) return;
+  Colo.t += dt; if (Colo.msgT > 0) Colo.msgT -= dt; Colo.shake = Math.max(0, Colo.shake - dt * 3);
+  if (Colo.tsT > 0) { Colo.tsT -= dt; if (Colo.tsT <= 0) Colo.ts = 1; }
+  const sdt = dt * Colo.ts, A = COLO.A, B = COLO.B;
+  Colo.hype += ((Colo.phase === 'fight' ? 0.22 : 0.3) - Colo.hype) * Math.min(1, dt * 0.04); Colo.comboT -= sdt; if (Colo.comboT <= 0) Colo.combo = 0;
+  /* the gates: up for the entrance, down for the fight */
+  const gUp = Colo.phase === 'intro' ? sm01(clamp(Colo.t / 1.2, 0, 1)) : Colo.phase === 'fight' ? 1 - sm01(clamp(Colo.t / 1.5, 0, 1)) : 0;
+  if (Colo.grilles) for (const g of Colo.grilles) g.position.y = gUp * 3.4;
+  if (Colo.phase === 'intro') {
+    /* the foe walks out, you step forward, the crowd builds */
+    const k = clamp((Colo.t - 0.6) / 2.4, 0, 1); E0.x = -A + 1.5 + 7 * sm01(k); P.x = A - 1.2 - 6 * sm01(clamp((Colo.t - 0.3) / 2.2, 0, 1));
+    E0.vx = (Colo.t > 0.6 && Colo.t < 3.0) ? 2.6 : 0; P.vx = (Colo.t > 0.3 && Colo.t < 2.5) ? -2.4 : 0;
+    Colo.hype = Math.min(0.75, Colo.hype + dt * 0.12);
+    if (Colo.t > 3.4) { Colo.phase = 'fight'; Colo.t = 0; Colo.say('FIGHT!', 1.2); Colo.roar(1); E0.vx = P.vx = 0; }
+    Colo.poseAll(sdt, 2.4, 0); return;
+  }
+  if (Colo.phase === 'fight') {
+    /* you */
+    const dx = E0.x - P.x, dz = E0.z - P.z, d = Math.hypot(dx, dz) || 1, toYaw = Math.atan2(dx, dz);
+    P.block = !!(Keys.ShiftLeft || Keys.ShiftRight) && !P.move && P.stun <= 0 && P.st > 0;
+    const f = (Keys.KeyW || Keys.ArrowUp ? 1 : 0) - (Keys.KeyS || Keys.ArrowDown ? 1 : 0), r = (Keys.KeyD ? 1 : 0) - (Keys.KeyA ? 1 : 0), busy = P.move || P.stun > 0, spd = P.block ? 1.5 : 2.9;
+    if (!busy || (P.mv && P.mv.react && !P.mv.stagger)) P.yaw += angDiff(P.yaw, toYaw) * Math.min(1, sdt * 10); else if (P.mv && !P.mv.dodge && P.mt < (P.mv.hit ? P.mv.hit[0] : 0)) P.yaw += angDiff(P.yaw, toYaw) * Math.min(1, sdt * 4);
+    const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), k = busy ? 0.15 : 1, tvx = (sy * f - cy * r) * spd * k, tvz = (cy * f + sy * r) * spd * k;
+    P.vx += (tvx - P.vx) * Math.min(1, sdt * 9); P.vz += (tvz - P.vz) * Math.min(1, sdt * 9);
+    /* them */
+    if (E0.beast) Colo.beastAI(E0, P, sdt); else Colo.ai(E0, P, sdt);
+    for (const F of [P, E0]) { if (!F.beast) Cbt.update(F, sdt); F.x += F.vx * sdt; F.z += F.vz * sdt; if (!F.move || F.mv.react) { F.vx *= Math.exp(-sdt * 2.5); F.vz *= Math.exp(-sdt * 2.5); } }
+    /* bodies don't overlap; nobody leaves the oval */
+    { const ex = E0.x - P.x, ez = E0.z - P.z, dd = Math.hypot(ex, ez) || 1, mn = P.r + E0.r; if (dd < mn && !(E0.mv && E0.mv.air && E0.mt > 0.3 && E0.mt < 0.75)) { const push = (mn - dd) / 2; P.x -= ex / dd * push; P.z -= ez / dd * push; E0.x += ex / dd * push; E0.z += ez / dd * push; } }
+    for (const F of [P, E0]) { const e = (F.x / (A - 0.7)) ** 2 + (F.z / (B - 0.7)) ** 2; if (e > 1) { const s = 1 / Math.sqrt(e); F.x *= s; F.z *= s; if (F.mv && F.mv.charge && F.mt > 0.3) Colo.wallHit(F); } }
+    /* hits both ways */
+    Colo.resolve(P, E0); Colo.resolve(E0, P);
+    Colo.poseAll(sdt, f, r);
+    if (P.ko || E0.ko) { Colo.phase = 'ko'; Colo.t = 0; Colo.ts = 0.28; Colo.tsT = 1.3; Colo.winner = P.ko ? E0 : P; Colo.loser = P.ko ? P : E0; Colo.koStart(Colo.loser, Colo.winner); }
+    return;
+  }
+  if (Colo.phase === 'ko') {
+    const W = Colo.winner, L = Colo.loser;
+    if (Colo.t > 1.0 && !W.ko && !(W.mv && W.mv.taunt) && !W.beast) Cbt.start(W, 'win');
+    if (W.beast) { W.vx *= 0.9; W.vz *= 0.9; }
+    for (const F of [W]) { if (!F.beast) Cbt.update(F, sdt); }
+    Colo.hype = Math.min(1, Colo.hype + dt * 0.3);
+    Colo.poseAll(sdt, 0, 0);
+    if (Colo.t > 4.2) Colo.end(W === P);
+  }
+};
+/* pose both fighters (and step any ragdoll) */
+Colo.poseAll = function (dt, f, r) {
+  const P = Colo.P, E0 = Colo.E, T = App.time;
+  for (const [F, O] of [[P, E0], [E0, P]]) {
+    if (F.beast) { Colo.beastPose(F, dt, O); continue; }
+    if (F.ko) { const h = F.h; if (h.rag) { Human.ragStep(h, dt); Human.ragApply(h); } continue; }
+    const sy = Math.sin(F.yaw), cy = Math.cos(F.yaw), fw = F.vx * sy + F.vz * cy, sd = F.vx * cy - F.vz * sy;
+    Cbt.pose(F, dt, T, O.x, O.z, fw, sd);
+  }
+  for (const fx of Colo.fx) if (fx.t < fx.life) { fx.t += dt; fx.vy -= fx.g * dt; fx.s.position.x += fx.vx * dt; fx.s.position.y += fx.vy * dt; fx.s.position.z += fx.vz * dt; const u = fx.t / fx.life, sz = fx.sz * (fx.kind === 'spark' ? 1 : 1 + u * 2.2); fx.s.scale.set(sz, sz, 1); fx.s.material.opacity = (1 - u) * (fx.kind === 'spark' ? 1 : 0.35); if (fx.t >= fx.life) fx.s.visible = false; }
+};
+/* does A's strike land on B? */
+Colo.resolve = function (A0, B0) {
+  if (B0.ko || A0.ko) return;
+  const M = A0.mv; if (!M || !M.hit || A0.hitDone || A0.mt < M.hit[0] || A0.mt > M.hit[1]) return;
+  const S = A0.beast ? { reach: M.reach, arc: M.arc, dmg: M.dmg, poise: M.poise, kb: M.kb, heavy: !!M.heavy, guardBreak: !!M.heavy, shake: M.shake || 0, blade: false } : Cbt.stats(A0);
+  const dx = B0.x - A0.x, dz = B0.z - A0.z, d = Math.hypot(dx, dz) || 1, yaw = A0.yaw + (A0.spinYaw || 0), rel = Math.abs(angDiff(yaw, Math.atan2(dx, dz)));
+  if (d - B0.r > S.reach || rel > S.arc + 0.15) return;
+  const ux = dx / d, uz = dz / d;
+  A0.hitDone = true;
+  if (B0.inv > 0) { if (B0 === Colo.P) { Colo.hype = Math.min(1, Colo.hype + 0.08); Colo.say('Dodged!', 0.7, true); } return; }
+  const face = Math.abs(angDiff(B0.yaw, Math.atan2(-dx, -dz))) < 1.2, blocking = !B0.beast && B0.block && face;
+  /* a parry: a block raised in the last moment before the blow turns it back on the attacker */
+  if (blocking && B0.blockT < 0.2 && !A0.beast) {
+    Cbt.start(A0, 'broken'); A0.stun = 0.9; A0.vx -= ux * 2.5; A0.vz -= uz * 2.5; A0.freeze = B0.freeze = 0.1; Colo.ts = 0.35; Colo.tsT = 0.35;
+    Colo.puff(A0.x + ux * 0.6, 1.3, A0.z + uz * 0.6, 14, 'spark'); Colo.clang(true); if (B0 === Colo.P) { Colo.hype = Math.min(1, Colo.hype + 0.15); Colo.say('PARRY!', 1.0); Colo.roar(0.8); }
+    return;
+  }
+  let res;
+  if (B0.beast) res = Colo.beastHurt(B0, ux, uz, S); else res = Cbt.hurt(B0, ux, uz, S, blocking);
+  const hx = B0.x - ux * B0.r * 0.6, hz = B0.z - uz * B0.r * 0.6, hy = B0.beast ? 0.8 : 1.25;
+  A0.freeze = B0.freeze = res === 'blocked' ? 0.05 : S.heavy ? 0.11 : 0.07; Colo.shake = Math.max(Colo.shake, (res === 'blocked' ? 0.25 : 0.5) + S.shake * 0.4 + (S.heavy ? 0.35 : 0));
+  if (res === 'blocked' || res === 'broken') { Colo.puff(hx, hy, hz, 10, 'spark'); Colo.clang(false); if (res === 'broken' && B0 !== Colo.P) Colo.say('Guard broken!', 0.9, true); }
+  else { Colo.puff(hx, hy, hz, 6, 'hit'); if (S.blade) Colo.puff(hx, hy, hz, 4, 'spark'); Colo.thud(S); }
+  if (A0 === Colo.P && res !== 'blocked') { Colo.combo++; Colo.comboT = 1.6; Colo.hits++; Colo.hype = Math.min(1, Colo.hype + 0.045 + (S.heavy ? 0.07 : 0) + Math.min(0.06, Colo.combo * 0.012)); if (Colo.combo >= 3) Colo.say(Colo.combo + ' hit combo', 0.9, true); if (res === 'stagger') { Colo.say('Staggered!', 0.9, true); Colo.roar(0.7); } }
+  if (B0 === Colo.P && res !== 'blocked') { Colo.combo = 0; App.dmg = Math.min(1, App.dmg + 0.25); Colo.hype = Math.min(1, Colo.hype + 0.03); }
+  if (res === 'ko') { Colo.roar(1.2); Colo.koDir = [ux, uz]; Colo.koKb = S.kb; }
+};
+/* the bull hits the wall: stunned, wide open */
+Colo.wallHit = function (F) { if (!F.beast || F.stun > 0) return; F.mv = null; F.move = null; F.stun = 2.2; F.vx *= -0.2; F.vz *= -0.2; Colo.shake = 1.2; Colo.puff(F.x, 0.6, F.z, 14, 'dust'); Snd.crash(10); Colo.say('It hits the wall!', 1.2, true); Colo.hype = Math.min(1, Colo.hype + 0.12); Colo.roar(0.9); };
+Colo.koStart = function (L, W) {
+  const d = Colo.koDir || [Math.sin(W.yaw), Math.cos(W.yaw)], kb = Math.max(3, Colo.koKb || 3);
+  if (L.beast) { L.koT = 0; L.vx = d[0] * 2; L.vz = d[1] * 2; return; }
+  const h = L.h; Human.ragStart(h, d[0] * kb * 1.4, 2.6, d[1] * kb * 1.4, 0); h.rag.gy = 0; h.rag.wall = (x, z) => (x / (COLO.A - 0.3)) ** 2 + (z / (COLO.B - 0.3)) ** 2 > 1; h.rag.fr = 0.3;
+  if (L.mesh) { /* the weapon drops from the hand: left where it fell */ }
+};
+Colo.end = function (won, why) {
+  const S = coloSave(), def = Colo.foe; S.fights++; Colo.phase = 'done'; Int.busy = null; document.body.classList.remove('coloFight');
+  let body, title;
+  if (won) {
+    const bonus = Math.round(def.prize * (0.2 + Colo.hype * 0.6)), pay = def.prize + bonus; save.money += pay; S.won++; S.wins[def.id] = (S.wins[def.id] || 0) + 1; S.fame += def.stars; S.earned += pay; S.best = Math.max(S.best, def.stars);
+    title = 'Victory!'; body = '<div class="coMenu"><p class="coBig">You beat ' + def.name + ' ' + def.title + '.</p><p>Purse ' + money(def.prize) + ' · the crowd\'s bonus ' + money(bonus) + ' = <b>' + money(pay) + '</b></p><p class="coD">' + Colo.hits + ' clean hits · crowd ' + Math.round(Colo.hype * 100) + '% · fame ' + S.fame + '</p></div>';
+    Snd.win();
+  } else {
+    title = 'Defeated'; body = '<div class="coMenu"><p class="coBig">' + (why || def.name + ' ' + def.title + ' put you in the sand.') + '</p><p class="coD">The medics drag you out through the Gate of Death and patch you up. Rest, choose differently, try again.</p></div>'; Snd.fail();
+  }
+  writeSave();
+  Int.panel({ title, sub: 'The Colosseum', body, btns: [['⚔ Fight again', () => Colo.begin(), true], ['Choose another fight', () => { Colo.clearFight(); Colo.menu(); }]] });
+};
+
+/* ---------- the gladiators' minds ---------- */
+Colo.ai = function (E0, P, dt) {
+  const A = E0.ai, def = E0.def, D = def.ai, W = CB_W[E0.wpn], dx = P.x - E0.x, dz = P.z - E0.z, d = Math.hypot(dx, dz) || 1, reach = (CB_MOVES[W.light[0]].reach || 1.4);
+  A.cd -= dt; A.sT -= dt; A.blockT -= dt;
+  if (E0.ko) return;
+  const busy = E0.move || E0.stun > 0;
+  if (!busy || (E0.mv && E0.mv.react && !E0.mv.stagger)) E0.yaw += angDiff(E0.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * (6 + D.react * 6));
+  /* see it coming: block or dodge a swing that is winding up */
+  const pm = P.mv;
+  if (pm && pm.hit && !P.hitDone && P.mt < pm.hit[0] && d < (pm.reach || 1.5) + 0.9) {
+    if (!A.react) { A.react = true; const u = Math.random(); if (u < D.block * (pm.heavy && E0.wpn !== 'shield' ? 0.4 : 1)) A.blockT = 0.55 + Math.random() * 0.3; else if (u < D.block + D.dodge && !E0.move && E0.st > 16) { const s = Math.random() < 0.5 ? 1 : -1; Cbt.start(E0, 'dodge', [s * 0.8, -0.6]); } }
+  } else if (!pm) A.react = false;
+  E0.block = A.blockT > 0 && !E0.move && E0.stun <= 0 && E0.st > 0;
+  /* spacing: the spear keeps you at the point, everyone else closes in; circle; back off to breathe */
+  const want = D.keep ? reach * 0.9 : reach * 0.78, tired = E0.st < 22;
+  let f = d > want + 0.35 ? 1 : d < want - 0.6 ? -0.7 : 0; if (tired) f = d < 4 ? -0.8 : 0;
+  if (A.sT <= 0) { A.sT = 1.2 + Math.random() * 2; A.strafe = Math.random() < 0.3 ? 0 : (Math.random() < 0.5 ? 1 : -1); }
+  const r = A.strafe * (d < want + 1.5 ? 0.6 : 0.2), spd = (d > 5 ? 3.2 : 2.3) * def.speed * (E0.block ? 0.5 : 1), k = busy ? 0.12 : 1;
+  const sy = Math.sin(E0.yaw), cy = Math.cos(E0.yaw), tvx = (sy * f - cy * r) * spd * k, tvz = (cy * f + sy * r) * spd * k;
+  E0.vx += (tvx - E0.vx) * Math.min(1, dt * 7); E0.vz += (tvz - E0.vz) * Math.min(1, dt * 7);
+  /* combos already started: press on in rhythm */
+  if (A.chain > 0 && E0.mv && E0.mv.next && E0.mt >= E0.mv.when && E0.st > 8) { A.chain--; Cbt.attack(E0, 'light'); }
+  /* attack */
+  if (!busy && A.cd <= 0 && !tired && d < reach + 0.4 + (D.keep ? 0.6 : 0)) {
+    const u = Math.random();
+    if (P.block && u < 0.55) Cbt.attack(E0, 'kick');
+    else if (u < D.heavy) Cbt.attack(E0, 'heavy');
+    else { Cbt.attack(E0, 'light'); A.chain = Math.floor(Math.random() * (1 + D.agg * 3)); }
+    A.cd = 1.3 - D.agg * 0.9 + Math.random() * 0.6;
+  }
+  if (!busy && P.stun > 0.3 && Math.random() < dt * 0.6 && d > 2.5) Cbt.start(E0, 'taunt');
+};
+/* the beasts: circle and pounce, rear and maul, back off and charge */
+Colo.beastAI = function (B0, P, dt) {
+  const k = B0.beast, dx = P.x - B0.x, dz = P.z - B0.z, d = Math.hypot(dx, dz) || 1, toYaw = Math.atan2(dx, dz), M = CO_BM[k];
+  B0.inv -= dt; B0.cd -= dt; B0.modeT -= dt; if (B0.freeze > 0) { B0.freeze -= dt; return; }
+  if (B0.stun > 0) { B0.stun -= dt; B0.vx *= Math.exp(-dt * 3); B0.vz *= Math.exp(-dt * 3); return; }
+  if (B0.mv) {
+    const m = B0.mv; B0.mt += dt;
+    if (m.lunge && B0.mt >= m.lunge[0] && B0.mt <= m.lunge[1]) { const v = m.lunge[2] / (m.lunge[1] - m.lunge[0]); B0.vx = Math.sin(B0.yaw) * v; B0.vz = Math.cos(B0.yaw) * v; }
+    if (m.charge) { if (B0.mt < 0.25) { B0.yaw += angDiff(B0.yaw, toYaw) * Math.min(1, dt * 8); } else { B0.yaw += angDiff(B0.yaw, toYaw) * Math.min(1, dt * 0.7); const v = 10.5; B0.vx = Math.sin(B0.yaw) * v; B0.vz = Math.cos(B0.yaw) * v; if (Math.random() < dt * 10) Colo.puff(B0.x, 0.15, B0.z, 1, 'dust'); } }
+    if (B0.mt >= m.dur) { B0.mv = null; B0.move = null; B0.cd = k === 'bull' ? 1.6 : (m.air ? 1.8 : 0.9) + Math.random() * 0.8; if (m.charge) { B0.vx *= 0.3; B0.vz *= 0.3; } }
+    return;
+  }
+  B0.yaw += angDiff(B0.yaw, toYaw) * Math.min(1, dt * 4);
+  let f = 0, r = 0, spd = 2.5;
+  if (k === 'lion') {
+    if (d < 2.2 && B0.cd <= 0) return Colo.beastStart(B0, 'swipe');
+    if (d > 3.5 && d < 7.5 && B0.cd <= 0 && Math.random() < dt * 1.2) return Colo.beastStart(B0, 'pounce');
+    f = d > 6 ? 1 : d < 4.5 ? -0.5 : 0; r = 0.8; spd = 3.4;
+  } else if (k === 'bear') {
+    if (d < 2.4 && B0.cd <= 0) return Colo.beastStart(B0, Math.random() < 0.35 ? 'rear' : 'maul');
+    f = d > 2.0 ? 1 : 0; spd = 2.1;
+  } else {
+    if (d < 2.3 && B0.cd <= 0) return Colo.beastStart(B0, 'toss');
+    if (d > 7 && B0.cd <= 0 && Math.random() < dt * 1.5) return Colo.beastStart(B0, 'charge');
+    f = d < 9 ? -1 : 0; r = 0.4; spd = 2.8;
+  }
+  const sy = Math.sin(B0.yaw), cy = Math.cos(B0.yaw), tvx = (sy * f - cy * r) * spd, tvz = (cy * f + sy * r) * spd;
+  B0.vx += (tvx - B0.vx) * Math.min(1, dt * 4); B0.vz += (tvz - B0.vz) * Math.min(1, dt * 4);
+};
+Colo.beastStart = function (B0, n) { B0.mv = CO_BM[B0.beast][n]; B0.move = n; B0.mt = 0; B0.hitDone = false; if (n === 'rear' || n === 'charge' || n === 'pounce') Colo.growl(B0.beast); };
+Colo.beastHurt = function (B0, ux, uz, S) {
+  B0.hp -= S.dmg; B0.vx += ux * S.kb * 0.5; B0.vz += uz * S.kb * 0.5; B0.flinch = 1;
+  if (B0.hp <= 0) { B0.hp = 0; B0.ko = true; B0.mv = null; return 'ko'; }
+  if (S.heavy && (!B0.mv || !B0.mv.heavy)) { B0.mv = null; B0.move = null; B0.stun = 0.6; return 'stagger'; }
+  return 'hit';
+};
+Colo.beastPose = function (B0, dt, O) {
+  const m = B0.m, mv = B0.mv, sp = Math.hypot(B0.vx, B0.vz);
+  B0.ph += dt * (2 + sp * 2.6); B0.flinch = Math.max(0, (B0.flinch || 0) - dt * 4);
+  const sw = Math.min(0.75, sp * 0.18);
+  for (const L of m.legs) L.pv.rotation.x = Math.sin(B0.ph + L.ph) * sw;
+  let pitch = 0, lift = 0, hx = 0;
+  if (B0.ko) { B0.koT += dt; const u = sm01(clamp(B0.koT / 0.6, 0, 1)); m.root.position.set(B0.x, 0, B0.z); m.root.rotation.set(0, B0.yaw, 0); m.bod.rotation.set(0, 0, 1.45 * u); m.bod.position.y = -0.1 * u; for (const L of m.legs) L.pv.rotation.x = 0.3 * u; return; }
+  if (mv) {
+    const u = B0.mt / mv.dur;
+    if (B0.move === 'pounce') { const a = clamp((B0.mt - 0.3) / 0.48, 0, 1); lift = Math.sin(a * Math.PI) * 1.3; pitch = B0.mt < 0.3 ? 0.25 * sm01(B0.mt / 0.3) : -0.35 * Math.sin(a * Math.PI); for (const L of m.legs) L.pv.rotation.x = (L.pv.position.z > 0 ? -1 : 1) * 0.9 * Math.sin(a * Math.PI); }
+    else if (B0.move === 'swipe' || B0.move === 'maul' || B0.move === 'toss') { const a = Math.sin(clamp(u * 1.6, 0, 1) * Math.PI); m.legs[B0.move === 'maul' && u > 0.5 ? 1 : 0].pv.rotation.x = -1.5 * a; pitch = -0.15 * a; hx = 0.35 * a; if (B0.move === 'toss') { pitch = 0.2 * a; hx = -0.6 * a; } }
+    else if (B0.move === 'rear') { const up = sm01(clamp(B0.mt / 0.7, 0, 1)) * (1 - sm01(clamp((B0.mt - 1.05) / 0.2, 0, 1))); pitch = -1.05 * up; lift = 0.4 * up; for (const L of m.legs) if (L.pv.position.z > 0) L.pv.rotation.x = -1.2 * up + Math.sin(B0.mt * 9) * 0.2 * up; if (B0.mt > 1.05 && B0.mt < 1.3) Colo.shake = Math.max(Colo.shake, 0.6); }
+    else if (B0.move === 'charge') { pitch = 0.12; hx = 0.3; B0.ph += dt * 6; }
+  }
+  if (B0.stun > 0) { hx = -0.3 + Math.sin(App.time * 7) * 0.15; }
+  m.root.position.set(B0.x, lift, B0.z); m.root.rotation.set(0, B0.yaw, 0);
+  m.bod.rotation.set(pitch, 0, Math.sin(App.time * 30) * 0.06 * B0.flinch);
+  if (m.neck) m.neck.rotation.y = hx * 0.5; if (m.head) m.head.rotation.z = hx * 0.3;
+  if (m.tail) m.tail.rotation.z = Math.sin(App.time * 3 + B0.ph) * 0.3;
+};
+
+/* ---------- camera: over your shoulder, framing you both ---------- */
+Colo.camera = function (cam, dt) {
+  const P = Colo.P, E0 = Colo.E; if (!P || !E0) return;
+  const tx = P.x - E0.x, tz = P.z - E0.z, tl = Math.hypot(tx, tz) || 1, ux = tx / tl, uz = tz / tl, rx = -uz, rz = ux, d = tl;
+  let px, py, pz, lx, ly, lz;
+  if (Colo.phase === 'intro') {   /* close on the opponent stepping out of the gate, then round behind you */
+    const a = sm01(clamp((Colo.t - 1.6) / 1.8, 0, 1)), fx = E0.x + 4.2, fz = E0.z + 2.2, bx = P.x + ux * 4.6 + rx * 1.2, bz = P.z + uz * 4.6 + rz * 1.2;
+    px = lerp(fx, bx, a); pz = lerp(fz, bz, a); py = lerp(1.1, 2.4, a); lx = lerp(E0.x, (P.x * 0.45 + E0.x * 0.55), a); ly = lerp(1.5, 1.15, a); lz = lerp(E0.z, (P.z * 0.45 + E0.z * 0.55), a); }
+  else if (Colo.phase === 'ko') { const W = Colo.winner, L = Colo.loser, ang = Colo.t * 0.35 + Math.atan2(ux, uz); const cx = (W.x + L.x) / 2, cz = (W.z + L.z) / 2; px = cx + Math.sin(ang) * 6; pz = cz + Math.cos(ang) * 6; py = 2.4; lx = cx; ly = 0.9; lz = cz; }
+  else { const back = 3.6 + Math.min(2.5, d * 0.35), side = 1.15; px = P.x + ux * back + rx * side; pz = P.z + uz * back + rz * side; py = 2.1 + Math.min(1.2, d * 0.12); lx = (P.x * 0.45 + E0.x * 0.55) - rx * 0.3; ly = 1.15; lz = (P.z * 0.45 + E0.z * 0.55) - rz * 0.3; }
+  /* keep the camera inside the stands */
+  const e = (px / (COLO.A + 1.0)) ** 2 + (pz / (COLO.B + 1.0)) ** 2; if (e > 1) { const s = 1 / Math.sqrt(e); px *= s; pz *= s; py += (1 - s) * 6; }
+  if (!Colo.cam) { Colo.cam = new THREE.Vector3(px, py, pz); Colo.look = new THREE.Vector3(lx, ly, lz); }
+  const k = 1 - Math.exp(-dt * (Colo.phase === 'fight' ? 5 : 2.5)); Colo.cam.x += (px - Colo.cam.x) * k; Colo.cam.y += (py - Colo.cam.y) * k; Colo.cam.z += (pz - Colo.cam.z) * k; Colo.look.x += (lx - Colo.look.x) * k * 1.4; Colo.look.y += (ly - Colo.look.y) * k; Colo.look.z += (lz - Colo.look.z) * k * 1.4;
+  const sh = Colo.shake * 0.06; cam.position.set(Colo.cam.x + (Math.random() - 0.5) * sh, Colo.cam.y + (Math.random() - 0.5) * sh, Colo.cam.z + (Math.random() - 0.5) * sh); cam.lookAt(Colo.look);
+  cam.fov = 60; cam.updateProjectionMatrix();
+};
+
+/* ---------- the arena around you: sun, braziers, crowd ---------- */
+Colo.tick = function (dt) {
+  const L = Colo.lights; if (!L) return;
+  const sd = env.sunDir; L.sun.position.set(sd.x * 120, Math.max(8, sd.y * 120), sd.z * 120); L.sun.target.position.set(0, 0, 0); L.sun.color.copy(env.sunCol); L.sun.intensity = 3.2 * sstep(-0.02, 0.2, sd.y);
+  L.hemi.color.copy(env.zen).lerp(env.hor, 0.4); L.hemi.intensity = lerp(0.35, 1.0, env.day);
+  if (L.sky) L.sky.position.copy(Int.cam ? Int.cam.position : _coV.set(0, 0, 0));
+  const night = 1 - env.day * 0.85;
+  for (const F of Colo.flames || []) { const fl = 0.8 + 0.2 * Math.sin(App.time * 13 + F.ph) + 0.1 * Math.sin(App.time * 31 + F.ph * 2); F.f.scale.set(0.8 * fl, 1.6 * fl, 1); F.L.intensity = (0.6 + 2.2 * night) * fl; }
+  if (Colo.crowdU) { Colo.crowdU.uT.value = App.time; Colo.crowdU.uHype.value += (Colo.hype - Colo.crowdU.uHype.value) * Math.min(1, dt * 3); Colo.crowdU.uWave.value = Colo.phase === 'fight' || Colo.phase === 'ko' ? 0 : 1; }
+  if (Colo.snd) Colo.snd.g.gain.setTargetAtTime(0.025 + 0.11 * Colo.hype * Colo.hype + (Colo.phase === 'ko' ? 0.08 : 0), Snd.ctx.currentTime, 0.4);
+  if (Colo.phase !== 'fight' && Colo.phase !== 'intro' && Colo.phase !== 'ko') { const pass = Colo.fx; for (const fx of pass) if (fx.t < fx.life) { fx.t += dt; if (fx.t >= fx.life) fx.s.visible = false; } }
+};
+
+/* ---------- the crowd's voice and the clash of steel ---------- */
+Colo.sound = function (on) {
+  if (!on) { if (Colo.snd) { try { Colo.snd.s.stop(); } catch (e) { /* ignore */ } Colo.snd = null; } return; }
+  if (!Snd.ok || Colo.snd || !Snd.nb) return;
+  const ctx = Snd.ctx, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = Snd.nb; s.loop = true; f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = 0.6; f2.type = 'lowpass'; f2.frequency.value = 1800; g.gain.value = 0.02;
+  s.connect(f); f.connect(f2); f2.connect(g); g.connect(Snd.sfx); s.start(); Colo.snd = { s, g };
+};
+Colo.roar = function (k) { if (!Snd.ok) return; const t = Snd.ctx.currentTime; Snd.noiseHit(t, 1.4 * k + 0.6, 0.18 * k, 0, 900, Snd.sfx); Snd.noiseHit(t + 0.1, 1.2 * k, 0.1 * k, 400, 0, Snd.sfx); };
+Colo.clang = function (big) { if (!Snd.ok) return; const t = Snd.ctx.currentTime, f = big ? 1400 : 1100 + Math.random() * 300; Snd.tone(t, f, 0.5, 'triangle', 0.16, 6000, 0.001, Snd.sfx); Snd.tone(t, f * 1.47, 0.35, 'sine', 0.1, 6000, 0.001, Snd.sfx); Snd.noiseHit(t, 0.08, 0.3, 2500, 0, Snd.sfx); };
+Colo.thud = function (S) { if (!Snd.ok) return; Snd.punch(S.heavy ? 1.3 : 0.9); if (S.heavy) { const t = Snd.ctx.currentTime; Snd.tone(t, 70, 0.3, 'sine', 0.3, 300, 0.002, Snd.sfx); } };
+Colo.growl = function (k) { if (!Snd.ok) return; const t = Snd.ctx.currentTime, f = k === 'lion' ? 90 : k === 'bear' ? 70 : 110; Snd.tone(t, f, 0.9, 'sawtooth', 0.16, 420, 0.05, Snd.sfx); Snd.tone(t + 0.05, f * 1.5, 0.7, 'sawtooth', 0.08, 380, 0.05, Snd.sfx); Snd.noiseHit(t, 0.8, 0.12, 0, 600, Snd.sfx); };
+Colo.fanfare = function () { if (!Snd.ok) return; const t = Snd.ctx.currentTime; [392, 523, 659, 784, 659, 784].forEach((f, i) => { Snd.tone(t + i * 0.16, f, 0.32, 'sawtooth', 0.09, 1800, 0.02, Snd.sfx); Snd.tone(t + i * 0.16, f / 2, 0.32, 'square', 0.05, 900, 0.02, Snd.sfx); }); Colo.roar(1); };
+
+/* ---------- words on screen ---------- */
+Colo.say = function (m, sec, small) { Colo.msg = m; Colo.msgT = sec || 1.2; Colo.msgSmall = !!small; };
+Colo.hint = function () { return Colo.phase === 'fight' ? '<em>Click/J</em> light · <em>Right/K</em> heavy · <em>Q</em> kick · <em>Shift</em> block/parry · <em>Space</em> dodge · <em>R</em> crowd · <em>Esc</em> yield' : ''; };
+Colo.hudHtml = function () {
+  if (!Colo.P || !Colo.E || Colo.phase === 'done' || !Colo.phase) return Colo.on ? '<div id="coloHud"><div class="coHype"><i style="width:' + Math.round(Colo.hype * 100) + '%"></i><span>The crowd</span></div></div>' : '';
+  const P = Colo.P, E0 = Colo.E, bar = (v, m, c) => '<div class="coBar ' + c + '"><i style="width:' + Math.max(0, Math.round(v / m * 100)) + '%"></i></div>';
+  return '<div id="coloHud"><div class="coSide"><b>You · ' + CB_W[P.wpn].name + '</b>' + bar(P.hp, P.hpMax, 'hp') + bar(P.st, P.stMax, 'st') + '</div>' +
+    '<div class="coHype"><i style="width:' + Math.round(Colo.hype * 100) + '%"></i><span>The crowd</span></div>' +
+    '<div class="coSide r"><b>' + E0.name + '</b>' + bar(E0.hp, E0.hpMax, 'hp') + (E0.beast ? '' : bar(E0.st, E0.stMax, 'st')) + '</div>' +
+    (Colo.msgT > 0 ? '<div class="coMsg' + (Colo.msgSmall ? ' s' : '') + '">' + Colo.msg + '</div>' : '') + '</div>';
+};
+Colo.css = function () {
+  if (document.getElementById('coloCss')) return; const st = document.createElement('style'); st.id = 'coloCss';
+  st.textContent = '.coloFight #intDot{display:none!important} #coloHud{position:fixed;left:0;right:0;top:64px;pointer-events:none;font-family:inherit}' +
+    '#coloHud .coSide{position:absolute;top:0;left:24px;width:min(36vw,380px);color:#fff;text-shadow:0 1px 3px #000}#coloHud .coSide.r{left:auto;right:24px;text-align:right}#coloHud .coSide b{font-size:15px;letter-spacing:.04em}' +
+    '#coloHud .coBar{height:12px;margin-top:5px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:3px;overflow:hidden}#coloHud .coBar i{display:block;height:100%;transition:width .15s}#coloHud .coBar.hp i{background:linear-gradient(90deg,#c01c14,#ff5a3a)}#coloHud .coBar.st{height:6px}#coloHud .coBar.st i{background:linear-gradient(90deg,#d8a020,#ffe07a)}#coloHud .coSide.r .coBar i{margin-left:auto}' +
+    '#coloHud .coHype{position:absolute;left:50%;top:0;width:220px;margin-left:-110px;height:10px;background:rgba(0,0,0,.5);border-radius:5px;overflow:hidden;border:1px solid rgba(255,214,120,.4)}#coloHud .coHype i{display:block;height:100%;background:linear-gradient(90deg,#8a5a10,#ffd24a)}#coloHud .coHype span{position:absolute;left:0;right:0;top:12px;text-align:center;font-size:11px;color:#ffe0a0;text-shadow:0 1px 2px #000;letter-spacing:.12em;text-transform:uppercase}' +
+    '#coloHud .coMsg{position:absolute;left:0;right:0;top:18vh;text-align:center;font:900 54px Georgia,serif;color:#ffe9b0;text-shadow:0 3px 12px #000,0 0 30px rgba(255,160,40,.6);letter-spacing:.06em}#coloHud .coMsg.s{font-size:28px;top:24vh}' +
+    '.coMenu h4{margin:10px 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.7}.coWs,.coFs{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}.coMenu button{all:unset;cursor:pointer;padding:8px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;gap:2px;font-size:12px}' +
+    '.coMenu button.on{background:rgba(255,190,70,.18);border-color:#ffc04a}.coMenu button i{font-style:normal;font-size:22px}.coMenu button small{opacity:.7}.coMenu button em{font-style:normal;color:#ffc04a}.coMenu button em span{opacity:.25}.coMenu button u{text-decoration:none;opacity:.8}.coMenu .coD{font-size:12px;opacity:.85;margin:6px 0}.coMenu .coK{font-size:11px;opacity:.8}.coMenu .coK em{font-style:normal;color:#ffc04a}.coMenu .coBig{font-size:17px}';
+  document.head.appendChild(st);
 };
 
 /* ---- js/08_int_zgym.js ---- */
@@ -27599,6 +28638,8 @@ function onKey(code) {
     case 'KeyG': if (!Fly.on && !Boat.on) Home.openEdit(); break;
     case 'KeyH': if (Fly.on) { save.set.fassist = save.set.fassist === false; writeSave(); UI.toast('Flight assist ' + (save.set.fassist === false ? 'off' : 'on'), 'info'); } break;
     case 'KeyQ': if (Foot.on) Fight.punch(); break;
+    case 'KeyZ': if (Foot.on) Fight.punch('heavy'); break;
+    case 'KeyX': if (Foot.on) Fight.punch('kick'); break;
     case 'KeyV': if (save.set.dev) UI.devFree(!Dev.free); break;
     case 'KeyY': if (save.set.dev) { Dev.hbox = !Dev.hbox; UI.toast('Hitboxes ' + (Dev.hbox ? 'shown' : 'hidden'), 'info'); } break;
     case 'Digit1': if (Fly.on) { Fly.view = 0; save.air.view = 0; Fly.snapCam = true; } else if (Boat.on) { Boat.view = 0; save.boat.view = 0; Boat.snapCam = true; } else if (Foot.on) Foot.tp = false; else UI.setView(0, true); break; case 'Digit2': if (Fly.on) { Fly.view = 1; save.air.view = 1; Fly.snapCam = true; } else if (Boat.on) { Boat.view = 1; save.boat.view = 1; Boat.snapCam = true; } else if (Foot.on) Foot.tp = true; else UI.setView(2, true); break; case 'Digit3': if (Fly.on) { Fly.view = 2; save.air.view = 2; Fly.snapCam = true; } else if (Boat.on) { Boat.view = 2; save.boat.view = 2; Boat.snapCam = true; } else if (!Foot.on) UI.setView(1, true); break;
@@ -27620,7 +28661,7 @@ function bindInput() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && App.mode === 'play') UI.openMenu('missions'); });
   /* free look */
   const gl = E.gl; let d = null;
-  gl.addEventListener('pointerdown', (e) => { if (App.mode !== 'play' || d || GAR.edit || Bust.on) return; if (Foot.on && e.pointerType === 'mouse' && e.button === 0 && document.pointerLockElement === gl) Fight.punch(); d = { id: e.pointerId, x: e.clientX, y: e.clientY }; Cam.dragging = true; try { gl.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+  gl.addEventListener('pointerdown', (e) => { if (App.mode !== 'play' || d || GAR.edit || Bust.on) return; if (Foot.on && e.pointerType === 'mouse' && document.pointerLockElement === gl && (e.button === 0 || e.button === 2)) Fight.punch(e.button === 2 ? 'heavy' : 'light'); d = { id: e.pointerId, x: e.clientX, y: e.clientY }; Cam.dragging = true; try { gl.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
     if (Foot.on && !Talk.on && e.pointerType === 'mouse') { try { const r = gl.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) { /* ignore */ } } });
   gl.addEventListener('pointermove', (e) => { if (Foot.on && document.pointerLockElement === gl) { if (!Talk.on) Foot.look(e.movementX, e.movementY); return; } if (!d || d.id !== e.pointerId) return; if (Foot.on && !devOn('free')) { if (!Talk.on) Foot.look(e.clientX - d.x, e.clientY - d.y); } else if (devOn('free')) { Dev.fyaw -= (e.clientX - d.x) * 0.006; Dev.fpitch = clamp(Dev.fpitch - (e.clientY - d.y) * 0.005, -1.5, 1.5); } else { Cam.lookYaw = clamp(Cam.lookYaw - (e.clientX - d.x) * 0.006, -2.4, 2.4); Cam.lookPitch = clamp(Cam.lookPitch - (e.clientY - d.y) * 0.004, -0.5, 0.5); } d.x = e.clientX; d.y = e.clientY; });
   const up = (e) => { if (d && d.id === e.pointerId) { d = null; Cam.dragging = false; } };
@@ -30734,6 +31775,7 @@ function placeBody() {
 const _tr = new THREE.Vector3(), _td = new THREE.Vector3();
 function titleCamera(dt) {
   const c = car, a = App.time * 0.1 + 0.9; placeBody(); car.ext.visible = true; Cockpit.group.visible = false;
+  if (Cam.hold) return;   /* screenshots and tests place the camera themselves */
   const R = 8.2; camera.position.set(c.x + Math.sin(a) * R, c.y + 1.7 + Math.sin(App.time * 0.27) * 0.35, c.z + Math.cos(a) * R);
   _td.set(c.x - camera.position.x, 0, c.z - camera.position.z).normalize(); _tr.set(_td.z, 0, -_td.x);
   camera.lookAt(c.x + _tr.x * 2.1, c.y + 0.9, c.z + _tr.z * 2.1);
@@ -30894,7 +31936,7 @@ async function boot() {
     console.error(err); E.loadmsg.textContent = 'Could not start the 3D view: ' + (err && err.message ? err.message : err); window.__bootError = String(err && err.stack || err);
   }
 }
-window.__game = { get scene() { return scene; }, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
+window.__game = { get scene() { return scene; }, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
 boot();
 
 })();

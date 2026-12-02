@@ -493,6 +493,8 @@ function onKey(code) {
     case 'KeyG': if (!Fly.on && !Boat.on) Home.openEdit(); break;
     case 'KeyH': if (Fly.on) { save.set.fassist = save.set.fassist === false; writeSave(); UI.toast('Flight assist ' + (save.set.fassist === false ? 'off' : 'on'), 'info'); } break;
     case 'KeyQ': if (Foot.on) Fight.punch(); break;
+    case 'KeyZ': if (Foot.on) Fight.punch('heavy'); break;
+    case 'KeyX': if (Foot.on) Fight.punch('kick'); break;
     case 'KeyV': if (save.set.dev) UI.devFree(!Dev.free); break;
     case 'KeyY': if (save.set.dev) { Dev.hbox = !Dev.hbox; UI.toast('Hitboxes ' + (Dev.hbox ? 'shown' : 'hidden'), 'info'); } break;
     case 'Digit1': if (Fly.on) { Fly.view = 0; save.air.view = 0; Fly.snapCam = true; } else if (Boat.on) { Boat.view = 0; save.boat.view = 0; Boat.snapCam = true; } else if (Foot.on) Foot.tp = false; else UI.setView(0, true); break; case 'Digit2': if (Fly.on) { Fly.view = 1; save.air.view = 1; Fly.snapCam = true; } else if (Boat.on) { Boat.view = 1; save.boat.view = 1; Boat.snapCam = true; } else if (Foot.on) Foot.tp = true; else UI.setView(2, true); break; case 'Digit3': if (Fly.on) { Fly.view = 2; save.air.view = 2; Fly.snapCam = true; } else if (Boat.on) { Boat.view = 2; save.boat.view = 2; Boat.snapCam = true; } else if (!Foot.on) UI.setView(1, true); break;
@@ -514,7 +516,7 @@ function bindInput() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && App.mode === 'play') UI.openMenu('missions'); });
   /* free look */
   const gl = E.gl; let d = null;
-  gl.addEventListener('pointerdown', (e) => { if (App.mode !== 'play' || d || GAR.edit || Bust.on) return; if (Foot.on && e.pointerType === 'mouse' && e.button === 0 && document.pointerLockElement === gl) Fight.punch(); d = { id: e.pointerId, x: e.clientX, y: e.clientY }; Cam.dragging = true; try { gl.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+  gl.addEventListener('pointerdown', (e) => { if (App.mode !== 'play' || d || GAR.edit || Bust.on) return; if (Foot.on && e.pointerType === 'mouse' && document.pointerLockElement === gl && (e.button === 0 || e.button === 2)) Fight.punch(e.button === 2 ? 'heavy' : 'light'); d = { id: e.pointerId, x: e.clientX, y: e.clientY }; Cam.dragging = true; try { gl.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
     if (Foot.on && !Talk.on && e.pointerType === 'mouse') { try { const r = gl.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (er) { /* ignore */ } } });
   gl.addEventListener('pointermove', (e) => { if (Foot.on && document.pointerLockElement === gl) { if (!Talk.on) Foot.look(e.movementX, e.movementY); return; } if (!d || d.id !== e.pointerId) return; if (Foot.on && !devOn('free')) { if (!Talk.on) Foot.look(e.clientX - d.x, e.clientY - d.y); } else if (devOn('free')) { Dev.fyaw -= (e.clientX - d.x) * 0.006; Dev.fpitch = clamp(Dev.fpitch - (e.clientY - d.y) * 0.005, -1.5, 1.5); } else { Cam.lookYaw = clamp(Cam.lookYaw - (e.clientX - d.x) * 0.006, -2.4, 2.4); Cam.lookPitch = clamp(Cam.lookPitch - (e.clientY - d.y) * 0.004, -0.5, 0.5); } d.x = e.clientX; d.y = e.clientY; });
   const up = (e) => { if (d && d.id === e.pointerId) { d = null; Cam.dragging = false; } };

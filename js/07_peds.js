@@ -422,6 +422,7 @@ function pedPose(p, time, dt, hideHead, far) {
   const lyw = -(hipYaw - twist * 0.5), lz = -roll - hx / 0.86;
   b.legL.rotation.set(-thL, lyw, -0.03 + lz); b.knL.rotation.set(bnL, 0, 0); b.footL.rotation.set(thL - bnL + toL, -0.1, 0);
   b.legR.rotation.set(-thR, lyw, 0.03 + lz); b.knR.rotation.set(bnR, 0, 0); b.footR.rotation.set(thR - bnR + toR, 0.1, 0);
+  if (p.cb) Fight.cbPose(p, h, dt, time);   /* in a fight the combat engine has the body (07_combat.js, 07_fight.js) */
   Human.alive(h, dt, time, sd);
   if (h.from) { h.blendT += dt; Human.blend(h, sm01(Math.min(1, h.blendT / 0.9))); }
   if (!far) Human.physics(h, dt);
