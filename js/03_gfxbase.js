@@ -22,10 +22,10 @@ function tileNoise(P, seed) {
 }
 
 function makeDetailTex() {
-  const S = 128, c = mkCanvas(S, S), g = c.getContext('2d'), im = g.createImageData(S, S);
-  const n1 = tileNoise(8, 1), n2 = tileNoise(16, 2), n3 = tileNoise(32, 3), n4 = tileNoise(64, 4);
+  const S = 256, c = mkCanvas(S, S), g = c.getContext('2d'), im = g.createImageData(S, S);
+  const n1 = tileNoise(8, 1), n2 = tileNoise(16, 2), n3 = tileNoise(32, 3), n4 = tileNoise(64, 4), n5 = tileNoise(128, 5);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const u = x / S, v = y / S; const n = n1(u, v) * 0.35 + n2(u, v) * 0.3 + n3(u, v) * 0.2 + n4(u, v) * 0.15;
+    const u = x / S, v = y / S; const n = n1(u, v) * 0.32 + n2(u, v) * 0.27 + n3(u, v) * 0.18 + n4(u, v) * 0.13 + n5(u, v) * 0.1;
     const val = 175 + n * 80; const k = (y * S + x) * 4; im.data[k] = val; im.data[k + 1] = val; im.data[k + 2] = val * 0.97; im.data[k + 3] = 255;
   }
   g.putImageData(im, 0, 0); return canvasTex(c);
@@ -49,7 +49,7 @@ function makeRockTex() {
 }
 
 function makeFacade() {
-  const S = 256, c = mkCanvas(S, S), g = c.getContext('2d'), ce = mkCanvas(S, S), ge = ce.getContext('2d');
+  const S = 256, c = mkCanvas(S * 2, S * 2), g = c.getContext('2d'), ce = mkCanvas(S * 2, S * 2), ge = ce.getContext('2d'); g.scale(2, 2); ge.scale(2, 2);
   g.fillStyle = '#e8e6e0'; g.fillRect(0, 0, S, S);
   const rnd = mulberry32(77);
   for (let i = 0; i < 700; i++) { const v = 120 + rnd() * 110 | 0; g.fillStyle = `rgba(${v},${v},${v},0.06)`; g.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 12, 2 + rnd() * 12); }
@@ -62,29 +62,110 @@ function makeFacade() {
     g.fillStyle = gr; g.fillRect(x, y, w, h);
     g.fillStyle = 'rgba(255,255,255,0.16)'; g.beginPath(); g.moveTo(x, y + h * 0.55); g.lineTo(x + w * 0.6, y); g.lineTo(x + w * 0.85, y); g.lineTo(x, y + h * 0.85); g.fill();
     g.fillStyle = '#b3b0a9'; g.fillRect(x + w / 2 - 1, y, 2, h);
-    if (rnd() < 0.5) { const warm = rnd() < 0.85; ge.fillStyle = warm ? `rgb(255,${180 + rnd() * 55 | 0},${100 + rnd() * 70 | 0})` : 'rgb(150,195,255)'; ge.fillRect(x, y, w, h); }
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x, y, w, 2); g.fillRect(x, y, 2, h);   /* the reveal's shadow inside the frame */
+    if (rnd() < 0.5) { ge.globalAlpha = 0.4 + rnd() * 0.55; ge.fillStyle = bvLitFill(ge, y, h, rnd); ge.fillRect(x, y, w, h); ge.globalAlpha = 1; bvBlinds(ge, x, y, w, h, rnd); }
   }
+  bvGrime(g, S, rnd);
   return [canvasTex(c), canvasTex(ce)];
 }
 
-function makeHwTex() {
-  const c = mkCanvas(128, 256), g = c.getContext('2d'), rnd = mulberry32(5);
-  g.fillStyle = '#464950'; g.fillRect(0, 0, 128, 256);
-  for (let i = 0; i < 2600; i++) { const v = 55 + rnd() * 55 | 0; g.fillStyle = `rgba(${v},${v},${v + 3},0.35)`; g.fillRect(rnd() * 128, rnd() * 256, 1 + rnd() * 2, 1 + rnd() * 2); }
-  g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(24, 0, 14, 256); g.fillRect(90, 0, 14, 256);
-  g.fillStyle = '#ddd9cc'; g.fillRect(8, 0, 3, 256); g.fillRect(117, 0, 3, 256);
-  g.fillStyle = '#e8c230'; g.fillRect(62, 0, 4, 100);
+/* ---------- roads (all hand-made, no images): a tiling asphalt detail sampled in world space over every road, the highway and
+   town-street base textures (lane lines, tyre-worn tracks, gutters), worn road paint, and paving slabs for the pavements ---------- */
+function makeAsphaltTex() {
+  const S = 512, c = mkCanvas(S, S), g = c.getContext('2d'), im = g.createImageData(S, S), r = mulberry32(404);
+  const n1 = tileNoise(4, 41), n2 = tileNoise(16, 42), n3 = tileNoise(64, 43), n4 = tileNoise(8, 44), K = 7, pts = [];
+  for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) pts.push([(i + r() * 0.9) / K, (j + r() * 0.9) / K]);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / S, v = y / S, ci = Math.floor(u * K), cj = Math.floor(v * K); let d1 = 9, d2 = 9;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const ii = ci + di, jj = cj + dj, p = pts[((jj + K) % K) * K + ((ii + K) % K)], px = p[0] + Math.floor(ii / K), py = p[1] + Math.floor(jj / K), d = Math.hypot(px - u, py - v);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    /* aggregate: single bright stones and dark voids over a fine grain, tar blotches, and a few hairline cracks where the low noise allows */
+    const grain = r(), stone = grain > 0.965 ? 0.22 : grain < 0.05 ? -0.2 : (grain - 0.5) * 0.14;
+    const blot = (n1(u, v) - 0.5) * 0.22 + (n2(u, v) - 0.5) * 0.12 + (n3(u, v) - 0.5) * 0.08;
+    const crackOn = sstep(0.55, 0.7, n4(u, v)), crack = (1 - sstep(0.0, 0.006, d2 - d1 + (n3(u, v) - 0.5) * 0.012)) * crackOn;
+    let val = 0.55 + stone + blot - crack * 0.35;
+    const k = (y * S + x) * 4, b = Math.max(0, Math.min(255, val * 255)); im.data[k] = b; im.data[k + 1] = Math.max(0, Math.min(255, (0.5 + (n2(u, v) - 0.5) * 0.8 + crack * 0.3) * 255)); im.data[k + 2] = b; im.data[k + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); return canvasTex(c, false);
+}
+/* soft streaks of tyre wear: darker, smoother bands where the wheels run */
+function roadWear(g, W, H, xs, w, a) { for (const x of xs) { const gr = g.createLinearGradient(x - w, 0, x + w, 0); gr.addColorStop(0, 'rgba(10,10,12,0)'); gr.addColorStop(0.5, 'rgba(10,10,12,' + a + ')'); gr.addColorStop(1, 'rgba(10,10,12,0)'); g.fillStyle = gr; g.fillRect(x - w, 0, w * 2, H); } }
+/* painted line, slightly ragged and worn */
+function roadLine(g, x, y, w, h, col, rnd) {
+  g.fillStyle = col; g.fillRect(x, y, w, h);
+  g.save(); g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < (w * h) / 18; i++) { g.fillStyle = 'rgba(0,0,0,' + (0.15 + rnd() * 0.5) + ')'; g.fillRect(x + rnd() * w, y + rnd() * h, 1 + rnd() * 2, 1 + rnd() * 3); }
+  g.restore();
+}
+function makeHwTex() {   /* u: across the 13 m carriageway, v: 12 m along */
+  const W = 256, H = 1024, c = mkCanvas(W, H), g = c.getContext('2d'), rnd = mulberry32(5), base = mkCanvas(W, H), bg = base.getContext('2d');
+  bg.fillStyle = '#4a4d53'; bg.fillRect(0, 0, W, H);
+  for (let i = 0; i < 5000; i++) { const v = 58 + rnd() * 50 | 0; bg.fillStyle = `rgba(${v},${v},${v + 3},0.28)`; bg.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1 + rnd() * 2); }
+  roadWear(bg, W, H, [44, 82, 174, 212], 12, 0.2);
+  /* shoulders a touch lighter and dustier, a seam down the middle of each lane */
+  bg.fillStyle = 'rgba(120,115,104,0.18)'; bg.fillRect(0, 0, 14, H); bg.fillRect(W - 14, 0, 14, H);
+  bg.fillStyle = 'rgba(0,0,0,0.18)'; bg.fillRect(127, 0, 2, H);
+  g.drawImage(base, 0, 0);
+  roadLine(g, 15, 0, 5, H, '#e4e0d4', rnd); roadLine(g, W - 20, 0, 5, H, '#e4e0d4', rnd);   /* edge lines */
+  roadLine(g, 121, 0, 5, H, '#e7bd2a', rnd); roadLine(g, 130, 0, 5, H, '#e7bd2a', rnd);   /* double yellow in the middle */
   return canvasTex(c);
 }
-function makeStTex() {
-  const c = mkCanvas(128, 128), g = c.getContext('2d'), rnd = mulberry32(6);
-  g.fillStyle = '#969690'; g.fillRect(0, 0, 56, 128);
-  g.fillStyle = '#3b3e44'; g.fillRect(72, 0, 56, 128);
-  const gr = g.createLinearGradient(56, 0, 72, 0); gr.addColorStop(0, '#969690'); gr.addColorStop(1, '#3b3e44'); g.fillStyle = gr; g.fillRect(56, 0, 16, 128);
-  for (let i = 0; i < 1400; i++) { const v = 50 + rnd() * 45 | 0; g.fillStyle = `rgba(${v},${v},${v + 4},0.35)`; g.fillRect(72 + rnd() * 56, rnd() * 128, 1 + rnd() * 2, 1 + rnd() * 2); }
-  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, 56, 2); g.fillRect(0, 62, 56, 2);
-  for (let i = 0; i < 500; i++) { const v = 120 + rnd() * 50 | 0; g.fillStyle = `rgba(${v},${v},${v},0.3)`; g.fillRect(rnd() * 56, rnd() * 128, 1 + rnd() * 2, 1 + rnd() * 2); }
+function makeRoadTex() {   /* town streets: u across the 14 m street, v 8 m along; markings are separate decals so junctions stay clean */
+  const W = 256, H = 512, c = mkCanvas(W, H), g = c.getContext('2d'), rnd = mulberry32(8);
+  g.fillStyle = '#45484e'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 3200; i++) { const v = 55 + rnd() * 50 | 0; g.fillStyle = `rgba(${v},${v},${v + 3},0.25)`; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1 + rnd() * 2); }
+  roadWear(g, W, H, [72, 100, 156, 184], 10, 0.18);
+  /* concrete gutters along both kerbs, with a dark joint and grime where the water runs */
+  for (const [x0, dir] of [[0, 1], [W, -1]]) {
+    const gx = dir > 0 ? x0 : x0 - 10; g.fillStyle = '#8c8a84'; g.fillRect(gx, 0, 10, H);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(dir > 0 ? 10 : W - 11, 0, 1, H);
+    const gr = g.createLinearGradient(dir > 0 ? 0 : W, 0, dir > 0 ? 22 : W - 22, 0); gr.addColorStop(0, 'rgba(20,18,14,0.45)'); gr.addColorStop(1, 'rgba(20,18,14,0)'); g.fillStyle = gr; g.fillRect(dir > 0 ? 0 : W - 22, 0, 22, H);
+    for (let y = 0; y < H; y += 64) { g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(gx, y, 10, 1); }
+  }
+  /* patched trench repairs */
+  for (let i = 0; i < 2; i++) { const x = 40 + rnd() * 170, y = rnd() * H, w = 10 + rnd() * 20, h = 30 + rnd() * 70; g.fillStyle = 'rgba(28,29,32,0.16)'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(0,0,0,0.16)'; g.lineWidth = 1; g.strokeRect(x, y, w, h); }
   return canvasTex(c);
+}
+function makeMarkTex() {   /* worn white paint, tiled in world space */
+  const S = 128, c = mkCanvas(S, S), g = c.getContext('2d'), rnd = mulberry32(12);
+  g.fillStyle = '#f2efe6'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 900; i++) { const v = 120 + rnd() * 110 | 0; g.fillStyle = `rgba(${v},${v},${v - 6},${0.25 + rnd() * 0.5})`; g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 3, 1 + rnd() * 3); }
+  return canvasTex(c);
+}
+function makeStTex() {   /* pavement: square concrete slabs (0.75 m) with joints, a stain here and there; 3 m per tile, mapped in world space */
+  const S = 512, c = mkCanvas(S, S), g = c.getContext('2d'), rnd = mulberry32(6), n = 4, q = S / n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const v = 150 + rnd() * 22 | 0, w = rnd() * 6 | 0; g.fillStyle = `rgb(${v + w},${v + w - 2},${v - 4})`; g.fillRect(i * q, j * q, q, q);
+    for (let k = 0; k < 260; k++) { const t = 110 + rnd() * 90 | 0; g.fillStyle = `rgba(${t},${t},${t - 4},0.22)`; g.fillRect(i * q + rnd() * q, j * q + rnd() * q, 1 + rnd() * 2, 1 + rnd() * 2); }
+    if (rnd() < 0.3) { const gr = g.createRadialGradient(i * q + q * rnd(), j * q + q * rnd(), 2, i * q + q / 2, j * q + q / 2, q * 0.6); gr.addColorStop(0, 'rgba(60,55,48,0.22)'); gr.addColorStop(1, 'rgba(60,55,48,0)'); g.fillStyle = gr; g.fillRect(i * q, j * q, q, q); }
+    if (rnd() < 0.18) { g.strokeStyle = 'rgba(40,38,34,0.45)'; g.lineWidth = 1; g.beginPath(); let x = i * q + rnd() * q, y = j * q; g.moveTo(x, y); for (let s = 0; s < 6; s++) { x += (rnd() - 0.5) * 18; y += q / 6; g.lineTo(x, y); } g.stroke(); }
+  }
+  for (let k = 0; k <= n; k++) { g.fillStyle = 'rgba(40,38,34,0.55)'; g.fillRect(k * q - 1, 0, 3, S); g.fillRect(0, k * q - 1, S, 3); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(k * q + 2, 0, 1, S); g.fillRect(0, k * q + 2, S, 1); }
+  return canvasTex(c);
+}
+/* road surfaces: the base texture plus world-space asphalt grain, cracks and a bump from it; wet when it rains (darker, glossy, puddles) */
+const RoadU = { wet: { value: 0 }, asph: { value: null } };
+function roadMat(map, opt) {
+  const o = opt || {}, m = new THREE.MeshStandardMaterial(Object.assign({ map, bumpMap: RoadU.asph.value, bumpScale: 0.0001, roughness: 0.86, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, o.mat || {}));
+  const key = 'road' + (o.detail === false ? 'P' : '') + (o.walk ? 'W' : '');
+  m.customProgramCacheKey = () => key;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uWet = RoadU.wet; sh.uniforms.uAsph = RoadU.asph;
+    sh.vertexShader = 'varying vec3 vWp_;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp_ = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vWp_; uniform float uWet; uniform sampler2D uAsph;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      float dd_ = length(vViewPosition), nf_ = 1.0 - smoothstep(30.0, 160.0, dd_);
+      vec4 a1_ = texture2D(uAsph, vWp_.xz * ${o.walk ? '0.31' : '0.21'}), a2_ = texture2D(uAsph, vWp_.xz * 1.37 + 0.3);
+      float h_ = ${o.detail === false ? '0.0' : '(a1_.r - 0.55) * 0.6 + (a2_.r - 0.55) * nf_'};
+      diffuseColor.rgb *= ${o.detail === false ? '1.0' : 'clamp(1.0 + (a1_.r - 0.55) * 0.9 + (a2_.r - 0.55) * 0.7 * nf_, 0.55, 1.4)'};
+      float pud_ = smoothstep(0.52, 0.66, a1_.g) * uWet;   /* puddles collect in the low spots */
+      diffuseColor.rgb *= 1.0 - uWet * 0.32 - pud_ * 0.25;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor * (0.92 + a2_.g * 0.16), mix(0.34, 0.05, pud_ / max(uWet, 1e-3)), uWet);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = perturbNormalArb(-vViewPosition, normal, vec2(dFdx(h_), dFdy(h_)) * 0.06 * (1.0 - pud_), faceDirection);');
+  };
+  return m;
 }
 function radialTex(size, inner, outer) {
   const c = mkCanvas(size, size), g = c.getContext('2d'); const gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
@@ -158,8 +239,12 @@ function initMaterials() {
   MAT.foliage = foliageMat(makeFoliageAtlas());
   MAT.prop = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 });
   MAT.build = new THREE.MeshStandardMaterial({ vertexColors: true, map: fac, emissive: new THREE.Color(1, 1, 1), emissiveMap: facE, emissiveIntensity: 0, roughness: 0.7, metalness: 0.05 });
-  MAT.hw = new THREE.MeshStandardMaterial({ map: makeHwTex(), roughness: 0.78, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  MAT.st = new THREE.MeshStandardMaterial({ map: makeStTex(), roughness: 0.82, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  MAT.build.envMapIntensity = 0.45; Env.mats.add(MAT.build);
+  RoadU.asph.value = makeAsphaltTex();
+  MAT.hw = roadMat(makeHwTex()); MAT.road = roadMat(makeRoadTex());
+  MAT.st = roadMat(makeStTex(), { walk: true, mat: { roughness: 0.9 } });
+  MAT.mark = roadMat(makeMarkTex(), { mat: { roughness: 0.62, polygonOffsetFactor: -5, polygonOffsetUnits: -5 } });
+  for (const m of [MAT.hw, MAT.road, MAT.st, MAT.mark]) { m.envMapIntensity = 0.2; Env.mats.add(m); }   /* sky reflections, strong when wet (05_sky.js) */
   MAT.lamp = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true });
   MAT.pool = new THREE.MeshBasicMaterial({ map: radialTex(64, 'rgba(255,214,150,1)', 'rgba(255,214,150,0)'), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
   MAT.beam = beamTex();
