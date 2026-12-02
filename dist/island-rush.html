@@ -1849,27 +1849,48 @@ function bvGrime(g, S, rnd) {
   for (let r = 0; r < 4; r++) { const y = r * 64 + 58, gr = g.createLinearGradient(0, y - 6, 0, y + 6); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(25,22,18,0.07)'); g.fillStyle = gr; g.fillRect(0, y - 6, S, 6); }
   for (let i = 0; i < 1400; i++) { const v = 90 + rnd() * 120 | 0; g.fillStyle = `rgba(${v},${v},${v},0.035)`; g.fillRect(rnd() * S, rnd() * S, 0.5 + rnd() * 1.5, 0.5 + rnd() * 1.5); }
 }
+/* the inside of a lit shop seen through its window, four bays of 4 m: ceiling lights, shelves of goods, a counter, a few shoppers in silhouette.
+   It is added over the glass, so black is "no light" */
+function bvShopTex() {
+  const W = 512, H = 128, c = mkCanvas(W, H), g = c.getContext('2d'), r = mulberry32(2024);
+  for (let b = 0; b < 4; b++) {
+    const x0 = b * 128, gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#d8d4c8'); gr.addColorStop(0.35, '#8c887e'); gr.addColorStop(1, '#2c2a26');
+    g.fillStyle = gr; g.fillRect(x0, 0, 128, H);
+    for (let k = 0; k < 3; k++) { const lx = x0 + 16 + k * 42; g.fillStyle = '#fffaf0'; g.fillRect(lx, 4, 26, 4); const lg = g.createRadialGradient(lx + 13, 8, 2, lx + 13, 8, 46); lg.addColorStop(0, 'rgba(255,250,235,0.55)'); lg.addColorStop(1, 'rgba(255,250,235,0)'); g.fillStyle = lg; g.fillRect(lx - 34, 0, 94, 56); }
+    const kind = b % 4;
+    if (kind !== 2) for (let sy = 40; sy < 112; sy += 22) {   /* shelves with goods */
+      g.fillStyle = 'rgba(20,18,16,0.85)'; g.fillRect(x0 + 6, sy + 16, 116, 3);
+      for (let x = x0 + 8; x < x0 + 118; x += 4 + r() * 8) { const hh = 6 + r() * 10, v = 80 + r() * 150 | 0, hue = r(); g.fillStyle = hue < 0.33 ? `rgb(${v},${v * 0.6 | 0},${v * 0.4 | 0})` : hue < 0.66 ? `rgb(${v * 0.5 | 0},${v * 0.7 | 0},${v})` : `rgb(${v},${v},${v * 0.8 | 0})`; g.fillRect(x, sy + 16 - hh, 3 + r() * 4, hh); }
+    } else { g.fillStyle = 'rgba(25,20,16,0.9)'; g.fillRect(x0 + 20, 78, 88, 50); g.fillStyle = 'rgba(200,180,150,0.6)'; g.fillRect(x0 + 20, 76, 88, 4); }   /* a counter */
+    for (let p = 0; p < (r() < 0.6 ? 1 : 2); p++) {   /* a shopper */
+      const px = x0 + 20 + r() * 88, ph = 56 + r() * 12; g.fillStyle = 'rgba(12,10,9,0.92)';
+      g.beginPath(); g.arc(px, H - ph - 7, 7, 0, Math.PI * 2); g.fill(); g.fillRect(px - 9, H - ph, 18, ph * 0.55); g.fillRect(px - 7, H - ph * 0.45, 6, ph * 0.45); g.fillRect(px + 1, H - ph * 0.45, 6, ph * 0.45);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(x0, 0, 3, H);   /* the mullion's shadow */
+  }
+  return canvasTex(c);
+}
 function bvInitMats() {
   MAT.bv = {};
   for (const s of BV_STYLES) { const [m, e] = bvFacade(s); MAT.bv[s] = new THREE.MeshStandardMaterial({ vertexColors: true, map: m, emissive: new THREE.Color(1, 1, 1), emissiveMap: e, emissiveIntensity: 0, roughness: s === 'glass' ? 0.16 : s === 'brick' ? 0.92 : s === 'ribbon' ? 0.45 : 0.78, metalness: s === 'glass' ? 0.45 : s === 'ribbon' ? 0.15 : 0.02 }); }
   /* the glass and ribbon-window towers mirror the sky (the probe in 06_carmodel.js); plaster and brick only a little */
   for (const s of BV_STYLES) { const m = MAT.bv[s]; m.envMapIntensity = s === 'glass' ? 1.1 : s === 'ribbon' ? 0.7 : 0.25; Env.mats.add(m); }
   MAT.neon = new THREE.MeshBasicMaterial({ vertexColors: true });   /* neon tubes, warning lights and lit shop windows: brighter at night */
-  MAT.win = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });   /* the light inside the shop windows, added over the glass at night */
+  MAT.win = new THREE.MeshBasicMaterial({ map: bvShopTex(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });   /* the light inside the shop windows, added over the glass at night */
   MAT.halo = new THREE.MeshBasicMaterial({ map: MAT.glow, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
 }
 /* night: lit windows, neon, the glow around the signs (called every frame from the sky) */
 function bvNight(l) {
   if (!MAT.bv) return;
   for (const s of BV_STYLES) MAT.bv[s].emissiveIntensity = l * 1.35;
-  MAT.neon.color.setScalar(0.8 + 0.9 * l); MAT.halo.opacity = l * 0.55; MAT.win.color.setScalar(l * 0.5);
+  MAT.neon.color.setScalar(0.8 + 0.9 * l); MAT.halo.opacity = l * 0.55; MAT.win.color.setScalar(l * 0.85);
   for (const m of BV.signMats) m.color.setScalar(1.05 + 0.6 * l);
 }
 
 /* ---------- helpers ---------- */
 function bvRng(T, i, j, a, b) { return mulberry32((ihash(T.id * 613 + i * 17 + a, j * 29 + b, 41) * 4294967296) >>> 0); }
 function bvSpecial(T, i, j, a, b) { return Bld.plan(T).has(T.id + ':' + i + ':' + j + ':' + a + ':' + b); }
-function bvGB(ch, k) { const m = ch.bvG || (ch.bvG = {}); return m[k] || (m[k] = new GB(ch.x0, ch.z0, k !== 'neon' && k !== 'win')); }
+function bvGB(ch, k) { const m = ch.bvG || (ch.bvG = {}); return m[k] || (m[k] = new GB(ch.x0, ch.z0, k !== 'neon')); }
 function bvMesh(ch) {
   if (!ch.bvG) return;
   for (const k in ch.bvG) {
@@ -1913,7 +1934,8 @@ function bvShopfront(ch, gbP, xa, xb, zf, n, y0, v) {
   for (let x = xa; x <= xb + 0.01; x += (xb - xa) / Math.max(1, Math.round((xb - xa) / 2.4))) bvB(gbP, x - 0.07, ya, zf, x + 0.07, yt, zf + n * 0.08, fr[0], fr[1], fr[2]);
   bvB(gbP, xa - 0.1, y0 + 0.4, zf, xb + 0.1, ya, zf + n * 0.1, fr[0], fr[1], fr[2]); bvB(gbP, xa - 0.1, yt, zf, xb + 0.1, y0 + 3.4, zf + n * 0.1, fr[0], fr[1], fr[2]);
   const z = zf + n * 0.05, [r, g, b] = warm ? [k * 1.0, k * 0.8, k * 0.5] : [k * 0.6, k * 0.75, k * 0.95];   /* the light inside, shown at night */
-  bvGB(ch, 'win').quadA([xa, ya, z], [xb, ya, z], [xb, yt, z], [xa, yt, z], 0, 0, n, r, g, b);
+  const u1 = Math.max(1, Math.round((xb - xa) / 4)), u0 = v() * 4 | 0;   /* the interior texture repeats every ~4 m, starting at a random bay */
+  bvGB(ch, 'win').quadA([xa, ya, z, u0 * 0.25, 0], [xb, ya, z, u0 * 0.25 + u1 * 0.25, 0], [xb, yt, z, u0 * 0.25 + u1 * 0.25, 1], [xa, yt, z, u0 * 0.25, 1], 0, 0, n, r, g, b);
 }
 /* balconies from the second floor up, slab and rail */
 function bvBalconies(gbP, ox, fw, zf, n, y0, hgt, c, v) {
@@ -27701,7 +27723,7 @@ UI.renderPane = function () {
     h = Col.pane();
   } else if (App.tab === 'settings') {
     const row = (l, ctl, v) => '<div class="set"><label>' + l + '</label>' + ctl + (v !== undefined ? '<span class="val" data-val="' + v + '"></span>' : '') + '</div>';
-    h += '<div class="sect">Graphics</div>' + row('Quality', seg('quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High'], ['hyper', 'Hyper']], s.quality)) + row('Traffic', seg('traffic', [['off', 'Off'], ['low', 'Light'], ['high', 'Busy']], s.traffic)) + row('Pedestrians', seg('peds', [['off', 'Off'], ['low', 'Few'], ['high', 'Busy']], s.peds || 'high')) + row('Lawsuits (hit a pedestrian)', seg('suits', [['on', 'On'], ['off', 'Off']], s.suits || 'on')) + row('Arrest cutscene', seg('bust', [['full', 'Full'], ['quick', 'Quick']], s.bust || 'full')) +
+    h += '<div class="sect">Graphics</div>' + row('Quality' + (s.quality === 'hyper' ? ' <small style="opacity:.6">(Hyper: occlusion, sun shafts, live reflections; needs a strong GPU)</small>' : ''), seg('quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High'], ['hyper', 'Hyper']], s.quality)) + row('Traffic', seg('traffic', [['off', 'Off'], ['low', 'Light'], ['high', 'Busy']], s.traffic)) + row('Pedestrians', seg('peds', [['off', 'Off'], ['low', 'Few'], ['high', 'Busy']], s.peds || 'high')) + row('Lawsuits (hit a pedestrian)', seg('suits', [['on', 'On'], ['off', 'Off']], s.suits || 'on')) + row('Arrest cutscene', seg('bust', [['full', 'Full'], ['quick', 'Quick']], s.bust || 'full')) +
       row('Field of view', '<input id="sFov" type="range" min="60" max="105" step="1" value="' + s.fov + '" data-slider="fov">', 'fov') + row('Camera view', seg('cam', [[0, 'Cockpit'], [2, 'Third person'], [1, 'Bumper']], Cam.view)) + row('Camera shake', seg('shake', [[true, 'On'], [false, 'Off']], s.shake)) + row('HUD', seg('hud', [[true, 'Show'], [false, 'Hide']], s.hud));
     h += '<div class="sect">World</div>' + row('Time of day', '<input id="sTod" type="range" min="0" max="24" step="0.1" value="' + App.tod.toFixed(1) + '" data-slider="tod">', 'tod') + row('Day length', seg('cycle', [[0, 'Frozen'], [1, '20 min'], [4, '5 min']], s.cycle));
     h += '<div class="sect">Flying</div>' + row('Flight assist (levels the wings, holds your climb)', seg('fassist', [[true, 'On'], [false, 'Off']], s.fassist !== false)) + row('Invert pitch', seg('finv', [[true, 'On'], [false, 'Off']], !!s.finv)) + row('Flight log', '<span class="val">' + (save.air.hrs * 60).toFixed(0) + ' min airborne · ' + save.air.ldg + ' landings · best landing ' + money(save.air.best) + '</span>');
