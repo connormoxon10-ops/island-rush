@@ -183,7 +183,7 @@ function coloArena(K, rec) {
   const A = COLO.A, B = COLO.B, sc = K.sc, G = new GB(0, 0, false), stone = coloStoneMat(), ST = [0.95, 0.92, 0.84], MARBLE = [1.02, 1.0, 0.97], DK = [0.22, 0.2, 0.18];
   Colo.K = K; K.expo = 1.0; sc.background = null;
   /* sky, sun and fill */
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), MAT.sky); sky.scale.setScalar(900); sky.frustumCulled = false; sky.renderOrder = -1000; sc.add(sky); K.extra = (K.extra || []); K.extra.push(() => { sky.geometry.dispose(); });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), MAT.sky); sky.scale.setScalar(900); sky.frustumCulled = false; sky.renderOrder = 1000; sc.add(sky); K.extra = (K.extra || []); K.extra.push(() => { sky.geometry.dispose(); });
   sky.geometry.__keep = false; sky.material.__own = false;
   const sun = new THREE.DirectionalLight(0xfff0dd, 3.0); sun.castShadow = true; const sc2 = sun.shadow.camera; sc2.left = -48; sc2.right = 48; sc2.top = 48; sc2.bottom = -48; sc2.near = 10; sc2.far = 260;
   sun.shadow.mapSize.set(Q.shadow ? Math.min(4096, Q.shadow * 2) : 1024, Q.shadow ? Math.min(4096, Q.shadow * 2) : 1024); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.4; sc.add(sun); sc.add(sun.target);

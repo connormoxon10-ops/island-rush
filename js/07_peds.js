@@ -288,9 +288,47 @@ function pedHuman(p) {
   if (!h) { h = p.hu = Human.make(pedSpec(a, p.seed || 0)); h.sig = Human.sig(a); h.chk = 0; h.gy = p.y; h.ps = null; Peds.group.add(h.root); HU.live.add(h); }
   h.app = a; return h;
 }
+/* people nobody can see this frame: not in view, not in the mirror, and their shadow can't reach the view either. They keep walking (the
+   simulation is untouched), their body just isn't posed and drawn until it matters, and one who has never been seen never gets a body built */
+/* The test runs twice: once in writePeds (with last frame's camera, so it only defers) and again by pedLate just before rendering, with this frame's
+   camera and mirror; anyone who has come into view by then is posed after all, so nobody is ever drawn a frame stale. */
+const PedV = { f: new THREE.Frustum(), f2: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere(), d: new THREE.Vector3(), mir: false, skip: [], t: 0, dt: 0, off: false };
+function pedViewSetup() {
+  camera.updateMatrixWorld(); PedV.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); PedV.f.setFromProjectionMatrix(PedV.m);
+  PedV.mir = !!(Mirror.rt && Q.mirror && Cam.view === 0 && !Foot.on && App.mode === 'play' && Mirror.cam);
+  if (PedV.mir) {   /* where renderMirror will put the mirror camera this frame */
+    const mc = Mirror.cam; mc.position.set(car.x, car.y + 1.3 + CUR.dy, car.z); mc.rotation.set(0.02, car.yaw, 0, 'YXZ'); mc.updateMatrixWorld();
+    PedV.m.multiplyMatrices(mc.projectionMatrix, mc.matrixWorldInverse); PedV.f2.setFromProjectionMatrix(PedV.m);
+  }
+  /* the shadow-casting light: the sun by day, the moon (placed opposite it, a little raised) by night */
+  const sd = env.sunDir; if (sd.y > 0.02) PedV.d.copy(sd); else PedV.d.set(-sd.x, -sd.y + 0.17, -sd.z).normalize();
+}
+function pedUnseen(p, d2) {
+  if (PedV.off || d2 < 100 || p.own || p.cb || p.keep || p.cop || !(p.state === 'walk' || p.state === 'wait' || p.state === 'stand')) return false;
+  const S = PedV.s, d = PedV.d, L = Math.min(30, 3 / Math.max(0.1, d.y));   /* the shadow of a 3 m figure reaches at most L metres away */
+  for (let k = 0; k <= 3; k++) { S.center.set(p.x - d.x * L * k / 3, (p.y || 0) + 0.95 - d.y * L * k / 3, p.z - d.z * L * k / 3); S.radius = 1.3 + (k ? L / 6 : 0); if (PedV.f.intersectsSphere(S) || (PedV.mir && PedV.f2.intersectsSphere(S))) return false; }
+  return true;
+}
+function pedLate() {
+  const sk = PedV.skip; if (!sk.length) return;
+  pedViewSetup(); const cx = camera.position.x, cz = camera.position.z;
+  for (const p of sk) {
+    if (Peds.list.indexOf(p) < 0) continue; const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+    if (pedUnseen(p, d2)) continue;
+    if (p.hu && p.hu.hid) { p.hu.root.visible = true; p.hu.hid = false; }
+    pedPose(p, PedV.t, PedV.dt, false, d2 > 780);
+  }
+  sk.length = 0;
+}
 function writePeds(time) {
   const L = Peds.list, n = L.length, av = Foot.on && Foot.ped && !Bust.on ? 1 : 0, cx = camera.position.x, cz = camera.position.z, dt = Math.min(Peds.dt || 0.016, 0.05); HU.frame = (HU.frame || 0) + 1;
-  for (let i = 0; i < n; i++) { const p = L[i]; if (Bust.on && p.cop) continue; const dx = p.x - cx, dz = p.z - cz; pedPose(p, time, dt, false, dx * dx + dz * dz > 780); }
+  pedViewSetup(); PedV.skip.length = 0; PedV.t = time; PedV.dt = dt;
+  for (let i = 0; i < n; i++) {
+    const p = L[i]; if (Bust.on && p.cop) continue; const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz, h = p.hu;
+    if (pedUnseen(p, d2)) { if (h) { h.seen = HU.frame; h.root.position.set(p.x, p.y, p.z); h.root.rotation.y = p.yaw; h.root.visible = false; h.hid = true; } PedV.skip.push(p); continue; }
+    if (h && h.hid) { h.root.visible = true; h.hid = false; }
+    pedPose(p, time, dt, false, d2 > 780);
+  }
   if (av) pedPose(Foot.ped, time, dt, !Foot.tp, false);
   Beach.pose(time, dt);   /* the people on the beaches */
   for (const h of HU.live) if (h.seen !== HU.frame) { Human.dispose(h); h.dead = true; HU.live.delete(h); }   /* whoever was not drawn this frame has left */

@@ -299,7 +299,34 @@ function buildCockpit() {
   const gc = mkCanvas(512, 200); Cockpit.gc = gc; Cockpit.gx = gc.getContext('2d'); Cockpit.gtex = new THREE.CanvasTexture(gc); Cockpit.gtex.encoding = THREE.sRGBEncoding; Cockpit.gtex.anisotropy = maxAniso;
   const gm = new THREE.MeshBasicMaterial({ map: Cockpit.gtex, toneMapped: false }); Cockpit.gm = gm;
   const gp = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.195), gm); gp.position.set(-0.35, 0.83, 0.725);   /* clear of the dash's rounded edge */ gp.rotation.set(-0.2, Math.PI, 0, 'YXZ'); g.add(gp);
+  /* the same parts in far fewer draws: everything that never moves on its own is merged by material (the wheel turns and the bonnet is scaled
+     per car, so each is merged within itself; mirrors, gauges and the screen keep their own meshes) */
+  ckMerge(wheel, () => false); ckMerge(Cockpit.hood, () => false);
+  ckMerge(g, (o) => o === wm || o === Cockpit.hood || o.material === MAT.mirror || o.material === gm || o.material === M.screen);
   Cockpit.group = g; if (typeof CUR !== 'undefined' && CUR) Cockpit.theme(CUR); return g;
+}
+/* merge every mesh under root (except what keep() says, and anything under a kept object) into one mesh per material, in root's own space */
+function ckMerge(root, keep) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), m4 = new THREE.Matrix4(), buckets = new Map(), gone = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o === root || keep(o)) return;
+    for (let p = o.parent; p && p !== root; p = p.parent) if (keep(p)) return;
+    let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); m4.multiplyMatrices(inv, o.matrixWorld); geo.applyMatrix4(m4);
+    if (m4.determinant() < 0) { const P = geo.attributes.position.array, N = geo.attributes.normal.array, U = geo.attributes.uv && geo.attributes.uv.array; for (let i = 0; i < P.length; i += 9) for (const A of [P, N]) for (let k = 0; k < 3; k++) { const t = A[i + 3 + k]; A[i + 3 + k] = A[i + 6 + k]; A[i + 6 + k] = t; } if (U) for (let i = 0; i < U.length; i += 6) for (let k = 0; k < 2; k++) { const t = U[i + 2 + k]; U[i + 2 + k] = U[i + 4 + k]; U[i + 4 + k] = t; } }
+    geo.userData.src = o.geometry.type; const b = buckets.get(o.material) || []; b.push(geo); buckets.set(o.material, b); gone.push(o);
+  });
+  /* kept children of merged parts (the mirror glass in its housing, the screen in its bezel) stay where they are, hung straight on root */
+  for (const o of gone) for (const c of [...o.children]) if (!gone.includes(c)) root.attach(c);
+  for (const o of gone) { o.parent.remove(o); o.geometry.dispose(); }
+  for (const [mat, list] of buckets) {
+    let n = 0; const parts = []; for (const g of list) { n += g.attributes.position.count; parts.push(g.userData.src); }
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); let o = 0;
+    for (const g of list) { const c = g.attributes.position.count; pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2); o += c; g.dispose(); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.computeBoundingSphere();
+    geo.userData.parts = parts;   /* what it was built from, for the tests */
+    root.add(new THREE.Mesh(geo, mat));
+  }
 }
 /* dress the cabin for a car: sport (carbon and red), classic (tan leather, wood and chrome), rugged (grey and orange) or modern (graphite and blue) */
 Cockpit.theme = function (d) {

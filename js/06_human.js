@@ -535,11 +535,11 @@ function huGeo(parts, pal, H, o, st) {
 Human.make = function (o) {
   const sex = o.kid ? 'K' : o.fem ? 'F' : 'M', outfit = o.swim ? (!o.fem ? 'trunks' : o.kid ? 'swimsuit' : 'bikini') : o.robe ? 'robe' : o.coat ? 'coat' : o.skirt ? 'skirt' : o.suit ? (o.tie ? 'suitt' : 'suit') : 'std', st = o.hst || 'short', W = sex === 'M' ? 0.19 : 0.172;
   const parts = (q) => { const L = [huBody(sex, outfit, q), huHead(sex, st, !!o.hat, !!o.old, q)], hp = huHair(st, sex, q); if (hp) L.push(hp); if (o.glasses && q) L.push(huGlasses(!!(o.glassC || o.sun))); if (o.hat) L.push(huHat(o.hat.k || 'cap')); if (o.bag) L.push(huBag()); return L; };
-  const pal = Human.palette(o), H = huHL(sex, st, !!o.old, !!o.kid), geoHi = huGeo(parts(1), pal, H, o, st), geoLo = huGeo(parts(0), pal, H, o, st);
+  const pal = Human.palette(o), H = huHL(sex, st, !!o.old, !!o.kid), geoHi = huGeo(parts(1), pal, H, o, st), geoLo = null;   /* the low-detail body is built when first needed (Human.lod) */
   const root = new THREE.Group(), bones = [], rest = [], b = {};
   for (const d of HU_BONES) { const bn = new THREE.Bone(); bn.name = d[0]; bn.rotation.order = 'YXZ'; bn.position.set(d[0].slice(0, 3) === 'arm' ? d[2] * W : d[2], d[3], d[4]); (d[1] < 0 ? root : bones[d[1]]).add(bn); bones.push(bn); rest.push(bn.position.clone()); b[d[0]] = bn; }
   const mesh = new THREE.SkinnedMesh(geoHi, huMaterial()); mesh.castShadow = true; mesh.receiveShadow = false; root.add(mesh); root.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones));
-  const s = o.s || 1, inst = { root, mesh, bones, rest, b, spec: o, sex, s, stout: o.stout || 1, geoHi, geoLo, lidA: HU.lidA[sex], far: false, soft: [], pend: [], rag: null, from: null, blink: 0, blinkT: 1 + Math.random() * 4, id: ++HU.n };
+  const s = o.s || 1, inst = { mkLo: () => huGeo(parts(0), pal, H, o, st), root, mesh, bones, rest, b, spec: o, sex, s, stout: o.stout || 1, geoHi, geoLo, lidA: HU.lidA[sex], far: false, soft: [], pend: [], rag: null, from: null, blink: 0, blinkT: 1 + Math.random() * 4, id: ++HU.n };
   root.scale.set(s * inst.stout, s, s); if (o.hs && o.hs !== 1) b.head.scale.setScalar(o.hs);
   /* physics bones. Soft tissue: [bone, natural frequency Hz, damping ratio, the furthest it may move in metres]; adults only */
   if (sex !== 'K') {
@@ -556,8 +556,8 @@ Human.make = function (o) {
 };
 /* the people in cutscenes (courtroom, booking, shop): blink and breathe. Ones that have been disposed or taken out of every scene are dropped */
 function huCutTick(dt, time) { for (const h of HU.cut) { if (h.dead) { HU.cut.delete(h); continue; } let o = h.root; while (o.parent) o = o.parent; if (o.isScene) Human.alive(h, dt, time, h.id * 0.37); } }
-Human.dispose = function (h) { h.dead = true; HU.cut.delete(h); if (h.root.parent) h.root.parent.remove(h.root); h.geoHi.dispose(); h.geoLo.dispose(); h.mesh.skeleton.dispose(); };
-Human.lod = function (h, far) { if (h.far !== far) { h.far = far; h.mesh.geometry = far ? h.geoLo : h.geoHi; h.mesh.castShadow = !far; } };
+Human.dispose = function (h) { h.dead = true; HU.cut.delete(h); if (h.root.parent) h.root.parent.remove(h.root); h.geoHi.dispose(); if (h.geoLo) h.geoLo.dispose(); h.mkLo = null; h.mesh.skeleton.dispose(); };
+Human.lod = function (h, far) { if (h.far !== far) { h.far = far; if (far && !h.geoLo) h.geoLo = h.mkLo(); h.mesh.geometry = far ? h.geoLo : h.geoHi; h.mesh.castShadow = !far; } };
 /* a short string that changes whenever a person's look does */
 Human.sig = function (o) {
   const c = (x) => (x ? ((x.r * 255) | 0) + ',' + ((x.g * 255) | 0) + ',' + ((x.b * 255) | 0) : '-');

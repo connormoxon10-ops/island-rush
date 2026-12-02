@@ -2357,6 +2357,13 @@ function genTownLots(ch, T, gbB, gbP) {
 function gb(x) { return x; }
 
 /* ---------------- chunk build ---------------- */
+/* a built chunk never moves: compose its matrices once and let the per-frame scene update skip them (its children are terrain, roads, props, trees,
+   buildings and signs, all placed at build time; anything that animates lives outside the chunk groups) */
+function chunkFreeze(ch) {
+  const g = ch.group; g.updateMatrix(); g.matrixAutoUpdate = false;
+  for (const o of g.children) { o.updateMatrix(); o.matrixAutoUpdate = false; }
+  g.updateMatrixWorld(true);
+}
 function buildChunk(cx, cz) {
   const key = ckey(cx, cz), x0 = cx * CHUNK, z0 = cz * CHUNK, step = CHUNK / GRID, W = GRID + 3;
   const H = new Float32Array(W * W), D = new Float32Array(W * W), HWd = new Float32Array(W * W);
@@ -2563,7 +2570,7 @@ const Chunks = {
       for (const [k, ch] of this.map) { const dx = ch.cx - ccx, dz = ch.cz - ccz; if (dx * dx + dz * dz > lim) { this.group.remove(ch.group); ch.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); this.map.delete(k); } }
     }
     let n = 0; const t0 = performance.now();
-    while (this.pending.length && n < budget && performance.now() - t0 < 9) { const p = this.pending.shift(); if (this.map.has(ckey(p.cx, p.cz))) continue; const ch = buildChunk(p.cx, p.cz); this.map.set(ch.key, ch); this.group.add(ch.group); n++; }
+    while (this.pending.length && n < budget && performance.now() - t0 < 9) { const p = this.pending.shift(); if (this.map.has(ckey(p.cx, p.cz))) continue; const ch = buildChunk(p.cx, p.cz); this.map.set(ch.key, ch); this.group.add(ch.group); chunkFreeze(ch); n++; }
     return n;
   },
   get(cx, cz) { return this.map.get(ckey(cx, cz)); }
@@ -3088,7 +3095,7 @@ function initSky() {
   const g = new THREE.SphereGeometry(1, 40, 20);
   MAT.sky = new THREE.ShaderMaterial({ vertexShader: SKY_V, fragmentShader: SKY_F, side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { uSunDir: { value: env.sunDir }, uZen: { value: env.zen }, uHor: { value: env.hor }, uSunCol: { value: env.sunCol }, uTime: { value: 0 }, uDay: { value: 1 }, uNight: { value: 0 }, uSpace: { value: 0 }, uHaze: { value: 0 } } });
-  Sky.mesh = new THREE.Mesh(g, MAT.sky); Sky.mesh.scale.setScalar(2000); Sky.mesh.renderOrder = -1000; Sky.mesh.frustumCulled = false; scene.add(Sky.mesh);
+  Sky.mesh = new THREE.Mesh(g, MAT.sky); Sky.mesh.scale.setScalar(2000); Sky.mesh.renderOrder = 1000;   /* after everything solid: it sits at the far plane, so the depth test throws away every covered pixel before its clouds are worked out */ Sky.mesh.frustumCulled = false; scene.add(Sky.mesh);
   MAT.water = new THREE.ShaderMaterial({ vertexShader: WATER_V, fragmentShader: WATER_F, transparent: true, depthWrite: false, fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uNight: { value: 0 }, uDay: { value: 1 }, uSunDir: { value: env.sunDir }, uSunCol: { value: env.sunCol }, uSky: { value: env.hor }, uZen: { value: env.zen },
       uDeep: { value: lc(0x06233f) }, uShallow: { value: lc(0x2fa5a0) } }]) });
@@ -3157,9 +3164,10 @@ float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fr
 void main(){
   vec2 c=vUv-0.5; float r=length(c*vec2(uRes.x/uRes.y,1.0));
   float blur=uSpeed*0.07; vec3 col=vec3(0.0);
-  for(int i=0;i<6;i++){ float t=float(i)/5.0; float s=1.0-blur*t*smoothstep(0.1,0.75,r);
-    col+=vec3(texture2D(tScene,0.5+c*s*(1.0+uChroma)).r,texture2D(tScene,0.5+c*s).g,texture2D(tScene,0.5+c*s*(1.0-uChroma)).b); }
-  col/=6.0;
+  float nb=0.0;   /* with no speed blur every tap lands in the same place: one is the same picture for a sixth of the fetches */
+  for(int i=0;i<6;i++){ if(i>0 && blur<=0.0) break; float t=float(i)/5.0; float s=1.0-blur*t*smoothstep(0.1,0.75,r);
+    col+=vec3(texture2D(tScene,0.5+c*s*(1.0+uChroma)).r,texture2D(tScene,0.5+c*s).g,texture2D(tScene,0.5+c*s*(1.0-uChroma)).b); nb+=1.0; }
+  col/=nb;
 #ifdef HYPER
   { vec2 px=1.0/uRes; vec3 n_=texture2D(tScene,vUv+vec2(0.0,px.y)).rgb, s_=texture2D(tScene,vUv-vec2(0.0,px.y)).rgb, e_=texture2D(tScene,vUv+vec2(px.x,0.0)).rgb, w_=texture2D(tScene,vUv-vec2(px.x,0.0)).rgb;
     vec3 mn_=min(min(n_,s_),min(e_,w_)), mx_=max(max(n_,s_),max(e_,w_)); vec3 amp_=clamp(min(mn_,2.0-mx_)/max(mx_,1e-3),0.0,1.0);
@@ -3960,7 +3968,34 @@ function buildCockpit() {
   const gc = mkCanvas(512, 200); Cockpit.gc = gc; Cockpit.gx = gc.getContext('2d'); Cockpit.gtex = new THREE.CanvasTexture(gc); Cockpit.gtex.encoding = THREE.sRGBEncoding; Cockpit.gtex.anisotropy = maxAniso;
   const gm = new THREE.MeshBasicMaterial({ map: Cockpit.gtex, toneMapped: false }); Cockpit.gm = gm;
   const gp = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.195), gm); gp.position.set(-0.35, 0.83, 0.725);   /* clear of the dash's rounded edge */ gp.rotation.set(-0.2, Math.PI, 0, 'YXZ'); g.add(gp);
+  /* the same parts in far fewer draws: everything that never moves on its own is merged by material (the wheel turns and the bonnet is scaled
+     per car, so each is merged within itself; mirrors, gauges and the screen keep their own meshes) */
+  ckMerge(wheel, () => false); ckMerge(Cockpit.hood, () => false);
+  ckMerge(g, (o) => o === wm || o === Cockpit.hood || o.material === MAT.mirror || o.material === gm || o.material === M.screen);
   Cockpit.group = g; if (typeof CUR !== 'undefined' && CUR) Cockpit.theme(CUR); return g;
+}
+/* merge every mesh under root (except what keep() says, and anything under a kept object) into one mesh per material, in root's own space */
+function ckMerge(root, keep) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), m4 = new THREE.Matrix4(), buckets = new Map(), gone = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o === root || keep(o)) return;
+    for (let p = o.parent; p && p !== root; p = p.parent) if (keep(p)) return;
+    let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); m4.multiplyMatrices(inv, o.matrixWorld); geo.applyMatrix4(m4);
+    if (m4.determinant() < 0) { const P = geo.attributes.position.array, N = geo.attributes.normal.array, U = geo.attributes.uv && geo.attributes.uv.array; for (let i = 0; i < P.length; i += 9) for (const A of [P, N]) for (let k = 0; k < 3; k++) { const t = A[i + 3 + k]; A[i + 3 + k] = A[i + 6 + k]; A[i + 6 + k] = t; } if (U) for (let i = 0; i < U.length; i += 6) for (let k = 0; k < 2; k++) { const t = U[i + 2 + k]; U[i + 2 + k] = U[i + 4 + k]; U[i + 4 + k] = t; } }
+    geo.userData.src = o.geometry.type; const b = buckets.get(o.material) || []; b.push(geo); buckets.set(o.material, b); gone.push(o);
+  });
+  /* kept children of merged parts (the mirror glass in its housing, the screen in its bezel) stay where they are, hung straight on root */
+  for (const o of gone) for (const c of [...o.children]) if (!gone.includes(c)) root.attach(c);
+  for (const o of gone) { o.parent.remove(o); o.geometry.dispose(); }
+  for (const [mat, list] of buckets) {
+    let n = 0; const parts = []; for (const g of list) { n += g.attributes.position.count; parts.push(g.userData.src); }
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); let o = 0;
+    for (const g of list) { const c = g.attributes.position.count; pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2); o += c; g.dispose(); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.computeBoundingSphere();
+    geo.userData.parts = parts;   /* what it was built from, for the tests */
+    root.add(new THREE.Mesh(geo, mat));
+  }
 }
 /* dress the cabin for a car: sport (carbon and red), classic (tan leather, wood and chrome), rugged (grey and orange) or modern (graphite and blue) */
 Cockpit.theme = function (d) {
@@ -6569,11 +6604,11 @@ function huGeo(parts, pal, H, o, st) {
 Human.make = function (o) {
   const sex = o.kid ? 'K' : o.fem ? 'F' : 'M', outfit = o.swim ? (!o.fem ? 'trunks' : o.kid ? 'swimsuit' : 'bikini') : o.robe ? 'robe' : o.coat ? 'coat' : o.skirt ? 'skirt' : o.suit ? (o.tie ? 'suitt' : 'suit') : 'std', st = o.hst || 'short', W = sex === 'M' ? 0.19 : 0.172;
   const parts = (q) => { const L = [huBody(sex, outfit, q), huHead(sex, st, !!o.hat, !!o.old, q)], hp = huHair(st, sex, q); if (hp) L.push(hp); if (o.glasses && q) L.push(huGlasses(!!(o.glassC || o.sun))); if (o.hat) L.push(huHat(o.hat.k || 'cap')); if (o.bag) L.push(huBag()); return L; };
-  const pal = Human.palette(o), H = huHL(sex, st, !!o.old, !!o.kid), geoHi = huGeo(parts(1), pal, H, o, st), geoLo = huGeo(parts(0), pal, H, o, st);
+  const pal = Human.palette(o), H = huHL(sex, st, !!o.old, !!o.kid), geoHi = huGeo(parts(1), pal, H, o, st), geoLo = null;   /* the low-detail body is built when first needed (Human.lod) */
   const root = new THREE.Group(), bones = [], rest = [], b = {};
   for (const d of HU_BONES) { const bn = new THREE.Bone(); bn.name = d[0]; bn.rotation.order = 'YXZ'; bn.position.set(d[0].slice(0, 3) === 'arm' ? d[2] * W : d[2], d[3], d[4]); (d[1] < 0 ? root : bones[d[1]]).add(bn); bones.push(bn); rest.push(bn.position.clone()); b[d[0]] = bn; }
   const mesh = new THREE.SkinnedMesh(geoHi, huMaterial()); mesh.castShadow = true; mesh.receiveShadow = false; root.add(mesh); root.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones));
-  const s = o.s || 1, inst = { root, mesh, bones, rest, b, spec: o, sex, s, stout: o.stout || 1, geoHi, geoLo, lidA: HU.lidA[sex], far: false, soft: [], pend: [], rag: null, from: null, blink: 0, blinkT: 1 + Math.random() * 4, id: ++HU.n };
+  const s = o.s || 1, inst = { mkLo: () => huGeo(parts(0), pal, H, o, st), root, mesh, bones, rest, b, spec: o, sex, s, stout: o.stout || 1, geoHi, geoLo, lidA: HU.lidA[sex], far: false, soft: [], pend: [], rag: null, from: null, blink: 0, blinkT: 1 + Math.random() * 4, id: ++HU.n };
   root.scale.set(s * inst.stout, s, s); if (o.hs && o.hs !== 1) b.head.scale.setScalar(o.hs);
   /* physics bones. Soft tissue: [bone, natural frequency Hz, damping ratio, the furthest it may move in metres]; adults only */
   if (sex !== 'K') {
@@ -6590,8 +6625,8 @@ Human.make = function (o) {
 };
 /* the people in cutscenes (courtroom, booking, shop): blink and breathe. Ones that have been disposed or taken out of every scene are dropped */
 function huCutTick(dt, time) { for (const h of HU.cut) { if (h.dead) { HU.cut.delete(h); continue; } let o = h.root; while (o.parent) o = o.parent; if (o.isScene) Human.alive(h, dt, time, h.id * 0.37); } }
-Human.dispose = function (h) { h.dead = true; HU.cut.delete(h); if (h.root.parent) h.root.parent.remove(h.root); h.geoHi.dispose(); h.geoLo.dispose(); h.mesh.skeleton.dispose(); };
-Human.lod = function (h, far) { if (h.far !== far) { h.far = far; h.mesh.geometry = far ? h.geoLo : h.geoHi; h.mesh.castShadow = !far; } };
+Human.dispose = function (h) { h.dead = true; HU.cut.delete(h); if (h.root.parent) h.root.parent.remove(h.root); h.geoHi.dispose(); if (h.geoLo) h.geoLo.dispose(); h.mkLo = null; h.mesh.skeleton.dispose(); };
+Human.lod = function (h, far) { if (h.far !== far) { h.far = far; if (far && !h.geoLo) h.geoLo = h.mkLo(); h.mesh.geometry = far ? h.geoLo : h.geoHi; h.mesh.castShadow = !far; } };
 /* a short string that changes whenever a person's look does */
 Human.sig = function (o) {
   const c = (x) => (x ? ((x.r * 255) | 0) + ',' + ((x.g * 255) | 0) + ',' + ((x.b * 255) | 0) : '-');
@@ -11228,9 +11263,47 @@ function pedHuman(p) {
   if (!h) { h = p.hu = Human.make(pedSpec(a, p.seed || 0)); h.sig = Human.sig(a); h.chk = 0; h.gy = p.y; h.ps = null; Peds.group.add(h.root); HU.live.add(h); }
   h.app = a; return h;
 }
+/* people nobody can see this frame: not in view, not in the mirror, and their shadow can't reach the view either. They keep walking (the
+   simulation is untouched), their body just isn't posed and drawn until it matters, and one who has never been seen never gets a body built */
+/* The test runs twice: once in writePeds (with last frame's camera, so it only defers) and again by pedLate just before rendering, with this frame's
+   camera and mirror; anyone who has come into view by then is posed after all, so nobody is ever drawn a frame stale. */
+const PedV = { f: new THREE.Frustum(), f2: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere(), d: new THREE.Vector3(), mir: false, skip: [], t: 0, dt: 0, off: false };
+function pedViewSetup() {
+  camera.updateMatrixWorld(); PedV.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); PedV.f.setFromProjectionMatrix(PedV.m);
+  PedV.mir = !!(Mirror.rt && Q.mirror && Cam.view === 0 && !Foot.on && App.mode === 'play' && Mirror.cam);
+  if (PedV.mir) {   /* where renderMirror will put the mirror camera this frame */
+    const mc = Mirror.cam; mc.position.set(car.x, car.y + 1.3 + CUR.dy, car.z); mc.rotation.set(0.02, car.yaw, 0, 'YXZ'); mc.updateMatrixWorld();
+    PedV.m.multiplyMatrices(mc.projectionMatrix, mc.matrixWorldInverse); PedV.f2.setFromProjectionMatrix(PedV.m);
+  }
+  /* the shadow-casting light: the sun by day, the moon (placed opposite it, a little raised) by night */
+  const sd = env.sunDir; if (sd.y > 0.02) PedV.d.copy(sd); else PedV.d.set(-sd.x, -sd.y + 0.17, -sd.z).normalize();
+}
+function pedUnseen(p, d2) {
+  if (PedV.off || d2 < 100 || p.own || p.cb || p.keep || p.cop || !(p.state === 'walk' || p.state === 'wait' || p.state === 'stand')) return false;
+  const S = PedV.s, d = PedV.d, L = Math.min(30, 3 / Math.max(0.1, d.y));   /* the shadow of a 3 m figure reaches at most L metres away */
+  for (let k = 0; k <= 3; k++) { S.center.set(p.x - d.x * L * k / 3, (p.y || 0) + 0.95 - d.y * L * k / 3, p.z - d.z * L * k / 3); S.radius = 1.3 + (k ? L / 6 : 0); if (PedV.f.intersectsSphere(S) || (PedV.mir && PedV.f2.intersectsSphere(S))) return false; }
+  return true;
+}
+function pedLate() {
+  const sk = PedV.skip; if (!sk.length) return;
+  pedViewSetup(); const cx = camera.position.x, cz = camera.position.z;
+  for (const p of sk) {
+    if (Peds.list.indexOf(p) < 0) continue; const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+    if (pedUnseen(p, d2)) continue;
+    if (p.hu && p.hu.hid) { p.hu.root.visible = true; p.hu.hid = false; }
+    pedPose(p, PedV.t, PedV.dt, false, d2 > 780);
+  }
+  sk.length = 0;
+}
 function writePeds(time) {
   const L = Peds.list, n = L.length, av = Foot.on && Foot.ped && !Bust.on ? 1 : 0, cx = camera.position.x, cz = camera.position.z, dt = Math.min(Peds.dt || 0.016, 0.05); HU.frame = (HU.frame || 0) + 1;
-  for (let i = 0; i < n; i++) { const p = L[i]; if (Bust.on && p.cop) continue; const dx = p.x - cx, dz = p.z - cz; pedPose(p, time, dt, false, dx * dx + dz * dz > 780); }
+  pedViewSetup(); PedV.skip.length = 0; PedV.t = time; PedV.dt = dt;
+  for (let i = 0; i < n; i++) {
+    const p = L[i]; if (Bust.on && p.cop) continue; const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz, h = p.hu;
+    if (pedUnseen(p, d2)) { if (h) { h.seen = HU.frame; h.root.position.set(p.x, p.y, p.z); h.root.rotation.y = p.yaw; h.root.visible = false; h.hid = true; } PedV.skip.push(p); continue; }
+    if (h && h.hid) { h.root.visible = true; h.hid = false; }
+    pedPose(p, time, dt, false, d2 > 780);
+  }
   if (av) pedPose(Foot.ped, time, dt, !Foot.tp, false);
   Beach.pose(time, dt);   /* the people on the beaches */
   for (const h of HU.live) if (h.seen !== HU.frame) { Human.dispose(h); h.dead = true; HU.live.delete(h); }   /* whoever was not drawn this frame has left */
@@ -17680,7 +17753,7 @@ function coloArena(K, rec) {
   const A = COLO.A, B = COLO.B, sc = K.sc, G = new GB(0, 0, false), stone = coloStoneMat(), ST = [0.95, 0.92, 0.84], MARBLE = [1.02, 1.0, 0.97], DK = [0.22, 0.2, 0.18];
   Colo.K = K; K.expo = 1.0; sc.background = null;
   /* sky, sun and fill */
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), MAT.sky); sky.scale.setScalar(900); sky.frustumCulled = false; sky.renderOrder = -1000; sc.add(sky); K.extra = (K.extra || []); K.extra.push(() => { sky.geometry.dispose(); });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), MAT.sky); sky.scale.setScalar(900); sky.frustumCulled = false; sky.renderOrder = 1000; sc.add(sky); K.extra = (K.extra || []); K.extra.push(() => { sky.geometry.dispose(); });
   sky.geometry.__keep = false; sky.material.__own = false;
   const sun = new THREE.DirectionalLight(0xfff0dd, 3.0); sun.castShadow = true; const sc2 = sun.shadow.camera; sc2.left = -48; sc2.right = 48; sc2.top = 48; sc2.bottom = -48; sc2.near = 10; sc2.far = 260;
   sun.shadow.mapSize.set(Q.shadow ? Math.min(4096, Q.shadow * 2) : 1024, Q.shadow ? Math.min(4096, Q.shadow * 2) : 1024); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.4; sc.add(sun); sc.add(sun.target);
@@ -32182,7 +32255,8 @@ function frame(now) {
   const dmgFx = App.dmg + (c.health < 25 && App.mode === 'play' ? 0.12 * (0.5 + 0.5 * Math.sin(App.time * 6)) : 0);
   Fx.damage = hasPost ? dmgFx : 0; E.flash.style.opacity = hasPost ? '0' : String(Math.min(1, dmgFx));
   if (App.mode === 'play') { Snd.update(c, dt, Foot.on || Fly.on || Boat.on); if (Fly.on) Fly.sound(dt); else if (Boat.on) Boat.sound(dt); } else Snd.update(c, dt, true);
-  Contact.update(); renderMirror(); renderFrame(Fx, App.time);
+  /* the scene graph's matrices once per frame, shared by the mirror and the main view (and the shadow pass inside it) */
+  pedLate(); Contact.update(); scene.updateMatrixWorld(); scene.autoUpdate = false; renderMirror(); renderFrame(Fx, App.time); scene.autoUpdate = true;
   if (App.mode === 'play' || App.mode === 'title') UI.update(dt);
   UI.devHud(dt);
 }
@@ -32205,7 +32279,8 @@ async function boot() {
     UI.progress(0.15, 'Starting graphics'); await tick();
     Q = QUAL[save.set.quality] || QUAL.high;
     initRenderer(E.gl); initMaterials(); makeCarMats(); initTreeSources(); initSky(); initLights(); initEnv(); initCarMats(); Env.reg(MAT.paintPlayer); Env.refresh(); initMirror(); initParticles();
-    scene.add(Chunks.group); buildFarWorld(); scene.add(Far.group); initMarkers(); Shop.initMarkers(); Ven.initMarkers(); Air.build(); Wk.initMarkers(); Dock.build(); Track.build(); Rail.build(); Heist.setup(); Surf.setup(); Dunes.setup(); Volc.build(); Wild.init(); Fly.init(); Boat.init(); VM.init(); buildPlayer(); Home.build(); Home.apply(); Home.refresh();
+    scene.add(Chunks.group); scene.matrixAutoUpdate = false; Chunks.group.matrixAutoUpdate = false;   /* neither ever moves: without this every frame re-forces the whole world's matrices */
+    buildFarWorld(); scene.add(Far.group); initMarkers(); Shop.initMarkers(); Ven.initMarkers(); Air.build(); Wk.initMarkers(); Dock.build(); Track.build(); Rail.build(); Heist.setup(); Surf.setup(); Dunes.setup(); Volc.build(); Wild.init(); Fly.init(); Boat.init(); VM.init(); buildPlayer(); Home.build(); Home.apply(); Home.refresh();
     applyQuality(); window.addEventListener('resize', () => { resizeRenderer(); });
     UI.progress(0.25, 'Finding the start line'); await tick();
     const T = towns[0]; findNearestRoadPoint(T.cx, T.cz, _np2);
@@ -32227,7 +32302,7 @@ async function boot() {
     console.error(err); E.loadmsg.textContent = 'Could not start the 3D view: ' + (err && err.message ? err.message : err); window.__bootError = String(err && err.stack || err);
   }
 }
-window.__game = { get scene() { return scene; }, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
+window.__game = { get scene() { return scene; }, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
 boot();
 
 })();
