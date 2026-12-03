@@ -41,7 +41,7 @@ Photo.close = function () {
   if (!Photo.on) return; Photo.on = false; App.tod = Photo.tod0 != null ? Photo.tod0 : App.tod; Photo.tod0 = null; camera.fov = Photo.fov0 || camera.fov; camera.updateProjectionMatrix();
   E.app && (E.app.style.filter = ''); renderer.domElement.style.filter = ''; document.body.classList.remove('photoMode'); Photo.el.hidden = true; Photo.ov.hidden = true;
   if (Post.needDepth) { Post.needDepth = false; resizeRenderer(); }
-  App.mode = Photo.from === 'replay' && Replay.on ? 'replay' : 'play'; if (App.mode === 'play') UI.setMode('play'); last = performance.now();
+  App.mode = Photo.from === 'replay' && Replay.on ? 'replay' : 'play'; if (App.mode === 'play') UI.setMode('play');
 };
 Photo.key = function (code) {
   if (code === 'Escape' || code === 'KeyK') { Photo.close(); return true; }
@@ -138,12 +138,12 @@ Replay.open = function () {
   if (!Replay.can()) { UI.toast(Replay.buf.length > RP_HZ * 2 ? 'Not right now' : 'Nothing recorded yet: drive a little first', 'info'); return; }
   if (Replay.buf[Replay.buf.length - 1].id !== CUR.id) { UI.toast('The replay was of another car', 'info'); return; }
   Replay.on = true; Replay.i = 0; Replay.t = 0; Replay.pause = false; Replay.rate = 1; Replay.camT = 0; Replay.fix = null; Replay.shot = 'chase'; Replay.speed0 = car.speed; Replay.delta0 = car.delta;
-  App.mode = 'replay'; document.body.classList.add('replayMode'); Replay.ui(); last = performance.now();
+  App.mode = 'replay'; document.body.classList.add('replayMode'); Replay.ui();
 };
 Replay.close = function () {
   if (!Replay.on) return; Replay.on = false; car.speed = Replay.speed0; car.delta = Replay.delta0;
   for (const d of Dyn.list) if (d.mesh) d.mesh.visible = true;
-  if (car.ext) car.ext.rotation.z = 0; document.body.classList.remove('replayMode'); Replay.el.hidden = true; App.mode = 'play'; UI.setMode('play'); last = performance.now();
+  if (car.ext) car.ext.rotation.z = 0; document.body.classList.remove('replayMode'); Replay.el.hidden = true; App.mode = 'play'; UI.setMode('play');
 };
 Replay.key = function (code) {
   if (code === 'Escape' || code === 'KeyU') { Replay.close(); return true; }

@@ -41,7 +41,7 @@ const OUT = process.env.OUT || '';
     window.__run(30 * 3); const p1 = g.car.body.position.clone(); out.moves = +p1.distanceTo(p0).toFixed(1);
     const shots = new Set(); for (let i = 0; i < 30 * 8; i++) { window.__run(1); shots.add(R.shot); } out.shots = [...shots];
     R.seek(R.len()); window.__run(2); out.endNear = +g.car.body.position.distanceTo(live).toFixed(1);
-    R.seek(2); R.rate = 0.5; const a = R.t; window.__run(30); out.slow = +(R.t - a).toFixed(2);
+    R.seek(2); R.pause = false; R.rate = 0.5; const a = R.t; window.__run(30); out.slow = +(R.t - a).toFixed(2);
     R.pause = true; const b = R.t; window.__run(10); out.paused = R.t === b;
     out.traffic = g.Dyn ? g.Dyn.list.filter((d) => d.mesh && d.mesh.visible).length : -1; return out; });
   console.log(JSON.stringify(rp));
