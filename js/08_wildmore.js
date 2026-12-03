@@ -8,7 +8,7 @@
 const Birds = { list: [], flocks: [], mBody: null, mL: null, mR: null, N: 160, t: 0, spawnT: 0 };
 const Deer = { t: 30, eyes: null };
 const Dolph = { pod: [], t: 40, grp: null };
-const _bdM = new THREE.Matrix4(), _bdQ = new THREE.Quaternion(), _bdE = new THREE.Euler(), _bdS = new THREE.Vector3(), _bdP = new THREE.Vector3(), _bdC = new THREE.Color();
+const _bwlM = new THREE.Matrix4(), _bwlQ = new THREE.Quaternion(), _bwlE = new THREE.Euler(), _bwlS = new THREE.Vector3(), _bwlP = new THREE.Vector3(), _bwlC = new THREE.Color();
 
 /* ---------- small birds ---------- */
 Birds.init = function () {
@@ -63,9 +63,9 @@ Birds.update = function (dt) {
       b.x += vx * dt; b.z += vz * dt; b.y += (ty - b.y) * Math.min(1, dt * 2.5); if (vx * vx + vz * vz > 0.5) b.yaw = Math.atan2(vx, vz); b.flap = 1; }
     if (n >= Birds.N) break;
     const pk = F.st === 'ground' && b.peck < 0.25 ? 0.6 : 0, hop = F.st === 'ground' && b.peck > 1.8 ? Math.abs(Math.sin(b.ph * 14)) * 0.05 : 0;
-    _bdE.set(pk, b.yaw, 0, 'YXZ'); _bdQ.setFromEuler(_bdE); _bdS.setScalar(b.s); _bdP.set(b.x, b.y + hop, b.z); _bdM.compose(_bdP, _bdQ, _bdS); Birds.mBody.setMatrixAt(n, _bdM); _bdC.setHex(b.col); Birds.mBody.setColorAt(n, _bdC);
+    _bwlE.set(pk, b.yaw, 0, 'YXZ'); _bwlQ.setFromEuler(_bwlE); _bwlS.setScalar(b.s); _bwlP.set(b.x, b.y + hop, b.z); _bwlM.compose(_bwlP, _bwlQ, _bwlS); Birds.mBody.setMatrixAt(n, _bwlM); _bwlC.setHex(b.col); Birds.mBody.setColorAt(n, _bwlC);
     const fl = b.flap ? Math.sin(b.ph * 26) * 0.9 : -0.15;
-    for (const [m, sgn] of [[Birds.mL, 1], [Birds.mR, -1]]) { _bdE.set(pk, b.yaw, sgn * fl, 'YXZ'); _bdQ.setFromEuler(_bdE); _bdP.set(b.x, b.y + hop + 0.1 * b.s, b.z); _bdM.compose(_bdP, _bdQ, _bdS); m.setMatrixAt(n, _bdM); m.setColorAt(n, _bdC); }
+    for (const [m, sgn] of [[Birds.mL, 1], [Birds.mR, -1]]) { _bwlE.set(pk, b.yaw, sgn * fl, 'YXZ'); _bwlQ.setFromEuler(_bwlE); _bwlP.set(b.x, b.y + hop + 0.1 * b.s, b.z); _bwlM.compose(_bwlP, _bwlQ, _bwlS); m.setMatrixAt(n, _bwlM); m.setColorAt(n, _bwlC); }
     n++;
   }
   for (const m of [Birds.mBody, Birds.mL, Birds.mR]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = n > 0 && !Rally.on && !Drag.on && !Derby.on; }

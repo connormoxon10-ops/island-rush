@@ -209,7 +209,7 @@ Dmg.explode = function (c) {
   const x = c.x, y = c.y + 0.9, z = c.z, R = Math.random;
   for (let i = 0; i < 46; i++) emit(Part.spark, x + (R() - 0.5) * 2.4, y + R() * 1.2, z + (R() - 0.5) * 2.4, (R() - 0.5) * 11, 2 + R() * 10, (R() - 0.5) * 11, 0.5 + R() * 0.7, 2.6 + R() * 2.4, 3.6, 3.0, 1.2 + R() * 0.4, 0.2, 0.8, 1.2);
   for (let i = 0; i < 36; i++) emit(Part.smoke, x + (R() - 0.5) * 2.4, y + R() * 1.2, z + (R() - 0.5) * 2.4, (R() - 0.5) * 8, 3.5 + R() * 7, (R() - 0.5) * 8, 2.8 + R() * 2.2, 2.3 + R(), 7.5, 0.04, 0.04, 0.045, 0.78, -0.25);
-  sparks(x, y, z, 110, 30); Cam.shake = Math.max(Cam.shake, 5); App.dmg = 1; Snd.crash(34); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 1.3, 0.8, 0, 800, Snd.sfx);
+  sparks(x, y, z, 110, 30); BDmg.scorchNear(x, y - 0.6, z, 4.5); Cam.shake = Math.max(Cam.shake, 5); App.dmg = 1; Snd.crash(34); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 1.3, 0.8, 0, 800, Snd.sfx);
   Dmg.flash(); Dmg.res(); Dmg.pm.color.copy(Dmg.grp ? Dmg.grp.userData.paint.color : Dmg.pm.color);
   const s = Math.sin(c.yaw), co = Math.cos(c.yaw);
   for (let i = 0; i < 12; i++) {
