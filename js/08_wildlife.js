@@ -166,10 +166,12 @@ Wild.update = function (dt) {
     if (A.st === 'thrown') { A.vy -= 18 * dt; A.x += A.vx * dt; A.z += A.vz * dt; A.y += A.vy * dt; A.root.rotation.x += A.spin * dt; const g = terrainHeight(A.x, A.z); if (A.y <= g) { A.y = g; A.vx *= 0.5; A.vz *= 0.5; A.vy = 0; A.st = 'daze'; A.t = 1.6; } A.root.position.set(A.x, A.y, A.z); continue; }
     if (A.st === 'daze') { A.t -= dt; A.root.rotation.x *= Math.max(0, 1 - dt * 3); A.root.rotation.z = Math.sin(Wild.t * 9) * 0.15 * A.t; if (A.t <= 0) { A.root.rotation.set(0, A.yaw, 0); A.st = K.stubborn ? 'idle' : 'flee'; A.t = 4; A.fx = A.x + (A.x - px); A.fz = A.z + (A.z - pz); } A.root.position.set(A.x, A.y, A.z); continue; }
     /* a threat: a car coming fast, or you on foot close by */
-    const threat = K.flee > 0 && ((!onFoot && cs > 4 && dd < K.flee) || (onFoot && dd < K.flee * 0.35));
+    const crossing = A.cross && Deer.step(A, dt, dd, cs);   /* a deer crossing the road at night (08_wildmore.js) */
+    const threat = !crossing && K.flee > 0 && ((!onFoot && cs > 4 && dd < K.flee) || (onFoot && dd < K.flee * 0.35));
     if (threat && A.st !== 'flee') { A.st = 'flee'; A.t = 3 + Math.random() * 2; const k = 1 / (dd || 1); A.fx = A.x + dx * k * 60; A.fz = A.z + dz * k * 60; }
     A.t -= dt;
-    if (A.st === 'flee') { A.tx = A.fx; A.tz = A.fz; A.vt = K.run; if (A.t <= 0 && !threat) { A.st = 'idle'; A.t = 2; A.ax = A.x; A.az = A.z; } }
+    if (crossing) { /* Deer.step has set where it is going and how fast */ }
+    else if (A.st === 'flee') { A.tx = A.fx; A.tz = A.fz; A.vt = K.run; if (A.t <= 0 && !threat) { A.st = 'idle'; A.t = 2; A.ax = A.x; A.az = A.z; } }
     else if (A.st === 'walk') { A.vt = K.walk; if (Math.hypot(A.tx - A.x, A.tz - A.z) < 1 || A.t <= 0) { A.st = 'idle'; A.t = 2 + Math.random() * 6; } }
     else { A.vt = 0; if (A.t <= 0) { A.st = 'walk'; A.t = 8 + Math.random() * 6; const a = Math.random() * TAU, d = 4 + Math.random() * 18; A.tx = A.ax + Math.cos(a) * d; A.tz = A.az + Math.sin(a) * d; } }
     /* move: turn toward where it is going, keep out of the sea (and out of towns) */
@@ -177,7 +179,7 @@ Wild.update = function (dt) {
     if (hl > 0.3 && A.v > 0.05) {
       const want = Math.atan2(hx, hz) + (A.crab ? Math.PI / 2 : 0); A.yaw += angDiff(A.yaw, want) * Math.min(1, dt * (A.st === 'flee' ? 5 : 2));
       const mx = Math.sin(A.yaw - (A.crab ? Math.PI / 2 : 0)), mz = Math.cos(A.yaw - (A.crab ? Math.PI / 2 : 0)), nx = A.x + mx * A.v * dt, nz = A.z + mz * A.v * dt, nh = terrainHeight(nx, nz);
-      if ((K.water ? nh < -0.8 : nh < 0.25) || townAt(nx, nz, 10)) { A.tx = A.x - mx * 10; A.tz = A.z - mz * 10; A.fx = A.tx; A.fz = A.tz; A.v *= 0.3; } else { A.x = nx; A.z = nz; }
+      if (!A.cross && ((K.water ? nh < -0.8 : nh < 0.25) || townAt(nx, nz, 10))) { A.tx = A.x - mx * 10; A.tz = A.z - mz * 10; A.fx = A.tx; A.fz = A.tz; A.v *= 0.3; } else { A.x = nx; A.z = nz; }
     }
     A.y = terrainHeight(A.x, A.z);
     /* animate: legs, a hop, a waddle, grazing */
