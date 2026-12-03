@@ -65,13 +65,14 @@ const OUT = process.env.OUT || '';
       const q = R.q; if (q && q.st === 'go') {
         if (out.kinds[out.kinds.length - 1] !== q.kind || R.run.E.stage !== lastStage) { if (R.run.E.stage !== lastStage) out.tops.push(window.__top(L)); lastStage = R.run.E.stage; out.kinds.push(q.kind); }
         const press = (k) => { g.key(k, true); g.key(k, false); };
-        if (q.kind === 'drop' && botch) { botch = false; out.botched = true; press('Space'); }
+        if (botch) { /* the first job: do nothing and let it fail (every job fails if left alone) */ }
         else if (q.kind === 'pour') { if (Math.abs(q.x - q.c) < q.w / 8) press('Space'); }
         else if (q.kind === 'hoist') press('Space');
         else if (q.kind === 'rivet') press(q.seq[q.i]);
         else if (q.kind === 'level') { g.Keys.ArrowLeft = q.x + q.v * 0.4 > 0.05; g.Keys.ArrowRight = q.x + q.v * 0.4 < -0.05; }
         else if (q.kind === 'drop' && q.now) press('Space');
       }
+      if (botch && R.q && R.q.st === 'bad') { botch = false; out.botched = true; }
       window.__run(1);
     }
     g.Keys.ArrowLeft = g.Keys.ArrowRight = false; window.__run(40);
