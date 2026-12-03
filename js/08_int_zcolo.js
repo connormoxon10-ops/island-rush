@@ -558,12 +558,20 @@ Colo.end = function (won, why) {
     title = 'Victory!'; body = '<div class="coMenu"><p class="coBig">You beat ' + def.name + ' ' + def.title + '.</p><p>Purse ' + money(def.prize) + ' · the crowd\'s bonus ' + money(bonus) + ' = <b>' + money(pay) + '</b></p><p class="coD">' + Colo.hits + ' clean hits · crowd ' + Math.round(Colo.hype * 100) + '% · fame ' + S.fame + '</p></div>';
     Snd.win();
   } else {
-    title = 'Defeated'; body = '<div class="coMenu"><p class="coBig">' + (why || def.name + ' ' + def.title + ' put you in the sand.') + '</p><p class="coD">The medics drag you out through the Gate of Death and patch you up. Rest, choose differently, try again.</p></div>'; Snd.fail();
+    /* knocked out cold in the sand is a trip to the hospital, with the bill (yielding is not) */
+    const hosp = typeof Hosp !== 'undefined' && !why && !devOn('god');
+    title = 'Defeated'; body = '<div class="coMenu"><p class="coBig">' + (why || def.name + ' ' + def.title + ' put you in the sand.') + '</p><p class="coD">' + (hosp ? 'The medics carry you out through the Gate of Death on a stretcher. You will come round in hospital.' : 'The medics drag you out through the Gate of Death and patch you up. Rest, choose differently, try again.') + '</p></div>'; Snd.fail();
+    if (hosp) { writeSave(); Int.panel({ title, sub: 'The Colosseum', body, btns: [['🏥 Come round in hospital', () => Colo.toHosp(def), true]] }); return; }
   }
   writeSave();
   Int.panel({ title, sub: 'The Colosseum', body, btns: [['⚔ Fight again', () => Colo.begin(), true], ['Choose another fight', () => { Colo.clearFight(); Colo.menu(); }]] });
 };
 
+/* out of the arena and onto the nearest ward (08_int_zhosp.js); if no hospital can be reached, the arena medics patch you up instead */
+Colo.toHosp = function (def) {
+  Int.panel(null); Colo.leaveRoom(); Int.leave(true); if (Int.on) return;
+  Vit.hp = 25; if (!Hosp.admit('Beaten in the Colosseum by ' + def.name)) { Vit.hp = 60; UI.toast('The arena medics patch you up', 'warn'); }
+};
 /* ---------- the gladiators' minds ---------- */
 Colo.ai = function (E0, P, dt) {
   const A = E0.ai, def = E0.def, D = def.ai, W = CB_W[E0.wpn], dx = P.x - E0.x, dz = P.z - E0.z, d = Math.hypot(dx, dz) || 1, reach = (CB_MOVES[W.light[0]].reach || 1.4);

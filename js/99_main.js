@@ -32,7 +32,11 @@ function devReset() {
   Dev.god = Dev.nit = Dev.hud = Dev.hbox = Dev.free = false; Dev.power = Dev.grip = Dev.ts = 1; refreshTune();
 }
 App.onSetting = function (k) {
-  if (k === 'quality') applyQuality();
+  if (k === 'season') Season.apply();
+  if (k === 'quality') {   /* Auto: measure again (14_autoq.js); a level picked by hand turns Auto off */
+    if (save.set.quality === 'auto') { save.set.autoq = true; save.set.autoPick = null; save.set.quality = 'high'; applyQuality(); AutoQ.start(true); }
+    else { save.set.autoq = false; AutoQ.st = 'off'; applyQuality(); }
+  }
   else if (k === 'vol') { if (Snd.ok) Snd.master.gain.value = save.set.vol; }
   else if (k === 'hud') UI.setMode(App.mode);
   else if (k === 'dev') { if (!save.set.dev) devReset(); else UI.toast('Developer mode on · Dev tab added to the pause menu', 'info'); UI.tabTo(App.tab); }
@@ -122,7 +126,10 @@ function step(dt) {
   /* wreck */
   if (c.health <= 0 && c.wrecked <= 0) {
     c.health = 0; c.wrecked = 3; Snd.fail(); Dmg.explode(c);
-    if (Wanted.stars > 0 && Police.phase !== 'busted') { Police.arrest('Wrecked while wanted', WANT.fine[Wanted.stars] || 300); c.wrecked = Bust.on ? 900 : 3.4; }
+    /* you were in it: the blast hurts, and if it is the end of you the hospital takes over (no tow truck) */
+    if (!Foot.on && !Race.on && !Rally.on && !Derby.on && !Drag.on && !devOn('god')) Vit.hurt(isBike(CUR) ? 30 : 45, 'Your car exploded');
+    if (Vit.dead) c.wrecked = 30;   /* no mechanic: you are out cold, and the hospital (07_vit.js, 08_int_zhosp.js) brings the car round */
+    else if (Wanted.stars > 0 && Police.phase !== 'busted') { Police.arrest('Wrecked while wanted', WANT.fine[Wanted.stars] || 300); c.wrecked = Bust.on ? 900 : 3.4; }
     else if (Tow.begin()) { c.wrecked = 120; UI.banner('DESTROYED', 'Tow truck on the way · R to skip'); } else UI.banner('WRECKED', 'Calling a tow truck');
     if (Mi && Mi.phase !== 'done') endMission(false, 'WRECKED', ['Your car was destroyed.'], 0);
   }
@@ -161,6 +168,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   let dt = (now - last) / 1000; last = now; if (!(dt > 0)) return; dt = Math.min(dt, 0.1);
   if (App.mode === 'load') return;
+  AutoQ.begin();
   Pad.poll(dt);   /* menus by gamepad, right-stick look (11_pad.js) */
   /* every mode advances the renderer's frame counter: skinned people only re-upload their skeleton when it changes, so a cutscene that skipped this would freeze everyone in it */
   renderer.info.reset();
@@ -172,6 +180,9 @@ function frame(now) {
   if (App.mode === 'int') { Int.frame(dt); return; }
   if (App.mode === 'mech') { Mech.frame(dt); return; }
   if (App.mode === 'wk') { Wk.frame(dt); return; }
+  if (App.mode === 'photo') { Photo.frame(dt); return; }   /* 11_photo.js */
+  if (App.mode === 'replay') { Replay.frame(dt); return; }
+  if (App.mode === 'dive') { Dive.frame(dt); return; }   /* under water (08_dive.js) */
   syncPl();
   frameN++; const c = car; Air.tick(dt); Dock.tick(dt); Track.tick(dt);
   adapt(dt);
@@ -183,7 +194,7 @@ function frame(now) {
   if (save.set.cycle) App.tod = (App.tod + dt * 0.02 * save.set.cycle) % 24;
   App.dmg = Math.max(0, App.dmg - dt * 1.1);
   if (App.mode === 'play') {
-    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); BDmg.update(dt); if (Fly.on) Fly.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam();
+    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); Dive.tick(dt); WxEv.tick(dt); Ghost.tick(dt); Season.tick(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); BDmg.update(dt); if (Fly.on) Fly.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam();
     if (!Cam.dragging) { Cam.lookYaw *= Math.exp(-dt * 4); Cam.lookPitch *= Math.exp(-dt * 4); }
   } else { updateTraffic(dt); updatePeds(dt); Rail.update(dt); if (App.mode === 'cut') Cut.frame(dt); else titleCamera(dt); }
   updateMarkerVis(dt, App.time); Story.visual(dt); Phone.tick(); Shop.visual(dt, App.time); Wk.visual(dt, App.time); Ven.visual(dt, App.time); Col.update(dt, App.time); Dunes.visual(dt); Bots.visual(dt); updateParticles(dt); if (Rally.on) Rally.visual(dt); if (Drag.on) Drag.visual(dt); if (Derby.on) Derby.visual(dt); Home.visual(dt); Fly.visual(dt); Boat.visual(dt); VM.visual(dt);
@@ -203,14 +214,14 @@ function frame(now) {
   Fx.damage = hasPost ? dmgFx : 0; E.flash.style.opacity = hasPost ? '0' : String(Math.min(1, dmgFx));
   if (App.mode === 'play') { Snd.update(c, dt, Foot.on || Fly.on || Boat.on); if (Fly.on) Fly.sound(dt); else if (Boat.on) Boat.sound(dt); } else Snd.update(c, dt, true);
   /* the scene graph's matrices once per frame, shared by the mirror and the main view (and the shadow pass inside it) */
-  pedLate(); Contact.update(); scene.updateMatrixWorld(); scene.autoUpdate = false; renderMirror(); renderFrame(Fx, App.time); scene.autoUpdate = true;
+  pedLate(); Contact.update(); scene.updateMatrixWorld(); scene.autoUpdate = false; renderMirror(); renderFrame(Fx, App.time); scene.autoUpdate = true; Replay.rec(dt); AutoQ.end(dt);
   if (App.mode === 'play' || App.mode === 'title') UI.update(dt);
   UI.devHud(dt);
 }
 
 App.start = function () {
   if (App.mode !== 'title') return; Vit.load();
-  Police.reset(); Snd.init(); Cam.view = save.set.cam != null ? save.set.cam : (window.innerWidth / window.innerHeight < 1 ? 2 : 0); Cam.chaseYaw = car.yaw; Cam.ch = car.y + 2; Cam.fov = save.set.fov; UI.setMode('play');
+  Police.reset(); Snd.init(); AutoQ.start(); Cam.view = save.set.cam != null ? save.set.cam : (window.innerWidth / window.innerHeight < 1 ? 2 : 0); Cam.chaseYaw = car.yaw; Cam.ch = car.y + 2; Cam.fov = save.set.fov; UI.setMode('play');
   if (Story.on) { Story.begin(); return; }
   setTimeout(() => UI.toast('Follow a colored beam to start a run', 'info'), 600);
   setTimeout(() => UI.toast(TouchIn.on ? 'Drag to look · GO starts a run' : 'M map · C camera · Shift nitro', 'info'), 3200);
@@ -219,15 +230,15 @@ App.start = function () {
 async function boot() {
   try {
     let first = true; try { first = !localStorage.getItem(SAVE_KEY); } catch (e) { first = true; }
-    loadSave(); CUR = CAR_BY_ID[save.car] || CARS[0]; refreshTune(); bindUI(); bindInput(); Shop.initUI(); VM.initUI(); Ven.initUI(); Int.initUI(); KIT.initUI(); Pad.init(); UI.resize();
+    loadSave(); Season.init(); Duty.restore(); CUR = CAR_BY_ID[save.car] || CARS[0]; refreshTune(); bindUI(); bindInput(); Shop.initUI(); VM.initUI(); Ven.initUI(); Int.initUI(); KIT.initUI(); Pad.init(); UI.resize();
     if (first) { const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches; if (coarse) save.set.quality = 'low'; else if (window.innerWidth < 760 || (navigator.hardwareConcurrency || 8) <= 4) save.set.quality = 'med'; }
     UI.progress(0.03, 'Shaping the island'); await tick();
-    genWorld(); Home.setup(); Shop.setup(); Ven.setup(); genMissions(); Col.setup(); Race.initUI(); Mech.init();
+    genWorld(); Home.setup(); Shop.setup(); Ven.setup(); genMissions(); Season.missions(); Col.setup(); Race.initUI(); Mech.init();
     UI.progress(0.15, 'Starting graphics'); await tick();
     Q = QUAL[save.set.quality] || QUAL.high;
     initRenderer(E.gl); initMaterials(); makeCarMats(); initTreeSources(); initSky(); initLights(); initEnv(); initCarMats(); Env.reg(MAT.paintPlayer); Env.refresh(); initMirror(); initParticles();
     scene.add(Chunks.group); scene.matrixAutoUpdate = false; Chunks.group.matrixAutoUpdate = false;   /* neither ever moves: without this every frame re-forces the whole world's matrices */
-    buildFarWorld(); scene.add(Far.group); initMarkers(); Shop.initMarkers(); Ven.initMarkers(); Air.build(); Wk.initMarkers(); Dock.build(); Track.build(); Rail.build(); Heist.setup(); Surf.setup(); Dunes.setup(); Volc.build(); Wild.init(); Fly.init(); Boat.init(); VM.init(); buildPlayer(); Home.build(); Home.apply(); Home.refresh();
+    buildFarWorld(); scene.add(Far.group); initMarkers(); Shop.initMarkers(); Ven.initMarkers(); Air.build(); Wk.initMarkers(); Dock.build(); Track.build(); Rail.build(); Heist.setup(); Surf.setup(); Dunes.setup(); Volc.build(); Season.build(); Wild.init(); Fly.init(); Boat.init(); VM.init(); buildPlayer(); Home.build(); Home.apply(); Home.refresh();
     applyQuality(); window.addEventListener('resize', () => { resizeRenderer(); });
     UI.progress(0.25, 'Finding the start line'); await tick();
     const T = towns[0]; findNearestRoadPoint(T.cx, T.cz, _np2);
@@ -249,5 +260,5 @@ async function boot() {
     console.error(err); E.loadmsg.textContent = 'Could not start the 3D view: ' + (err && err.message ? err.message : err); window.__bootError = String(err && err.stack || err);
   }
 }
-window.__game = { get scene() { return scene; }, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
+window.__game = { get scene() { return scene; }, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
 boot();

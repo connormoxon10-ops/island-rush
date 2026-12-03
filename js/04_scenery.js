@@ -282,11 +282,12 @@ function addTree(gbW, gbF, kind, vi, x, y, z, sc, rot, tint, sy, hue, ch) {
   if (y < 3.2 && y > -0.5 && kind !== 'palm') return;   /* the beaches stay open sand (palms may lean over them) */
   if (Heist.site && Heist.clearTree(x, z)) return;   /* the Gold Rush run-up and ramp stay clear */
   if (volcClear(x, z)) return;   /* bare ash on Mount Cinder */
+  const sv = Season.tree(kind, x, y, z); if (!sv) return; kind = sv.kind;   /* autumn colours, snowy pines, blossom (04_season.js) */
   const v = TREE[kind][vi % TREE[kind].length];
   _q.setFromAxisAngle(Y_AXIS, rot); _p3.set(x, y, z); _s3.set(sc, sc * (sy || 1), sc); _m4.compose(_p3, _q, _s3);
   const k = 0.82 + tint * 0.36, h = hue == null ? 0.5 : hue;
   for (let i = 0; i < v.wood.length; i++) { const p = v.wood[i]; _tcol.setRGB(p.c.r * k, p.c.g * k, p.c.b * k); gbW.geo(p.g, _m4, _tcol, p.s); }
-  _tcol.setRGB(k * (1 + (h - 0.5) * 0.35), k, k * (1 - (h - 0.5) * 0.45)); gbF.geo(v.leaf, _m4, _tcol, 0);
+  _tcol.setRGB(k * (1 + (h - 0.5) * 0.35) * sv.r, k * sv.g, k * (1 - (h - 0.5) * 0.45) * sv.b); gbF.geo(v.leaf, _m4, _tcol, 0);
   if (ch) treeSolid(ch, kind, vi, x, y, z, sc, sy);
 }
 function addGrass(gbF, vi, x, y, z, sc, rot, r, g, b) {
