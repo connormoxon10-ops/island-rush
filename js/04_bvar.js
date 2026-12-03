@@ -212,7 +212,8 @@ function bvPyramid(ch, gbB, X0, Z0, X1, Z1, Y, h, c) {
   const kx = h / L(h, (X1 - X0) / 2), kz = h / L(h, (Z1 - Z0) / 2), yx = ((X1 - X0) / 2) / L(h, (X1 - X0) / 2), yz = ((Z1 - Z0) / 2) / L(h, (Z1 - Z0) / 2);
   gbB.triA(P(X0, Z0), P(X1, Z0), A, 0, yz, -kz, c.r * 0.82, c.g * 0.82, c.b * 0.82); gbB.triA(P(X0, Z1), P(X1, Z1), A, 0, yz, kz, c.r, c.g, c.b);
   gbB.triA(P(X0, Z0), P(X0, Z1), A, -kx, yx, 0, c.r * 0.9, c.g * 0.9, c.b * 0.9); gbB.triA(P(X1, Z0), P(X1, Z1), A, kx, yx, 0, c.r * 0.95, c.g * 0.95, c.b * 0.95);
-  colBox(ch, X0 + (X1 - X0) * 0.25, Z0 + (Z1 - Z0) * 0.25, X1 - (X1 - X0) * 0.25, Z1 - (Z1 - Z0) * 0.25, Y, Y + h * 0.5);
+  /* four stacked boxes, each as wide as the pyramid half way up its slice */
+  for (let k = 0; k < 4; k++) { const f = (1 - (k + 0.5) / 4) / 2, hx = (X1 - X0) * f, hz = (Z1 - Z0) * f; colBox(ch, cx - hx, cz - hz, cx + hx, cz + hz, Y + h * k / 4, Y + h * (k + 1) / 4); }
 }
 function bvHelipad(ch, gbP, X0, Z0, X1, Z1, Y) {
   const cx = (X0 + X1) / 2, cz = (Z0 + Z1) / 2, R = Math.min(X1 - X0, Z1 - Z0) / 2 - 1.6;
@@ -236,8 +237,8 @@ function bvGarden(gbP, X0, Z0, X1, Z1, Y, v, key) {
 /* a billboard on the roof, facing the street */
 function bvBillboard(ch, gbP, cx, cz, Y, n, w, v, neon) {
   const h = Math.max(3, w * 0.32), ad = _pk(v, BV_ADS), col = _pk(v, BV_NEON);
-  for (const s of [-1, 1]) { gbP.box(cx + s * w * 0.32 - 0.2, Y, cz - n * 0.6 - 0.2, cx + s * w * 0.32 + 0.2, Y + 2.6 + h, cz - n * 0.6 + 0.2, 0.25, 0.25, 0.27); }
-  bvB(gbP, cx - w / 2 - 0.2, Y + 2.4, cz - n * 0.1, cx + w / 2 + 0.2, Y + 2.6 + h + 0.2, cz - n * 0.4, 0.18, 0.18, 0.2);
+  for (const s of [-1, 1]) { gbP.box(cx + s * w * 0.32 - 0.2, Y, cz - n * 0.6 - 0.2, cx + s * w * 0.32 + 0.2, Y + 2.6 + h, cz - n * 0.6 + 0.2, 0.25, 0.25, 0.27); colBox(ch, cx + s * w * 0.32 - 0.2, cz - n * 0.6 - 0.2, cx + s * w * 0.32 + 0.2, cz - n * 0.6 + 0.2, Y, Y + 2.6 + h); }
+  bvB(gbP, cx - w / 2 - 0.2, Y + 2.4, cz - n * 0.1, cx + w / 2 + 0.2, Y + 2.6 + h + 0.2, cz - n * 0.4, 0.18, 0.18, 0.2); colBox(ch, cx - w / 2 - 0.2, Math.min(cz - n * 0.1, cz - n * 0.4), cx + w / 2 + 0.2, Math.max(cz - n * 0.1, cz - n * 0.4), Y + 2.4, Y + 2.8 + h);
   bvPlane(ch, bvTex(ad, neon ? 'neon' : 'bill', col), w, h, cx, Y + 2.5 + h / 2 + 0.1, cz + n * 0.02, n, neon);
   if (neon) bvHalo(ch, cx, Y + 2.5 + h / 2, cz + n * 0.3, w * 1.4, h * 2.2, n, col);
   else for (const s of [-0.3, 0.3]) bvLight(ch, cx + s * w, Y + 2.6 + h + 0.25, cz + n * 0.3, 0xfff0c0);
@@ -257,7 +258,7 @@ function bvCrown(ch, gbB, gbP, key, X0, Z0, X1, Z1, Y, hgt, c, v, n, r) {
     colBox(ch, cx - 0.3, cz - 0.3, cx + 0.3, cz + 0.3, Y, Y + sp); bvLight(ch, cx, Y + sp, cz);
   } else if (cr === 'antenna') {
     for (const [a, b, hh] of [[-0.25, -0.2, 10 + v() * 8], [0.2, 0.25, 6 + v() * 6]]) { const x = cx + a * w, z = cz + b * d; gbP.box(x - 0.2, Y, z - 0.2, x + 0.2, Y + hh, z + 0.2, 0.55, 0.55, 0.57); colBox(ch, x - 0.2, z - 0.2, x + 0.2, z + 0.2, Y, Y + hh); bvLight(ch, x, Y + hh, z); }
-    gbB.box(X0 + 2, Y, Z0 + 2, X0 + 5, Y + 1.8, Z0 + 5.5, 0.35, 0.35, 0.36);
+    gbB.box(X0 + 2, Y, Z0 + 2, X0 + 5, Y + 1.8, Z0 + 5.5, 0.35, 0.35, 0.36); colBox(ch, X0 + 2, Z0 + 2, X0 + 5, Z0 + 5.5, Y, Y + 1.8);
   } else if (cr === 'pyramid') {
     bvPyramid(ch, gbB, X0, Z0, X1, Z1, Y, Math.min(w, d) * (0.35 + v() * 0.3), lc(_pk(v, [0x5f9a86, 0x4a5058, 0xc8a050, 0x3a4a5a, 0x8a4a3a])));
   } else if (cr === 'helipad') bvHelipad(ch, gbP, X0, Z0, X1, Z1, Y);
@@ -265,11 +266,11 @@ function bvCrown(ch, gbB, gbP, key, X0, Z0, X1, Z1, Y, hgt, c, v, n, r) {
     const col = _pk(v, [0xffe0a0, 0xa0d8ff, 0xffffff, 0xff9ad0, 0x9affd0]), [rr, gg, bb] = bvRGB(col), G = bvGB(ch, 'neon');
     bvB(G, X0 + 1.5, Y, Z0 + 1.5, X1 - 1.5, Y + 5, Z1 - 1.5, rr * 0.7, gg * 0.7, bb * 0.7); gbP.box(X0 + 1.5, Y + 5, Z0 + 1.5, X1 - 1.5, Y + 5.4, Z1 - 1.5, 0.3, 0.3, 0.32);
     bvNeonEdge(ch, X0, Z0, X1, Z1, Y - 1, Y, col); colBox(ch, X0 + 1.5, Z0 + 1.5, X1 - 1.5, Z1 - 1.5, Y, Y + 5.4);
-    const sp = 8 + v() * 10; gbP.box(cx - 0.25, Y + 5.4, cz - 0.25, cx + 0.25, Y + 5.4 + sp, cz + 0.25, 0.7, 0.7, 0.72); bvLight(ch, cx, Y + 5.4 + sp, cz);
+    const sp = 8 + v() * 10; gbP.box(cx - 0.25, Y + 5.4, cz - 0.25, cx + 0.25, Y + 5.4 + sp, cz + 0.25, 0.7, 0.7, 0.72); colBox(ch, cx - 0.25, cz - 0.25, cx + 0.25, cz + 0.25, Y + 5.4, Y + 5.4 + sp); bvLight(ch, cx, Y + 5.4 + sp, cz);
   } else if (cr === 'tank') bvTank(ch, gbP, X0 + 3.5 + v() * Math.max(0, w - 7), Z0 + 3.5 + v() * Math.max(0, d - 7), Y);
   else if (cr === 'garden') bvGarden(gbP, X0, Z0, X1, Z1, Y, v, key);
   else if (cr === 'billboard') bvBillboard(ch, gbP, cx, n > 0 ? Z1 - 2 : Z0 + 2, Y, n, Math.min(w - 2, 14), v, key === 'metro' || v() < 0.4);
-  else roofExtra(gbB, gbP, key, X0, Z0, w, d, Y, r);
+  else roofExtra(gbB, gbP, key, X0, Z0, w, d, Y, r, ch);
 }
 /* a downtown tower over its podium: style, shape (plain, twins, setbacks), crown, neon */
 function bvTower(ch, gbB, gbP, key, ox, oz, fw, fd, y0, hgt, c, uo, vo, v, n, r) {
@@ -301,7 +302,7 @@ function bvBlock(ch, gbB, gbP, o) {
   bvBox(ch, gbB, sty, ox, oz, ox + fw, oz + fd, o.baseY, Y, col, o.uo, o.vo, pitched ? 0 : 0.6);
   Bld.reg(ch, o.T, o.i, o.j, o.a, o.b, ox, oz, ox + fw, oz + fd, o.baseY, hgt, o.cat, gbP);
   colBox(ch, ox, oz, ox + fw, oz + fd, o.baseY, Y, pitched || low ? o.hr : 0);
-  if (pitched) { houseRoof(gbB, ox, oz, ox + fw, oz + fd, Y, o.hr, o.rcol, col); if (o.chim && v() < 0.6) chimneyAt(gbP, ox, oz, fw, fd, Y, o.hr, o.rcol); }
+  if (pitched) { houseRoof(gbB, ox, oz, ox + fw, oz + fd, Y, o.hr, o.rcol, col); if (o.chim && v() < 0.6) chimneyAt(gbP, ox, oz, fw, fd, Y, o.hr, o.rcol, ch); }
   else if (low) houseRoof(gbB, ox, oz, ox + fw, oz + fd, Y, o.hr, o.rcol, col);
   else {
     if (v() < 0.55) bvCornice(gbP, ox, oz, ox + fw, oz + fd, Y, col);
@@ -309,7 +310,7 @@ function bvBlock(ch, gbB, gbP, o) {
     if (u < (city ? 0.3 : 0.15) && fw >= 16) bvBillboard(ch, gbP, ox + fw / 2, o.b ? oz + fd - 2.5 : oz + 2.5, Y, n, Math.min(fw - 3, 12), v, o.key === 'metro' || v() < 0.3);
     else if (u < 0.45) bvTank(ch, gbP, ox + 4 + v() * (fw - 8), oz + 4 + v() * (fd - 8), Y);
     else if (u < 0.6 && fw >= 16 && fd >= 16) bvGarden(gbP, ox, oz, ox + fw, oz + fd, Y, v, o.key);
-    else roofExtra(gbB, gbP, o.key, ox, oz, fw, fd, Y, o.r);
+    else roofExtra(gbB, gbP, o.key, ox, oz, fw, fd, Y, o.r, ch);
   }
   if (v() < 0.75) bvShopfront(ch, gbP, ox + 1, ox + fw - 1, zf, n, o.baseY, v);
   if (hgt >= 12 && sty !== 'glass' && sty !== 'ribbon' && v() < 0.45) bvBalconies(gbP, ox, fw, zf, n, o.baseY, hgt, col, v);
