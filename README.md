@@ -141,6 +141,7 @@ node tests/mara_pace.js    # Story Mode: days pass; Mara wants a few days betwee
 node tests/casino.js        # the casino: two of them, slots, roulette and blackjack paying the right sums, the bar, the cashier's record
 node tests/volcano.js       # Mount Cinder and the Eruption Escape
 node tests/cockpit.js       # the car cabin: sculpted, one of four looks per car
+node tests/ghost.js        # ghost cars: your best rally stage, lap or drag run is saved and raced again as a see-through car, with the gap readout; a faster run replaces it
 node tests/hospital.js     # the hospital: one in every town; die (a crash, your car exploding, a colosseum knockout) and wake on the ward, the medical scene, physio/reflex/pill games, the bill, your car outside
 node tests/duty.js         # emergency shifts from the phone: ambulance (patient, condition, hospital), tow truck (hook, tow, drop), fire engine (water cannon), light bars, traffic pulling over, your car back
 node tests/gym.js          # gym workouts: every machine animated, quick-time events (timing, mash, keys, A/D), fitness, the spotter
