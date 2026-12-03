@@ -136,7 +136,7 @@ Bld.tick = function () {
     const ccx = Math.floor(Pl.x / CHUNK), ccz = Math.floor(Pl.z / CHUNK), lim = Foot.on ? 2.2 : 7; let bd = lim * lim;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const ch = Chunks.get(ccx + dx, ccz + dz); if (!ch || !ch.doors) continue;
-      for (const r of ch.doors) { const ex = Pl.x - (r.door.x + r.door.nx * 0.9), ez = Pl.z - (r.door.z + r.door.nz * 0.9), d2 = ex * ex + ez * ez; if (d2 < bd) { bd = d2; best = r; } }
+      for (const r of ch.doors) { if (r.down) continue; const ex = Pl.x - (r.door.x + r.door.nx * 0.9), ez = Pl.z - (r.door.z + r.door.nz * 0.9), d2 = ex * ex + ez * ez; if (d2 < bd) { bd = d2; best = r; } }
     }
   }
   if (!best && App.mode === 'play' && !Mi && !Fly.on && !Boat.on && !Bust.on && car.wrecked <= 0 && (Foot.on || Math.abs(car.speed) < 2.5)) best = Bld.fixedNear(Foot.on ? 2.4 : 7);
