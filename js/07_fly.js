@@ -111,7 +111,7 @@ Fly.input = function (dt) {
   if (pads) for (const p of pads) if (p && p.connected) {
     const dz = (v) => (Math.abs(v) > 0.12 ? v : 0), bv = (i) => (p.buttons[i] ? p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0) : 0);
     roll += dz(p.axes[0]); pull += save.set.finv ? -dz(p.axes[1]) : dz(p.axes[1]); yaw += dz(p.axes[2] || 0); dthr += bv(7) - bv(6) + (bv(5) > 0.5 ? 1 : 0) - (bv(4) > 0.5 ? 1 : 0); brake = Math.max(brake, bv(0));
-    for (const [i, code] of [[3, 'KeyC'], [9, 'Escape'], [8, 'KeyM'], [12, 'KeyF'], [2, 'KeyR']]) { const on = bv(i) > 0.5; if (on && !padPrev[i]) onKey(code); padPrev[i] = on; } break;
+    if (!Pad.menu) for (const [i, code] of [[3, 'KeyC'], [9, 'Escape'], [8, 'KeyM'], [12, 'KeyF'], [2, 'KeyR']]) { const on = bv(i) > 0.5; if (on && !padPrev[i]) onKey(code); padPrev[i] = on; } break;
   }
   if (T.brk && Fly.p && Fly.p.gnd) brake = 1;
   I.pull = clamp(pull, -1, 1); I.roll = clamp(roll, -1, 1); I.yaw = clamp(yaw, -1, 1); I.dthr = clamp(dthr, -1, 1); I.brake = brake; return I;
