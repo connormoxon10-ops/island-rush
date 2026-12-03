@@ -47,6 +47,8 @@ function solidBoxHit(o, x, y, z, pad) {
 }
 /* 0 = clear, else 1 tree, 2 rock, 3 building, 4 pole, 5 silo or tank */
 const SOLID_MSG = ['', 'Flew into a tree', 'Hit a rock', 'Hit a building', 'Hit a pole', 'Hit a silo or tank'];
+/* what solidHit last struck: the box or cylinder entry itself (07_fly.js uses it to bump off or mark the building) */
+const SolidLast = { o: null };
 function solidHit(x, y, z, pad) {
   const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK), lx = x - cx * CHUNK, lz = z - cz * CHUNK, M = 45;
   const x0 = lx < M ? -1 : 0, x1 = lx > CHUNK - M ? 1 : 0, z0 = lz < M ? -1 : 0, z1 = lz > CHUNK - M ? 1 : 0;
@@ -56,14 +58,14 @@ function solidHit(x, y, z, pad) {
     for (let i = 0; i < C.length; i++) {
       const o = C[i], ex = x - o[0], ez = z - o[1], r = o[2] + pad, d2 = ex * ex + ez * ez; if (d2 >= r * r || y < o[3] - 0.3) continue;
       const top = o[5] ? o[3] + (o[4] - o[3]) * Math.sqrt(1 - d2 / (r * r)) : o[4];
-      if (y < top + 0.3) return o[6] === 0 ? 1 : o[6] === 1 ? 2 : o[2] < 0.6 ? 4 : 5;
+      if (y < top + 0.3) { SolidLast.o = o; return o[6] === 0 ? 1 : o[6] === 1 ? 2 : o[2] < 0.6 ? 4 : 5; }
     }
     for (let i = 0; i < T.length; i++) {
       const o = T[i]; if (y < o[2] - 0.2 || y > o[3] + 0.2) continue;
       const t = clamp((y - o[2]) / (o[3] - o[2]), 0, 1), r = (o[6] ? o[4] * Math.sqrt(Math.max(0, 1 - (2 * t - 1) * (2 * t - 1))) : o[4] + (o[5] - o[4]) * t) + pad * 0.5, ex = x - o[0], ez = z - o[1];
-      if (ex * ex + ez * ez < r * r) return 1;
+      if (ex * ex + ez * ez < r * r) { SolidLast.o = o; return 1; }
     }
-    for (let i = 0; i < B.length; i++) if (solidBoxHit(B[i], x, y, z, pad)) return 3;
+    for (let i = 0; i < B.length; i++) if (solidBoxHit(B[i], x, y, z, pad)) { SolidLast.o = B[i]; return 3; }
   }
   return 0;
 }

@@ -82,19 +82,20 @@ function placeTree(gbP, gbF, kind, vi, x, y, z, sc, rot, tint, hue, ch) {
   else addTree(gbP, gbF, kind, vi, x, y, z, sc, rot, tint, 0.9 + tint * 0.25, hue, ch);
 }
 /* rooftop dressing */
-function roofExtra(gbB, gbP, key, ox, oz, w, d, top, r) {
+/* rooftop clutter; ch (when given) gets its solids, so a low plane clips the stack or the tank, not thin air */
+function roofExtra(gbB, gbP, key, ox, oz, w, d, top, r, ch) {
   if (key === 'desert' && r() < 0.5) {
     const tx = ox + 2 + r() * Math.max(1, w - 6), tz = oz + 2 + r() * Math.max(1, d - 6);
     for (const [a, b] of [[0, 0], [2.2, 0], [0, 2.2], [2.2, 2.2]]) gbP.box(tx + a - 0.1, top, tz + b - 0.1, tx + a + 0.1, top + 1.5, tz + b + 0.1, 0.35, 0.3, 0.28);
-    cylAt(gbP, tx + 1.1, top + 1.5, tz + 1.1, 1.7, 2.2, 1.7, 0.55, 0.58, 0.62);
+    cylAt(gbP, tx + 1.1, top + 1.5, tz + 1.1, 1.7, 2.2, 1.7, 0.55, 0.58, 0.62); if (ch) colCyl(ch, tx + 1.1, tz + 1.1, 1.7, top, top + 3.7);
   } else if (key === 'harbor' && r() < 0.4) {
     const sx = ox + 3 + r() * Math.max(1, w - 6), sz = oz + 3 + r() * Math.max(1, d - 6);
-    cylAt(gbP, sx, top, sz, 1.1, 14, 1.1, 0.62, 0.2, 0.16); cylAt(gbP, sx, top + 9, sz, 1.14, 2.6, 1.14, 0.92, 0.92, 0.9); cylAt(gbP, sx, top + 14, sz, 1.25, 0.5, 1.25, 0.2, 0.2, 0.2);
-  } else gbB.box(ox + 3, top, oz + 3, ox + 6, top + 1.6, oz + 7, 0.35, 0.35, 0.36);
+    cylAt(gbP, sx, top, sz, 1.1, 14, 1.1, 0.62, 0.2, 0.16); cylAt(gbP, sx, top + 9, sz, 1.14, 2.6, 1.14, 0.92, 0.92, 0.9); cylAt(gbP, sx, top + 14, sz, 1.25, 0.5, 1.25, 0.2, 0.2, 0.2); if (ch) colCyl(ch, sx, sz, 1.25, top, top + 14.5);
+  } else { gbB.box(ox + 3, top, oz + 3, ox + 6, top + 1.6, oz + 7, 0.35, 0.35, 0.36); if (ch) colBox(ch, ox + 3, oz + 3, ox + 6, oz + 7, top, top + 1.6); }
 }
-function chimneyAt(gbP, ox, oz, hw, hd, yw, hr, rc) {
+function chimneyAt(gbP, ox, oz, hw, hd, yw, hr, rc, ch) {
   const long = hw >= hd, cx = long ? ox + hw * 0.3 : ox + hw / 2 + 0.7, cz = long ? oz + hd / 2 + 0.7 : oz + hd * 0.3;
-  gbP.box(cx - 0.45, yw + 0.3, cz - 0.45, cx + 0.45, yw + hr + 1.5, cz + 0.45, 0.44, 0.38, 0.34);
+  gbP.box(cx - 0.45, yw + 0.3, cz - 0.45, cx + 0.45, yw + hr + 1.5, cz + 0.45, 0.44, 0.38, 0.34); if (ch) colBox(ch, cx - 0.45, cz - 0.45, cx + 0.45, cz + 0.45, yw, yw + hr + 1.5);
 }
 function genTownLots(ch, T, gbB, gbP) {
   if (!Biome.ready) Biome.prep();
@@ -145,9 +146,9 @@ function genTownLots(ch, T, gbB, gbP) {
           const hv = bvHouse(ch, gbB, gbP, { v: bvRng(T, i, j, a, b), key, ox, oz, hw, hd, wh, baseY, b, wc, rcol, uo, vo, pitched, lx0, ls }), hc = hv.hc;   /* style, porch, garage (04_bvar.js) */
           Bld.reg(ch, T, i, j, a, b, ox, oz, ox + hw, oz + hd, baseY, wh, 'house', gbP);
           colBox(ch, ox, oz, ox + hw, oz + hd, baseY, baseY + wh, pitched || roof === 'low' ? hr : 0);
-          if (pitched) { houseRoof(gbB, ox, oz, ox + hw, oz + hd, baseY + wh, hr, rcol, hc); if (key !== 'farm' || r() < 0.5) chimneyAt(gbP, ox, oz, hw, hd, baseY + wh, hr, rcol); }
+          if (pitched) { houseRoof(gbB, ox, oz, ox + hw, oz + hd, baseY + wh, hr, rcol, hc); if (key !== 'farm' || r() < 0.5) chimneyAt(gbP, ox, oz, hw, hd, baseY + wh, hr, rcol, ch); }
           else if (roof === 'low') houseRoof(gbB, ox, oz, ox + hw, oz + hd, baseY + wh, hr, rcol, hc);
-          else if (key === 'desert' && r() < 0.35) roofExtra(gbB, gbP, key, ox, oz, hw, hd, baseY + wh, r);
+          else if (key === 'desert' && r() < 0.35) roofExtra(gbB, gbP, key, ox, oz, hw, hd, baseY + wh, r, ch);
           if (key === 'tropic' && r() < 0.6) { const tx = ox + hw + 2.2, tz = oz + hd * 0.5; if (tx < lx0 + ls) { addTree(gbP, ch.gbF, 'palm', (r() * 3) | 0, tx, baseY + 0.4, tz, 0.9 + r() * 0.4, r() * TAU, r(), 1, r(), ch); } }
         } else if (t < 0.88) {
           const fw = 20, fd = 16, ox = lx0 + 3, oz = lz0 + 4;
@@ -165,7 +166,7 @@ function genTownLots(ch, T, gbB, gbP) {
             colBox(ch, ox, oz, ox + fw2, oz + fd2, baseY, baseY + sh, pitched ? hr : roof === 'low' ? 1.4 : 0);
             if (pitched || roof === 'low') houseRoof(gbB, ox, oz, ox + fw2, oz + fd2, baseY + sh, pitched ? hr : 1.4, _pk(r, A.R), c);
             if (key === 'harbor') { const sx = ox + fw2 - 4, sz = oz + 4; cylAt(gbP, sx, baseY + sh, sz, 1.5, 34, 1.5, 0.66, 0.22, 0.18); cylAt(gbP, sx, baseY + sh + 24, sz, 1.56, 3, 1.56, 0.92, 0.92, 0.9); cylAt(gbP, sx, baseY + sh + 34, sz, 1.7, 0.6, 1.7, 0.22, 0.22, 0.22); colCyl(ch, sx, sz, 1.5, baseY + sh, baseY + sh + 34.6); }
-            else if (key === 'desert') roofExtra(gbB, gbP, key, ox, oz, fw2, fd2, baseY + sh, r);
+            else if (key === 'desert') roofExtra(gbB, gbP, key, ox, oz, fw2, fd2, baseY + sh, r, ch);
           }
         } else {
           if (key === 'harbor') {   /* container yard */
