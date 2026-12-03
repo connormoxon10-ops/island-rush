@@ -29,7 +29,7 @@ Int.go = function (room, spawn) {
   const rec = Int.rec, D = Int.kind, fn = D.rooms[room]; if (!fn) return;
   Int.clear(); Int.room = room;
   const K = new IntKit(rec, room), r = mulberry32((ihash(rec.seed | 0, room.length * 131 + room.charCodeAt(0), 3) * 4294967296) >>> 0);
-  fn(K, rec, r); if (typeof Story !== 'undefined' && Story.intRoom) Story.intRoom(K, rec, room); K.done(); Int.sc = K.sc; Int.cols = K.cols; Int.acts = K.acts; Int.npcs = K.npcs; Int.ticks = K.ticks; Int.swim = K.swim; Int.bounds = K.bounds; Int.K = K;
+  fn(K, rec, r); if (typeof Story !== 'undefined' && Story.intRoom) Story.intRoom(K, rec, room); Biz.intRoom(K, rec, room);   /* the owner's desk (08_biz.js) */ K.done(); Int.sc = K.sc; Int.cols = K.cols; Int.acts = K.acts; Int.npcs = K.npcs; Int.ticks = K.ticks; Int.swim = K.swim; Int.bounds = K.bounds; Int.K = K;
   const s = (spawn && K.spawns[spawn]) || K.spawns.door || [0, 0, Math.PI]; Int.x = s[0]; Int.z = s[1]; Int.yaw = s[2]; Int.pitch = 0; Int.vx = Int.vz = 0; Int.y = 0;
   if (Int.tp) Int.mkPed();
   Int.hudH = Int.botH = ''; Int.near = null; if (D.onRoom) D.onRoom(room, K);
