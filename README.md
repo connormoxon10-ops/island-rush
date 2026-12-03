@@ -146,6 +146,7 @@ node tests/colosseum.js    # the colosseum: the building and its door, the arena
 node tests/street_fight.js # street fighting on the combat engine: jab-cross-hook combos, heavies, kicks, hit reactions, people fighting back, blending back to walking
 QUALITY=hyper OUT=dir node tests/colo_shots.js   # pictures of the colosseum outside and of fights caught mid-move
 node tests/wildlife.js      # wildlife: every kind, the right ones in each region, they scatter, a cow dents the car, an elephant stops it, gulls fly
+node tests/fauna.js        # more life: bird flocks that burst up from a passing car and settle again, deer crossing country roads at night (eyes shining, one stops and stares), dolphins riding alongside a boat and leaping
 node tests/buildings.js     # building variety: facade styles, footprints and heights, tower shapes and crowns, neon/board/plate signs, blade and OPEN signs, night glow
 ```
 

@@ -114,7 +114,7 @@ Deer.step = function (A, dt, dd, cs) {
 /* ---------- dolphins ---------- */
 function dolphModel() {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const grey = new THREE.MeshStandardMaterial({ color: 0x6a7884, roughness: 0.35, metalness: 0.05 }), belly = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.4 });
+  const grey = new THREE.MeshStandardMaterial({ color: 0x48545e, roughness: 0.3, metalness: 0.05 }), belly = new THREE.MeshStandardMaterial({ color: 0xaeb4ba, roughness: 0.35 });
   const sph = new THREE.SphereGeometry(0.5, 16, 10), add = (geo, m, x, y, z, sx, sy, sz, rx, ry, rz, p) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx || 0, ry || 0, rz || 0); (p || body).add(o); return o; };
   add(sph, grey, 0, 0, 0, 0.62, 0.56, 2.2); add(sph, belly, 0, -0.08, 0.15, 0.5, 0.38, 1.7);
   add(sph, grey, 0, 0.02, 1.12, 0.36, 0.3, 0.55); add(new THREE.CylinderGeometry(0.06, 0.1, 0.4, 10), grey, 0, -0.03, 1.48, 1, 1, 1, Math.PI / 2);   /* melon and beak */
