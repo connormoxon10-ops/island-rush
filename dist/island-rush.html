@@ -28862,7 +28862,7 @@ UI.renderPane = function () {
     const row = (l, ctl, v) => '<div class="set"><label>' + l + '</label>' + ctl + (v !== undefined ? '<span class="val" data-val="' + v + '"></span>' : '') + '</div>';
     h += '<div class="sect">Graphics</div>' + row('Quality' + (s.quality === 'hyper' ? ' <small style="opacity:.6">(Hyper: occlusion, sun shafts, live reflections; needs a strong GPU)</small>' : ''), seg('quality', [['low', 'Low'], ['med', 'Medium'], ['high', 'High'], ['hyper', 'Hyper']], s.quality)) + row('Traffic', seg('traffic', [['off', 'Off'], ['low', 'Light'], ['high', 'Busy']], s.traffic)) + row('Pedestrians', seg('peds', [['off', 'Off'], ['low', 'Few'], ['high', 'Busy']], s.peds || 'high')) + row('Lawsuits (hit a pedestrian)', seg('suits', [['on', 'On'], ['off', 'Off']], s.suits || 'on')) + row('Arrest cutscene', seg('bust', [['full', 'Full'], ['quick', 'Quick']], s.bust || 'full')) +
       row('Field of view', '<input id="sFov" type="range" min="60" max="105" step="1" value="' + s.fov + '" data-slider="fov">', 'fov') + row('Camera view', seg('cam', [[0, 'Cockpit'], [2, 'Third person'], [1, 'Bumper']], Cam.view)) + row('Camera shake', seg('shake', [[true, 'On'], [false, 'Off']], s.shake)) + row('HUD', seg('hud', [[true, 'Show'], [false, 'Hide']], s.hud));
-    h += '<div class="sect">World</div>' + row('Time of day', '<input id="sTod" type="range" min="0" max="24" step="0.1" value="' + App.tod.toFixed(1) + '" data-slider="tod">', 'tod') + row('Day length', seg('cycle', [[0, 'Frozen'], [1, '20 min'], [4, '5 min']], s.cycle));
+    h += '<div class="sect">World</div>' + row('Time of day', '<input id="sTod" type="range" min="0" max="24" step="0.1" value="' + App.tod.toFixed(1) + '" data-slider="tod">', 'tod') + row('Day length', seg('cycle', [[0, 'Frozen'], [1, '20 min'], [4, '5 min']], s.cycle)) + row('Ghost car of your best run (rally, laps, drag)', seg('ghost', [[true, 'On'], [false, 'Off']], s.ghost !== false));
     h += '<div class="sect">Flying</div>' + row('Flight assist (levels the wings, holds your climb)', seg('fassist', [[true, 'On'], [false, 'Off']], s.fassist !== false)) + row('Invert pitch', seg('finv', [[true, 'On'], [false, 'Off']], !!s.finv)) + row('Flight log', '<span class="val">' + (save.air.hrs * 60).toFixed(0) + ' min airborne · ' + save.air.ldg + ' landings · best landing ' + money(save.air.best) + '</span>');
     h += '<div class="sect">Boating</div>' + row('Boat log', '<span class="val">' + (save.boat.hrs * 60).toFixed(0) + ' min under way · ' + BIDS.filter((k) => save.boat.own[k]).length + ' of ' + BIDS.length + ' boats owned</span>');
     h += '<div class="sect">Sound &amp; units</div>' + row('Music', seg('music', [[true, 'On'], [false, 'Off']], s.music)) + row('Master volume', '<input id="sVol" type="range" min="0" max="1" step="0.05" value="' + s.vol + '" data-slider="vol">', 'vol') + row('Speed units', seg('units', [['kmh', 'km/h'], ['mph', 'mph']], s.units));
@@ -32051,6 +32051,89 @@ Drag.visual = function () {
   if (c.spin && Math.random() < 0.5) emit(Part.smoke, c.x - Math.sin(c.yaw) * b.P.b + (Math.random() - 0.5) * 1.4, c.y + 0.2, c.z - Math.cos(c.yaw) * b.P.b, (Math.random() - 0.5) * 2, 0.8 + Math.random(), -2 - Math.random() * 2, 1.2 + Math.random(), 1.2, 3, 0.8, 0.8, 0.8, 0.35, -0.3);
 };
 
+/* ---- js/14_ghost.js ---- */
+/* ================= GHOST CARS: race your own best =================
+   Your best run on each rally stage, each racetrack lap and the drag strip is recorded (where the car was, ten times a second) and kept in the
+   save. Next time you run it, a see-through copy of the car that set it drives alongside, exactly as you did, and a readout says how far up or
+   down on it you are (+0.42 behind, -0.30 ahead), measured where you are on the road. Beat it and the new run becomes the ghost.
+   Settings › World › Ghost car turns them off. */
+const Ghost = { rec: null, best: null, key: '', mesh: null, mat: null, el: null, lastK: -1, gap: 0, show: false, hz: 10 };
+const GHOST_MAX = 14;   /* how many runs are kept (the oldest is dropped) */
+
+Ghost.on = function () { return save.set.ghost !== false; };
+Ghost.S = function () { if (!save.ghost) save.ghost = {}; return save.ghost; };
+/* which timed run is going on, and its clock: { key, t (s since the start), label } or null */
+Ghost.ctx = function () {
+  if (Rally.on && Rally.phase === 'run') return { key: 'rally:' + RY.stage, t: Rally.clock, label: 'stage' };
+  if (Drag.on && Drag.phase === 'run' && Drag.clock >= Drag.tGreen) return { key: 'drag:' + save.car, t: Drag.clock - Drag.tGreen, label: 'run' };
+  if (Race.on && Race.phase === 'run' && Race.me && !Race.me.fin) { const me = Race.me, k = Math.max(0, me.k), t0 = me.cross[k] != null ? me.cross[k] : 0; return { key: 'lap:' + (Track.name || 'track'), t: Race.clock - t0, label: 'lap', lap: k }; }
+  return null;
+};
+/* every frame of play */
+Ghost.tick = function (dt) {
+  const C = Ghost.ctx();
+  /* a run just ended: was it a best? */
+  if (!C && Ghost.rec) Ghost.end();
+  if (!C) { Ghost.hide(); return; }
+  if (Ghost.rec && (Ghost.rec.key !== C.key || (C.lap != null && C.lap !== Ghost.rec.lap))) Ghost.end(C);
+  if (!Ghost.rec) Ghost.begin(C);
+  const R = Ghost.rec; if (C.t >= R.next) { R.next = C.t + 1 / Ghost.hz; R.p.push(+C.t.toFixed(2), +car.x.toFixed(1), +car.y.toFixed(2), +car.z.toFixed(1), +car.yaw.toFixed(3)); }
+  Ghost.drive(C);
+};
+Ghost.begin = function (C) {
+  Ghost.rec = { key: C.key, lap: C.lap, car: save.car, p: [], next: 0, t0: C.t };
+  const B = Ghost.S()[C.key]; Ghost.best = Ghost.on() && B && B.p && B.p.length > 10 ? B : null; Ghost.key = C.key; Ghost.i = 0; Ghost.gap = 0;
+  if (Ghost.best) Ghost.build(B.car); else Ghost.hide();
+};
+/* the run is over: C is the next one (a new lap) or null; the finish time comes from the mode */
+Ghost.end = function (C) {
+  const R = Ghost.rec; Ghost.rec = null; if (!R || R.p.length < 50) return;
+  let t = null;
+  if (R.key.startsWith('rally:') && Rally.on && Rally.phase === 'done') t = Rally.clock + (Rally.penalty || 0);
+  else if (R.key.startsWith('drag:') && Drag.me && Drag.me.tFin >= 0 && !Drag.me.foul) t = Drag.me.tFin - Drag.tGreen;
+  else if (R.key.startsWith('lap:') && Race.me && R.lap != null) { const me = Race.me, k = R.lap + 1; if (me.cross[k] != null) t = me.cross[k] - (me.cross[R.lap] != null ? me.cross[R.lap] : 0); }
+  if (!(t > 0)) return;
+  const G = Ghost.S(), B = G[R.key];
+  if (!B || t < B.t) {
+    G[R.key] = { t: +t.toFixed(3), car: R.car, p: R.p, at: Date.now() };
+    const keys = Object.keys(G); if (keys.length > GHOST_MAX) { keys.sort((a, b) => (G[a].at || 0) - (G[b].at || 0)); delete G[keys[0]]; }
+    writeSave(); if (B) UI.toast('👻 New best ' + (R.key.startsWith('lap:') ? 'lap' : 'run') + ': ' + t.toFixed(2) + ' s (' + (t - B.t).toFixed(2) + ') · that is your ghost now', 'good'); else UI.toast('👻 Ghost saved: race it next time', 'info');
+  }
+};
+/* the see-through car */
+Ghost.build = function (id) {
+  if (Ghost.mesh && Ghost.mesh.userData.gid === id) { Ghost.mesh.visible = true; return; }
+  Ghost.hide(true); const d = CAR_BY_ID[id] || CUR;
+  if (!Ghost.mat) Ghost.mat = new THREE.MeshStandardMaterial({ color: 0x8fdcff, emissive: new THREE.Color(0x2a6a9a), emissiveIntensity: 0.6, roughness: 0.3, transparent: true, opacity: 0.32, depthWrite: false });
+  const g = buildCarModel(d, 0x8fdcff, {}); const S = g.userData.wrec && g.userData.wrec.S; wheelsRemove(g);
+  g.traverse((o) => { if (o.isMesh) { o.material = Ghost.mat; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 4; } });
+  if (S) { const cyl = new THREE.CylinderGeometry(1, 1, 1, 18).rotateZ(Math.PI / 2); for (const w of S.wheels) { const m = new THREE.Mesh(cyl, Ghost.mat); m.scale.set(w.w, w.r, w.r); m.position.set(w.x, w.r, w.z); m.renderOrder = 4; g.add(m); } }
+  g.userData.gid = id; g.userData.rig = null; Ghost.mesh = g; scene.add(g);
+};
+Ghost.hide = function (dispose) {
+  if (!Ghost.mesh) return; if (!dispose) { Ghost.mesh.visible = false; if (Ghost.el) Ghost.el.hidden = true; return; }
+  scene.remove(Ghost.mesh); Ghost.mesh.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); Ghost.mesh = null; if (Ghost.el) Ghost.el.hidden = true;
+};
+/* where the ghost was at time t, and how far ahead or behind you are */
+Ghost.drive = function (C) {
+  const B = Ghost.best, m = Ghost.mesh; if (!B || !m) return; const P = B.p, n = P.length / 5;
+  let i = Ghost.i; while (i < n - 2 && P[(i + 1) * 5] <= C.t) i++; while (i > 0 && P[i * 5] > C.t) i--; Ghost.i = i;
+  const a = i * 5, b = Math.min(n - 1, i + 1) * 5, k = P[b] > P[a] ? clamp((C.t - P[a]) / (P[b] - P[a]), 0, 1) : 0;
+  if (C.t > P[(n - 1) * 5] + 2) { m.visible = false; } else { m.visible = true; m.position.set(lerp(P[a + 1], P[b + 1], k), lerp(P[a + 2], P[b + 2], k), lerp(P[a + 3], P[b + 3], k)); m.rotation.set(0, P[a + 4] + angDiff(P[a + 4], P[b + 4]) * k, 0); }
+  /* the gap: the ghost's time at the point on its line nearest to you */
+  let bj = -1, bd = 1e18; const j0 = Math.max(0, (Ghost.gi || 0) - 30), j1 = Math.min(n - 1, (Ghost.gi || 0) + 60);
+  for (let j = j0; j <= j1; j++) { const dx = P[j * 5 + 1] - car.x, dz = P[j * 5 + 3] - car.z, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; bj = j; } }
+  if (bd > 40 * 40) for (let j = 0; j < n; j++) { const dx = P[j * 5 + 1] - car.x, dz = P[j * 5 + 3] - car.z, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; bj = j; } }
+  if (bj >= 0) { Ghost.gi = bj; Ghost.gap = C.t - P[bj * 5]; }
+  Ghost.hud(C);
+};
+Ghost.hud = function (C) {
+  if (!Ghost.el) { const st = document.createElement('style'); st.textContent = '#ghost{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:31;background:rgba(8,12,20,.72);border-radius:10px;padding:4px 12px;font:700 20px Rajdhani,system-ui,sans-serif;color:#fff;pointer-events:none;letter-spacing:.03em}#ghost small{font-size:12px;color:#9fd8ff;margin-right:6px;font-weight:600}#ghost.ahead b{color:#3fd06a}#ghost.behind b{color:#ff5a4a}';
+    document.head.appendChild(st); Ghost.el = document.createElement('div'); Ghost.el.id = 'ghost'; document.body.appendChild(Ghost.el); }
+  const g = Ghost.gap, h = '<small>👻 best ' + Ghost.best.t.toFixed(2) + '</small><b>' + (g >= 0 ? '+' : '−') + Math.abs(g).toFixed(2) + '</b>';
+  Ghost.el.hidden = false; Ghost.el.className = g < 0 ? 'ahead' : 'behind'; if (Ghost.el.innerHTML !== h) Ghost.el.innerHTML = h;
+};
+
 /* ---- js/99_main.js ---- */
 /* ================= MAIN: boot, game loop ================= */
 const tick = () => new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
@@ -32236,7 +32319,7 @@ function frame(now) {
   if (save.set.cycle) App.tod = (App.tod + dt * 0.02 * save.set.cycle) % 24;
   App.dmg = Math.max(0, App.dmg - dt * 1.1);
   if (App.mode === 'play') {
-    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); if (Fly.on) Fly.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam();
+    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Ghost.tick(dt); if (Fly.on) Fly.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam();
     if (!Cam.dragging) { Cam.lookYaw *= Math.exp(-dt * 4); Cam.lookPitch *= Math.exp(-dt * 4); }
   } else { updateTraffic(dt); updatePeds(dt); Rail.update(dt); if (App.mode === 'cut') Cut.frame(dt); else titleCamera(dt); }
   updateMarkerVis(dt, App.time); Story.visual(dt); Phone.tick(); Shop.visual(dt, App.time); Wk.visual(dt, App.time); Ven.visual(dt, App.time); Col.update(dt, App.time); Dunes.visual(dt); Bots.visual(dt); updateParticles(dt); if (Rally.on) Rally.visual(dt); if (Drag.on) Drag.visual(dt); if (Derby.on) Derby.visual(dt); Home.visual(dt); Fly.visual(dt); Boat.visual(dt); VM.visual(dt);
@@ -32302,7 +32385,7 @@ async function boot() {
     console.error(err); E.loadmsg.textContent = 'Could not start the 3D view: ' + (err && err.message ? err.message : err); window.__bootError = String(err && err.stack || err);
   }
 }
-window.__game = { get scene() { return scene; }, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
+window.__game = { get scene() { return scene; }, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Ghost, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
 boot();
 
 })();
