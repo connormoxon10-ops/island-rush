@@ -7,7 +7,7 @@ function placeDyn(d) {
   const r = d.road; roadPoint(r, d.s, _rp);
   let dx = _rp.tx * d.dir, dz = _rp.tz * d.dir; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   const rx = dz, rz = -dx;
-  d.x = _rp.x + rx * d.lane; d.z = _rp.z + rz * d.lane; d.y = _rp.h + 0.12;
+  const ln = d.lane + (d.pull || 0) * 1.9 * Math.sign(d.lane || 1); d.x = _rp.x + rx * ln; d.z = _rp.z + rz * ln; d.y = _rp.h + 0.12;
   d.dx = dx; d.dz = dz; d.yaw = Math.atan2(dx, dz);
   const sg = r.pts[_rp.seg], sb = r.pts[Math.min(r.pts.length - 1, _rp.seg + 1)]; const sl = (sb.h - sg.h) / (r.cum[Math.min(r.cum.length - 1, _rp.seg + 1)] - r.cum[_rp.seg] || 1) * d.dir;
   d.pitch = Math.atan(sl); d.vx = dx * d.v; d.vz = dz * d.v;
@@ -57,6 +57,7 @@ function updateTraffic(dt) {
     for (const o of Dyn.list) if (o !== d && o.road === d.road && o.dir === d.dir) look(o.x, o.z, o.v);
     for (const o of Dyn.extra) look(o.x, o.z, o.v);
     for (const o of Peds.list) if (o.onRoad && Math.abs(o.x - d.x) < 40 && Math.abs(o.z - d.z) < 40) look(o.x, o.z, 0);
+    const yl = Duty.yieldFor(d); d.pull = (d.pull || 0) + ((yl >= 1 ? 1 : 0) - (d.pull || 0)) * Math.min(1, dt * 1.5); if (yl) tv = Math.min(tv, d.vt * (yl >= 1 ? 0.25 : 0.55));   /* lights behind: pull over and slow (08_duty.js) */
     d.brake = tv < d.v - 0.6; d.v += clamp(tv - d.v, -9 * dt, 3.2 * dt);
     d.s += d.dir * d.v * dt;
     if (d.s < 0 || d.s > d.road.len) { d.dir = -d.dir; d.s = clamp(d.s, 0, d.road.len); }

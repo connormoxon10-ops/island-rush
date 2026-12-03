@@ -128,7 +128,7 @@ function skyAt(t) {
 const _col = new THREE.Color(), _warm = new THREE.Color(1.0, 0.5, 0.22), _white = new THREE.Color(1.0, 0.95, 0.86);
 function updateEnvironment(tod, focus, time) {
   if (Rally.on) { Rally.env(tod, focus, time); return; }
-  skyAt(tod); Biome.tick(focus.x, focus.z, time); Biome.atmSky(env);
+  skyAt(tod); Biome.tick(focus.x, focus.z, time); WxEv.atm(Biome.atm); Biome.atmSky(env); WxEv.sky(env);   /* storms, ash and fog (05_wxev.js) */
   const ang = (tod - 6) / 24 * TAU;
   env.sunDir.set(Math.cos(ang), Math.sin(ang), 0.32).normalize();
   const el = env.sunDir.y;
@@ -143,7 +143,7 @@ function updateEnvironment(tod, focus, time) {
   const f = focus;
   L.sun.position.set(Math.round(f.x * 2) / 2 + env.sunDir.x * 350, f.y + env.sunDir.y * 350, Math.round(f.z * 2) / 2 + env.sunDir.z * 350); L.sun.target.position.set(Math.round(f.x * 2) / 2, f.y, Math.round(f.z * 2) / 2);
   L.moon.position.set(f.x - env.sunDir.x * 300, f.y - env.sunDir.y * 300 + 50, f.z - env.sunDir.z * 300); L.moon.target.position.copy(f);
-  env.exposure = lerp(2.1, 1.0, env.day); Biome.atmLight(L, env);
+  env.exposure = lerp(2.1, 1.0, env.day); Biome.atmLight(L, env); WxEv.light(L);
   Wind.t.value = time; Far.uCam.value.set(camera.position.x, camera.position.z); Far.uR0.value = (Chunks.radius - 0.9) * CHUNK - 10;
   MAT.sky.uniforms.uTime.value = time; MAT.sky.uniforms.uDay.value = env.day; MAT.sky.uniforms.uNight.value = env.night;
   MAT.water.uniforms.uTime.value = time; MAT.water.uniforms.uDay.value = env.day; MAT.water.uniforms.uNight.value = env.night;
@@ -260,7 +260,7 @@ function resizeRenderer() {
     for (const k of ['rt', 'a1', 'b1', 'a2', 'b2', 'ao', 'ao2', 'r1', 'r2']) if (Post[k]) { if (Post[k].depthTexture) Post[k].depthTexture.dispose(); Post[k].dispose(); Post[k] = null; }
     let rt = null;
     try { if (Q.ms > 0) { rt = new THREE.WebGLMultisampleRenderTarget(bw, bh, rtOpt(true)); rt.samples = Q.ms; } else rt = new THREE.WebGLRenderTarget(bw, bh, rtOpt(true)); } catch (e) { rt = new THREE.WebGLRenderTarget(bw, bh, rtOpt(true)); }
-    if (Q.ao || Q.rays) { const dt = new THREE.DepthTexture(bw, bh); dt.type = THREE.UnsignedIntType; dt.format = THREE.DepthFormat; rt.depthTexture = dt; }
+    if (Q.ao || Q.rays || Post.needDepth) { const dt = new THREE.DepthTexture(bw, bh); dt.type = THREE.UnsignedIntType; dt.format = THREE.DepthFormat; rt.depthTexture = dt; }
     Post.rt = rt;
     if (Q.ao) { const o = rtOpt(false); o.type = THREE.HalfFloatType; Post.ao = new THREE.WebGLRenderTarget(Math.max(2, bw >> 1), Math.max(2, bh >> 1), o); Post.ao2 = Post.ao.clone(); Post.mAO.uniforms.uRes.value.set(Post.ao.width, Post.ao.height); }
     if (Q.rays) { Post.r1 = new THREE.WebGLRenderTarget(Math.max(2, bw >> 2), Math.max(2, bh >> 2), rtOpt(false)); Post.r2 = Post.r1.clone(); }
@@ -303,6 +303,6 @@ function renderFrame(fx, time) {
       u.tRays.value = Post.r2.texture; u.uRays.value = 0.11 * onS * env.day * (1 - 0.6 * (Biome.atm.over || 0));
     }
   }
-  u.uDbg.value = Post.dbg || 0; u.tScene.value = Post.rt.texture; u.uSpeed.value = fx.speed; u.uExposure.value = env.exposure * (fx.expo || 1); u.uTime.value = time; u.uDamage.value = fx.damage; u.uChroma.value = fx.chroma; u.uVig.value = 0.3 + fx.speed * 0.25;
+  u.uDbg.value = Post.dbg || 0; u.tScene.value = Photo.dofPass() || Post.rt.texture;   /* photo mode's depth of field (11_photo.js) */ u.uSpeed.value = fx.speed; u.uExposure.value = env.exposure * (fx.expo || 1); u.uTime.value = time; u.uDamage.value = fx.damage; u.uChroma.value = fx.chroma; u.uVig.value = 0.3 + fx.speed * 0.25;
   pass(Post.mComp, null);
 }
