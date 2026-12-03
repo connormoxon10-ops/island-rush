@@ -128,7 +128,7 @@ function skyAt(t) {
 const _col = new THREE.Color(), _warm = new THREE.Color(1.0, 0.5, 0.22), _white = new THREE.Color(1.0, 0.95, 0.86);
 function updateEnvironment(tod, focus, time) {
   if (Rally.on) { Rally.env(tod, focus, time); return; }
-  skyAt(tod); Biome.tick(focus.x, focus.z, time); Biome.atmSky(env);
+  skyAt(tod); Biome.tick(focus.x, focus.z, time); WxEv.atm(Biome.atm); Biome.atmSky(env); WxEv.sky(env);   /* storms, ash and fog (05_wxev.js) */
   const ang = (tod - 6) / 24 * TAU;
   env.sunDir.set(Math.cos(ang), Math.sin(ang), 0.32).normalize();
   const el = env.sunDir.y;
@@ -143,7 +143,7 @@ function updateEnvironment(tod, focus, time) {
   const f = focus;
   L.sun.position.set(Math.round(f.x * 2) / 2 + env.sunDir.x * 350, f.y + env.sunDir.y * 350, Math.round(f.z * 2) / 2 + env.sunDir.z * 350); L.sun.target.position.set(Math.round(f.x * 2) / 2, f.y, Math.round(f.z * 2) / 2);
   L.moon.position.set(f.x - env.sunDir.x * 300, f.y - env.sunDir.y * 300 + 50, f.z - env.sunDir.z * 300); L.moon.target.position.copy(f);
-  env.exposure = lerp(2.1, 1.0, env.day); Biome.atmLight(L, env);
+  env.exposure = lerp(2.1, 1.0, env.day); Biome.atmLight(L, env); WxEv.light(L);
   Wind.t.value = time; Far.uCam.value.set(camera.position.x, camera.position.z); Far.uR0.value = (Chunks.radius - 0.9) * CHUNK - 10;
   MAT.sky.uniforms.uTime.value = time; MAT.sky.uniforms.uDay.value = env.day; MAT.sky.uniforms.uNight.value = env.night;
   MAT.water.uniforms.uTime.value = time; MAT.water.uniforms.uDay.value = env.day; MAT.water.uniforms.uNight.value = env.night;

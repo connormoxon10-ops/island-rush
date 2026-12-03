@@ -26,6 +26,7 @@ function terrainColor(x, z, h, slope, dRoad, halfW, out, k) {
   _tc.lerp(cRo, rockAmt * 0.92);
   _tc.lerp(cRD, sstep(0.28, 0.5, slope) * 0.6);
   _tc.lerp(cSn, sstep(sl, sl + 20, h + n1 * 12) * (1 - sstep(0.2, 0.4, slope) * 0.6));
+  Season.ground(x, z, h, slope, _tc, n1);   /* snow, autumn straw, spring green (04_season.js) */
   _tc.lerp(cSa, (1 - sstep(2.6, 4.4, h + n2 * 0.7)) * (1 - sstep(0.32, 0.55, slope)));   /* the beach: a wide band of sand all round the shore */
   { const wet = (1 - sstep(0.15, 1.0, h)) * sstep(-0.6, 0.0, h); if (wet > 0) _tc.multiplyScalar(1 - 0.3 * wet); }   /* darker wet sand at the waterline */
   volcTint(x, z, h, slope, _tc);   /* Mount Cinder: ash and lava rock */

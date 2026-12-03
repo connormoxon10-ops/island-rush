@@ -6,7 +6,7 @@
      Messages  everything said on the phone and the radio.       Quests  the story's quest log (Story Mode).
      Map, Garage (the pause menu's), Bank (your money and reputation), Camera (saves a picture of the screen), Music (on / off). */
 const Phone = { open: false, app: 'home', el: null, btn: null, call: null, called: {} };
-const PHONE_APPS = [['contacts', '📇', 'Contacts'], ['messages', '💬', 'Messages'], ['quests', '📖', 'Quests'], ['map', '🗺️', 'Map'], ['garage', '🚗', 'Garage'], ['bank', '🏦', 'Bank'], ['camera', '📷', 'Camera'], ['music', '🎵', 'Music'], ['biz', '💼', 'Business']];
+const PHONE_APPS = [['contacts', '📇', 'Contacts'], ['messages', '💬', 'Messages'], ['quests', '📖', 'Quests'], ['map', '🗺️', 'Map'], ['garage', '🚗', 'Garage'], ['bank', '🏦', 'Bank'], ['camera', '📷', 'Camera'], ['music', '🎵', 'Music'], ['biz', '💼', 'Business'], ['dispatch', '🚨', 'Dispatch']];
 /* ---------- calls: they pick up, and you talk ----------
    A call rings, then they answer (what they say first depends on where the story is and how they feel about you). You pick what to say from the
    buttons; each answer can move the relationship, and some set things going (ask Mara out and the dinner is on; say sorry to Rico and you may be
@@ -136,6 +136,7 @@ Phone.render = function () {
   else if (a === 'quests') h = top('Quests') + '<div class="ph-log">' + Story.logHtml() + '</div>';
   else if (a === 'bank') h = top('Bank') + '<div class="ph-bank"><small>Balance</small><b>' + money(save.money) + '</b><small>Reputation ' + save.rep + '</small>' + (save.int && save.int.acct ? '<small>Savings ' + money(save.int.acct) + '</small>' : '') + '</div>';
   else if (a === 'biz') h = top('Business') + Biz.phoneHtml();
+  else if (a === 'dispatch') h = top('Dispatch') + Duty.phoneHtml();
   scr.innerHTML = h;
 };
 Phone.init = function () {
@@ -158,7 +159,7 @@ Phone.init = function () {
   const p = Phone.el = document.createElement('div'); p.id = 'phone'; p.hidden = true; p.innerHTML = '<div class="scr"></div>'; document.body.appendChild(p);
   p.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.say) Phone.say(+t.dataset.say); else if (t.dataset.hang) Phone.hang(); else if (t.dataset.ph) { if (Phone.call) Phone.hang(); Phone.go(t.dataset.ph); } else if (t.dataset.call) Phone.dial(t.dataset.call); else if (t.dataset.svc) Phone.service(t.dataset.svc); else if (t.dataset.biz) Biz.phoneAct(t.dataset.biz);
+    if (t.dataset.say) Phone.say(+t.dataset.say); else if (t.dataset.hang) Phone.hang(); else if (t.dataset.ph) { if (Phone.call) Phone.hang(); Phone.go(t.dataset.ph); } else if (t.dataset.call) Phone.dial(t.dataset.call); else if (t.dataset.svc) Phone.service(t.dataset.svc); else if (t.dataset.biz) Biz.phoneAct(t.dataset.biz); else if (t.dataset.duty) Duty.phoneAct(t.dataset.duty);
     else if (t.dataset.act === 'sqt') { Story.trackSet(t.dataset.id); Phone.render(); }
     else if (t.dataset.act === 'sqreset' || t.dataset.act === 'sqreset2') Story.resetClick(t);
   });
