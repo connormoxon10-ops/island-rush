@@ -142,6 +142,7 @@ node tests/casino.js        # the casino: two of them, slots, roulette and black
 node tests/volcano.js       # Mount Cinder and the Eruption Escape
 node tests/cockpit.js       # the car cabin: sculpted, one of four looks per car
 node tests/wrecking.js     # knocking buildings down: damage builds up, the collapse and rubble, the city's claim, rebuilding by quick-time jobs, paying, the city rebuilding, ruins kept in the save
+node tests/savekeep.js     # saves keep the businesses you own, dive finds, ghost runs and the car to give back after a shift
 node tests/autoq.js        # automatic graphics: the step-down and step-up rules, a fresh player settled on Low on this slow machine, choosing by hand turns Auto off
 node tests/photo_replay.js # photo mode (frozen world, free camera, depth of field, looks, frames, taking a photo) and replays (playback, camera cuts, scrub, slow, pause, back to now)
 node tests/dive.js         # diving: six wreck sites with buoys, over the side from a stopped boat, swimming, fish, chest and pearls paid once, air running out

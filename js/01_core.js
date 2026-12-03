@@ -74,6 +74,9 @@ function loadSave() {
       if (s.surf && typeof s.surf === 'object') save.surf = { best: +s.surf.best || 0, sessions: s.surf.sessions | 0 };
       if (s.dune && typeof s.dune === 'object') save.dune = { races: s.dune.races | 0, wins: s.dune.wins | 0, best: +s.dune.best || 0 };
       KIT.load(s.kit);
+      /* businesses, dive finds and ghost runs (08_biz.js, 08_dive.js, 14_ghost.js) and the car to give back after an emergency shift (08_duty.js): their modules read these as they find them */
+      for (const k of ['biz', 'dive', 'ghost']) if (s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) save[k] = JSON.parse(JSON.stringify(s[k]));
+      if (typeof s.dutyPrev === 'string' && CAR_BY_ID[s.dutyPrev]) save.dutyPrev = s.dutyPrev;
       if (s.vit && typeof s.vit === 'object') save.vit = { hp: clamp(+s.vit.hp || 100, 0, 100), food: clamp(isFinite(+s.vit.food) ? +s.vit.food : 100, 0, 100), water: clamp(isFinite(+s.vit.water) ? +s.vit.water : 100, 0, 100), drunk: clamp(+s.vit.drunk || 0, 0, 100) };
       if (s.colo && typeof s.colo === 'object') { const c = s.colo, w = {}; if (c.wins && typeof c.wins === 'object') for (const k of Object.keys(c.wins).slice(0, 32)) if (/^[a-z]{2,12}$/.test(k)) w[k] = Math.max(0, c.wins[k] | 0); save.colo = { wins: w, fights: Math.max(0, c.fights | 0), won: Math.max(0, c.won | 0), fame: Math.max(0, c.fame | 0), earned: Math.max(0, +c.earned || 0), best: clamp(c.best | 0, 0, 5) }; }
       if (s.casino && typeof s.casino === 'object') save.casino = { won: Math.max(0, +s.casino.won || 0), lost: Math.max(0, +s.casino.lost || 0), plays: Math.max(0, s.casino.plays | 0), best: Math.max(0, +s.casino.best || 0) };
