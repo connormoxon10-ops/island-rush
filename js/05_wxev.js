@@ -41,10 +41,10 @@ WxEv.res = function () {
 /* the low points of the roads near you: dips (lower than the road either side) and stretches close to sea level */
 WxEv.floodSites = function () {
   WxEv.res(); const cand = [], px = Pl.x, pz = Pl.z;
-  for (const r of roads) { const P = r.pts; for (let i = 2; i < P.length - 2; i += 2) { const p = P[i]; if (Math.abs(p.x - px) > 900 || Math.abs(p.z - pz) > 900) continue;
-    const dip = Math.min(P[i - 2].h, P[i + 2].h) - p.h, low = p.h < 5; if (dip > 0.18 || low) cand.push({ x: p.x, z: p.z, h: p.h, s: (low ? 2 : 0) + dip + Math.random() * 0.5, w: r.halfW || 4 }); } }
+  for (const r of roads) { const P = r.pts; for (let i = 2; i < P.length - 2; i += 2) { const p = P[i]; if (Math.abs(p.x - px) > 1300 || Math.abs(p.z - pz) > 1300) continue;
+    const dip = Math.min(P[i - 2].h, P[i + 2].h) - p.h; cand.push({ x: p.x, z: p.z, h: p.h, s: -p.h * 0.15 + Math.max(0, dip) * 3 + Math.random() * 0.4, w: r.halfW || 4 }); } }   /* the lowest stretches and the dips */
   cand.sort((a, b) => b.s - a.s); const out = [];
-  for (const c of cand) { if (out.length >= 10) break; if (out.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 60)) continue; out.push(c); }
+  for (const c of cand) { if (out.length >= 10) break; if (out.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 45)) continue; out.push(c); }
   for (const c of out) { const R = 8 + Math.random() * 8 + c.w, m = new THREE.Mesh(WxEv.geo, WxEv.mat); m.scale.set(R, 1, R * (0.7 + Math.random() * 0.5)); m.rotation.y = Math.random() * TAU; m.position.set(c.x, c.h - 0.5, c.z); m.renderOrder = 2; m.receiveShadow = true; scene.add(m);
     WxEv.pools.push({ x: c.x, z: c.z, h: c.h, R, d: 0, max: 0.35 + Math.random() * 0.45, m }); }
 };
@@ -74,7 +74,7 @@ WxEv.tick = function (dt) {
   if (WxEv.kind === 'storm') {
     /* gusts: a slow wind with sharper gusts on top, across the car */
     WxEv.gust = k * (0.55 + 0.45 * noise2(App.time * 0.15, 3.3)) * (1 + 0.8 * Math.max(0, noise2(App.time * 0.9, 7.1)));
-    if (driving && Math.abs(c.speed) > 1) { const wa = 0.9, f = WxEv.gust * 5.5 * dt; c.vx += Math.cos(wa) * f; c.vz += Math.sin(wa) * f; c.w = (c.w || 0) + Math.sin(wa - c.yaw) * WxEv.gust * 0.35 * dt; }   /* a shove across the car and a nudge to its heading; the tyres fight back */
+    if (driving && Math.abs(c.speed) > 1) { const wa = 0.9, f = WxEv.gust * 8 * dt; c.vx += Math.cos(wa) * f; c.vz += Math.sin(wa) * f; c.w = (c.w || 0) + Math.sin(wa - c.yaw) * WxEv.gust * 2.0 * dt; }   /* a shove across the car and a nudge to its heading; the tyres fight back */
     /* lightning: a flash now, thunder a little later */
     WxEv.flashT -= dt; WxEv.flash = Math.max(0, WxEv.flash - dt * 5);
     if (WxEv.flashT <= 0 && k > 0.5) { WxEv.flashT = 4 + Math.random() * 10; WxEv.flash = 1; const dist = 300 + Math.random() * 2500; if (Snd.ok && Snd.noiseHit) { const t0 = Snd.ctx.currentTime + dist / 343; Snd.noiseHit(t0, 2.6, 0.55 * clamp(1.6 - dist / 2500, 0.3, 1), 0, 160, Snd.sfx); Snd.noiseHit(t0 + 0.15, 1.8, 0.3, 0, 90, Snd.sfx); } }

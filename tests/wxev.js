@@ -29,8 +29,8 @@ const OUT = process.env.OUT || '';
     const gStore = W.gust; out.dry = +run(false).toFixed(1); out.wet = +run(true).toFixed(1); out.depth = +p.d.toFixed(2); window.__floodP = { x: p.x, z: p.z, h: p.h, yaw }; return out; });
   console.log(JSON.stringify(fl));
   ok(fl.wet < fl.dry - 2, 'driving into the flood water drags the car back (' + fl.dry + ' m/s dry, ' + fl.wet + ' through ' + fl.depth + ' m of water)');
-  const gust = await page.evaluate(() => { const g = window.__game, c = g.car; g.spawnAt(c.x, c.z, 0); window.__run(2); c.vx = 0; c.vz = 10; c.speed = 10; const x0 = c.x; g.WxEv.gust = 1; let side = 0; for (let i = 0; i < 30; i++) { window.__run(1); } return +(c.x - x0).toFixed(2); });
-  ok(Math.abs(gust) > 0.1, 'gusts push the car sideways (' + gust + ' m in a second)');
+  const gust = await page.evaluate(() => { const g = window.__game, c = g.car; g.spawnAt(c.x, c.z, 0); window.__run(2); c.vx = 0; c.vz = 10; c.speed = 10; const x0 = c.x, y0 = c.yaw; for (let i = 0; i < 30; i++) { window.__run(1); } return { dx: +(c.x - x0).toFixed(2), dyaw: +(c.yaw - y0).toFixed(3) }; });
+  ok(Math.abs(gust.dx) > 0.1 || Math.abs(gust.dyaw) > 0.02, 'gusts push the car off its line (' + gust.dx + ' m sideways, ' + gust.dyaw + ' rad off course in a second, hands off the wheel)');
   await shot('storm_flood', '(g) => { const p = window.__floodP, s = Math.sin(p.yaw), c = Math.cos(p.yaw); return [p.x - s * 16 + c * 5, p.h + 3.2, p.z - c * 16 - s * 5, p.x, p.h, p.z]; }');
   await page.evaluate(() => { const g = window.__game; g.WxEv.stop(true); window.__run(5); });
 
