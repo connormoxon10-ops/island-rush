@@ -18,7 +18,7 @@ Biome.tick = function (x, z, time) {
   }
   const indoors = typeof GAR !== 'undefined' && GAR.inside ? 0 : 1;
   A.rainA += (rain * indoors - A.rainA) * k; A.snowA += (snow * indoors - A.snowA) * k; A.dustA += (dust * indoors - A.dustA) * k;
-  A.rain = A.rainA; A.snow = A.snowA; A.wdust = A.dustA;
+  A.rain = A.rainA; A.snow = A.snowA; A.wdust = A.dustA; Season.wx(A);   /* winter rain falls as snow (04_season.js) */
   A.traffic += (this.num('traffic', 'mod', 1) - A.traffic) * k; A.peds += (this.num('peds', 'mod', 1) - A.peds) * k;
   A.heat += (this.num('heat', 'mod', 1) - A.heat) * k; A.fine += (this.num('fine', 'mod', 1) - A.fine) * k;
   A.over = clamp(A.grey + A.rainA * 0.85 + A.snowA * 0.55 + A.dustA * 0.5, 0, 1);
