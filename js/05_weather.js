@@ -41,7 +41,7 @@ Biome.atmSky = function (env) {
     _tint(c, _tinfo.grey, A.over * 0.8); _tint(c, _tinfo.mist, A.mist * 0.5);
   }
 };
-Biome.fogMul = function () { const A = this.atm; return Math.min(3.4, 1 + A.mist * 1.1 + A.dust * 0.9 + A.dustA * 2.4 + A.smog * 0.5 + A.rainA * 1.5 + A.snowA * 2.1 + A.grey * 0.25); };
+Biome.fogMul = function () { const A = this.atm, fx = A.fogX || 0; return Math.min(3.4 + fx * 5, 1 + A.mist * 1.1 + A.dust * 0.9 + A.dustA * 2.4 + A.smog * 0.5 + A.rainA * 1.5 + A.snowA * 2.1 + A.grey * 0.25 + fx * 6); };   /* fogX: a fog bank (05_wxev.js) */
 Biome.atmLight = function (L, env) {
   const o = this.atm.over; if (o < 0.002) return;
   L.sun.intensity *= 1 - 0.55 * o; L.hemi.intensity *= 1 + 0.28 * o; env.exposure *= 1 + 0.06 * o;
@@ -88,7 +88,8 @@ Weather.init = function () {
           if (h > uAmt) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vA = 0.0; return; }
           vec3 p; p.x = wrp(b.x * W + t * (11.0 + b.y * 6.0), uCam.x, W); p.z = wrp(b.z * W + sin(t * 0.4 + b.x * 20.0) * 2.0, uCam.z, W); p.y = uCam.y - 2.0 + b.y * H + sin(t * 0.8 + b.z * 30.0) * 0.6;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(uScale * (1.4 + 1.6 * b.z) / (-mv.z), 4.0, 150.0); vA = smoothstep(3.0, 14.0, -mv.z) * (0.5 + 0.5 * b.x); }`,
-      fragmentShader: 'varying float vA; uniform float uLight; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = 1.0 - smoothstep(0.0, 1.0, d); gl_FragColor = vec4(vec3(0.82, 0.62, 0.38) * (0.35 + 0.65 * uLight), a * a * vA * 0.16); }' });
+      fragmentShader: 'varying float vA; uniform float uLight, uAsh; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = 1.0 - smoothstep(0.0, 1.0, d); gl_FragColor = vec4(mix(vec3(0.82, 0.62, 0.38), vec3(0.3, 0.29, 0.28), uAsh) * (0.35 + 0.65 * uLight), a * a * vA * (0.16 + 0.14 * uAsh)); }' });
+    m.uniforms.uAsh = { value: 0 };   /* volcanic ash (05_wxev.js) greys the dust */
     this.dust = new THREE.Points(geo, m); this.dust.frustumCulled = false; this.dust.renderOrder = 6; g.add(this.dust); }
   this.main.add(g);
 };
@@ -98,7 +99,7 @@ Weather.pre = function (time) {
   const u = 0.5 * (renderer.domElement.height || 720) / Math.tan(camera.fov * DEG / 2), c = camera.position, lt = 0.25 + 0.75 * env.day;
   for (const [o, a] of [[this.rain, A.rainA], [this.snow, A.snowA], [this.dust, A.dustA]]) {
     o.visible = a > 0.02; if (!o.visible) continue;
-    const U = o.material.uniforms; U.uCam.value.copy(c); U.uTime.value = time; U.uAmt.value = Math.min(1, a); U.uScale.value = u; U.uLight.value = lt;
+    const U = o.material.uniforms; U.uCam.value.copy(c); U.uTime.value = time; U.uAmt.value = Math.min(1, a); U.uScale.value = u; U.uLight.value = lt; if (U.uAsh) U.uAsh.value = A.ash || 0;
   }
 };
 
