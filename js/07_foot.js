@@ -31,8 +31,11 @@ function footInput() {
   if (pads) for (const p of pads) if (p && p.connected) {
     const dz = (v) => (Math.abs(v) > 0.15 ? v : 0), bv = (i) => (p.buttons[i] ? p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0) : 0);
     I.r += dz(p.axes[0]); I.f -= dz(p.axes[1]); I.lx = dz(p.axes[2] || 0); I.ly = dz(p.axes[3] || 0); I.jump = I.jump || bv(0) > 0.5; I.run = I.run || bv(1) > 0.5 || bv(5) > 0.5;
+    if (Pad.menu) break;   /* a panel or the phone is up: 11_pad.js has the buttons */
     const up = bv(12) > 0.5; if (up && !padPrev[12]) onKey('KeyF'); padPrev[12] = up;
-    const pu = bv(2) > 0.5; if (pu && !padPrev[2]) Fight.punch(); padPrev[2] = pu; break;
+    const pu = bv(2) > 0.5; if (pu && !padPrev[2]) Fight.punch(); padPrev[2] = pu;
+    for (const [i, code] of [[3, 'KeyE'], [9, 'Escape'], [8, 'KeyM'], [13, 'KeyC'], [14, 'KeyO'], [15, 'KeyX'], [4, 'KeyZ']]) { const on = bv(i) > 0.5; if (on && !padPrev[i]) onKey(code); padPrev[i] = on; }   /* Y talk / use / go in, Start menu, Back map, D-pad down camera, left phone, right kick, LB heavy punch */
+    break;
   }
   I.f = clamp(I.f, -1, 1); I.r = clamp(I.r, -1, 1);
   return I;

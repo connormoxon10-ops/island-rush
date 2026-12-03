@@ -148,6 +148,7 @@ QUALITY=hyper OUT=dir node tests/colo_shots.js   # pictures of the colosseum out
 node tests/wildlife.js      # wildlife: every kind, the right ones in each region, they scatter, a cow dents the car, an elephant stops it, gulls fly
 node tests/buildings.js     # building variety: facade styles, footprints and heights, tower shapes and crowns, neon/board/plate signs, blade and OPEN signs, night glow
 node tests/business.js      # the business empire: the owner's desk, buying, the till, upgrades, managers, busy nights and repair bills, the phone's Business app, the save
+node tests/gamepad.js       # playing with a controller: the title and pause menus, driving, right-stick look, the phone and interior panels worked with the D-pad and A / B
 ```
 
 The browser tests drive the built game in headless Chromium with software GL (slow, 1-7 fps), using step lists of `{js}`, `{wait}` and `{shot}`:
