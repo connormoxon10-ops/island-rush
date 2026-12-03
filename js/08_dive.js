@@ -15,10 +15,11 @@ Dive.S = function () { if (!save.dive) save.dive = { found: {}, dives: 0, earned
 /* ---------- the sites: six wrecks in 9-24 m of water, deterministic, spread round the island ---------- */
 Dive.findSites = function () {
   if (Dive.sites.length) return Dive.sites; const r = mulberry32(5150), names = ['The Mariner’s Rest', 'Santa Calma', 'The Iron Gull', 'Lady Marlow', 'The Coral Queen', 'Old Number Nine'];
-  for (let k = 0, tries = 0; k < DIVE_SITES && tries < 6000; tries++) {
-    const a = (k + r() * 0.8) / DIVE_SITES * TAU, d = 1800 + r() * 2600, x = Math.cos(a) * d, z = Math.sin(a) * d, h = terrainHeight(x, z);
-    if (h > -9 || h < -24) continue; let flat = true; for (const [ox, oz] of [[18, 0], [-18, 0], [0, 18], [0, -18]]) if (Math.abs(terrainHeight(x + ox, z + oz) - h) > 3) flat = false; if (!flat) continue;
-    if (Dive.sites.some((s) => Math.hypot(s.x - x, s.z - z) < 900)) continue;
+  /* the island runs out to about 4.5 km; the shelf beyond it drops to the sea floor (-24 m) by about 5.5 km */
+  for (let k = 0, tries = 0; k < DIVE_SITES && tries < 20000; tries++) {
+    const a = (k + r() * 0.8) / DIVE_SITES * TAU, d = 3600 + r() * 2400, x = Math.cos(a) * d, z = Math.sin(a) * d, h = terrainHeight(x, z);
+    if (h > -9 || h < -24.5) continue; let flat = true; for (const [ox, oz] of [[18, 0], [-18, 0], [0, 18], [0, -18]]) if (Math.abs(terrainHeight(x + ox, z + oz) - h) > 4) flat = false; if (!flat) continue;
+    if (Dive.sites.some((s) => Math.hypot(s.x - x, s.z - z) < 700)) continue;
     Dive.sites.push({ id: 'w' + k, name: names[k], x, z, h, yaw: r() * TAU, seed: (r() * 1e9) | 0 }); k++;
   }
   return Dive.sites;
@@ -88,11 +89,11 @@ Dive.can = function () { const P = Boat.p; return !!(Boat.on && P && Math.abs(P.
 Dive.start = function () {
   if (!Dive.can()) { if (Boat.on) UI.toast(terrainHeight(Boat.p.x, Boat.p.z) >= -3.5 ? 'Too shallow to dive here' : 'Stop the boat first', 'info'); return false; }
   const P = Boat.p; Dive.boat = P; Dive.on = true; Dive.x = P.x + Math.cos(P.yaw) * 2.4; Dive.z = P.z - Math.sin(P.yaw) * 2.4; Dive.y = -1.2; Dive.yaw = P.yaw + Math.PI / 2; Dive.pitch = -0.5; Dive.vx = Dive.vy = Dive.vz = 0; Dive.o2 = 1; Dive.warned = false;
-  P.vx = P.vz = 0; P.speed = 0; P.thr = 0; Dive.S().dives++; App.mode = 'dive'; document.body.classList.add('diving'); Dive.fishInit(); Dive.fishSpawn(); Dive.ui(true); Dive.surf(true); Snd.splash && Snd.splash(); last = performance.now(); return true;
+  P.vx = P.vz = 0; P.speed = 0; P.thr = 0; Dive.S().dives++; App.mode = 'dive'; document.body.classList.add('diving'); Dive.fishInit(); Dive.fishSpawn(); Dive.ui(true); Dive.surf(true); Snd.splash && Snd.splash(); return true;
 };
 Dive.end = function (why) {
   if (!Dive.on) return; Dive.on = false; App.mode = 'play'; document.body.classList.remove('diving'); Dive.ui(false); Dive.surf(false); if (Dive.fish) Dive.fish.m.count = 0;
-  camera.fov = save.set.fov || 76; camera.updateProjectionMatrix(); Boat.snapCam = true; if (why) UI.toast(why, 'info'); writeSave(); last = performance.now();
+  camera.fov = save.set.fov || 76; camera.updateProjectionMatrix(); Boat.snapCam = true; if (why) UI.toast(why, 'info'); writeSave();
 };
 Dive.key = function (code) {
   if (code === 'KeyE' || code === 'Escape' || code === 'Backspace') { if (Dive.y > -1.4 && Math.hypot(Dive.x - Dive.boat.x, Dive.z - Dive.boat.z) < 7) Dive.end('Back aboard'); else UI.toast('Swim up to the boat to climb aboard (Space rises)', 'info'); return true; }
@@ -106,8 +107,8 @@ Dive.frame = function (dt) {
   if (gp) { const dz = (v) => (Math.abs(v) > 0.15 ? v : 0), bv = (i) => (gp.buttons[i] ? gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0) : 0); f -= dz(gp.axes[1]); r += dz(gp.axes[0]); Dive.yaw -= dz(gp.axes[2] || 0) * dt * 2; Dive.pitch = clamp(Dive.pitch - dz(gp.axes[3] || 0) * dt * 1.5, -1.4, 1.3); u += bv(7) - bv(6); fast = fast || bv(10) > 0.5;
     const bb = bv(1) > 0.5; if (bb && !Dive.bPrev) Dive.key('KeyE'); Dive.bPrev = bb; }
   /* swim: along where you look (so W while looking down goes down), strafe flat, Space / C straight up / down */
-  const cp = Math.cos(Dive.pitch), sp = Math.sin(Dive.pitch), acc = (fast ? 3.4 : 2.0);
-  const ax = (s * cp * f + c * r) * acc, ay = sp * f * acc + u * 1.8, az = (c * cp * f - s * r) * acc;
+  const cp = Math.cos(Dive.pitch), sp = Math.sin(Dive.pitch), acc = (fast ? 5 : 3.2);
+  const ax = (s * cp * f + c * r) * acc, ay = sp * f * acc + u * 3.2, az = (c * cp * f - s * r) * acc;
   const drag = Math.exp(-dt * 1.8); Dive.vx = (Dive.vx + ax * dt) * drag; Dive.vy = (Dive.vy + ay * dt) * drag + 0.12 * dt; Dive.vz = (Dive.vz + az * dt) * drag;
   Dive.x += Dive.vx * dt; Dive.y += Dive.vy * dt; Dive.z += Dive.vz * dt;
   const floor = terrainHeight(Dive.x, Dive.z) + 0.6; if (Dive.y < floor) { Dive.y = floor; Dive.vy = Math.max(0, Dive.vy); } if (Dive.y > -0.7) { Dive.y = -0.7; Dive.vy = Math.min(0, Dive.vy); }
