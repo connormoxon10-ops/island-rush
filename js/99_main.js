@@ -32,7 +32,7 @@ function devReset() {
   Dev.god = Dev.nit = Dev.hud = Dev.hbox = Dev.free = false; Dev.power = Dev.grip = Dev.ts = 1; refreshTune();
 }
 App.onSetting = function (k) {
-  if (k === 'quality') {   /* Auto: measure again (99_autoq.js); a level picked by hand turns Auto off */
+  if (k === 'quality') {   /* Auto: measure again (14_autoq.js); a level picked by hand turns Auto off */
     if (save.set.quality === 'auto') { save.set.autoq = true; save.set.autoPick = null; save.set.quality = 'high'; applyQuality(); AutoQ.start(true); }
     else { save.set.autoq = false; AutoQ.st = 'off'; applyQuality(); }
   }

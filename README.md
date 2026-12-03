@@ -141,6 +141,7 @@ node tests/mara_pace.js    # Story Mode: days pass; Mara wants a few days betwee
 node tests/casino.js        # the casino: two of them, slots, roulette and blackjack paying the right sums, the bar, the cashier's record
 node tests/volcano.js       # Mount Cinder and the Eruption Escape
 node tests/cockpit.js       # the car cabin: sculpted, one of four looks per car
+node tests/autoq.js        # automatic graphics: the step-down and step-up rules, a fresh player settled on Low on this slow machine, choosing by hand turns Auto off
 node tests/gym.js          # gym workouts: every machine animated, quick-time events (timing, mash, keys, A/D), fitness, the spotter
 node tests/colosseum.js    # the colosseum: the building and its door, the arena and crowd, the lanista's menu, four bouts (hits, blocks, dodges, KOs), parry/block/dodge mechanics
 node tests/street_fight.js # street fighting on the combat engine: jab-cross-hook combos, heavies, kicks, hit reactions, people fighting back, blending back to walking

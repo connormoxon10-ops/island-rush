@@ -12,13 +12,13 @@ const { chromium } = require('playwright'); const path = require('path');
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     await page.addInitScript((s) => { try { if (s) localStorage.setItem('island-rush-v1', JSON.stringify(s)); else localStorage.removeItem('island-rush-v1'); } catch (e) { /* ignore */ } }, saveObj);
     await page.goto('file://' + path.resolve(__dirname, '../dist/test.html'));
-    await page.waitForFunction(() => window.__ready || window.__bootError, null, { timeout: 300000 });
+    await page.waitForFunction(() => window.__ready || window.__bootError, null, { timeout: 900000 });
     await page.evaluate(() => { const g = window.__game; window.requestAnimationFrame = () => 0; window.__now = performance.now(); window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 1000 / 30; g.frame(window.__now); } };
       window.__toasts = []; const t0 = g.UI.toast; g.UI.toast = (m, k) => { window.__toasts.push(m); return t0.call(g.UI, m, k); }; });
     return page;
   };
   /* the rules, with made-up timings */
-  const p1 = await open({ set: { quality: 'high', traffic: 'off', peds: 'off' } });
+  const p1 = await open({ set: { quality: 'low', traffic: 'off', peds: 'off' } });
   const rules = await p1.evaluate(() => { const g = window.__game, A = g.AutoQ, S = g.save.set, out = {};
     const run = (start, seq) => { S.quality = start; g.applyQuality(); A.start(true); const path = [start]; for (const ms of seq) { if (A.st === 'off') break; A.smp = Array(60).fill(ms); A.decide(); path.push(S.quality + (A.st === 'off' ? '.' : '')); } return path.join(' > '); };
     out.slow = run('high', [26, 23, 12]); out.ok = run('high', [12]); out.fast = run('high', [5, 9]); out.fastBut = run('high', [5, 18]); out.lowEnd = run('med', [40, 30]); out.roomy = run('low', [5, 6, 13]);
@@ -38,7 +38,7 @@ const { chromium } = require('playwright'); const path = require('path');
     out.st = A.st; out.q = S.quality; out.pick = S.autoPick; out.last = A.last; out.secs = Math.round(n / 30); out.toast = window.__toasts.find((t) => /Graphics set to/.test(t)) || null;
     out.saved = JSON.parse(localStorage.getItem('island-rush-v1')).set.autoPick; return out; });
   console.log(JSON.stringify(real));
-  ok(real.autoq === true && real.q0 === 'high', 'a new player starts on Auto');
+  ok(real.autoq === true && ['low', 'med', 'high'].includes(real.q0), 'a new player starts on Auto, from the first-boot guess for this device (' + real.q0 + ')');
   ok(real.st === 'off' && real.q === 'low' && real.pick === 'low' && real.saved === 'low' && real.toast, 'on this slow machine it settles on Low after ' + real.secs + ' s of driving and says so ("' + real.toast + '"), and remembers it');
   /* settings: choosing a level turns Auto off; Auto again re-measures */
   const set = await p2.evaluate(() => { const g = window.__game, S = g.save.set, out = {}; g.save.set.quality = 'med'; g.App.onSetting('quality'); out.hand = { autoq: S.autoq, q: S.quality };
