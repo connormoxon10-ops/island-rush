@@ -272,20 +272,43 @@ Fly.wreckTick = function (dt) {
 };
 Fly.billPlane = function (P) { const b = P.bill || 0; P.bill = 0; if (b > 0) Mech.offer('plane', b, null, { name: P.spec.name }); };
 
-/* ---------- obstacles: trees, rocks, buildings (checked at nose, tips and centre) ---------- */
-const _op = [[0, 0, 0], [0, 0.2, 0], [0, 0.2, 0], [0, 0.6, 0], [0, 0.6, 0]];
+/* ---------- obstacles: trees, rocks, buildings (checked at nose, tail, both wing tips, mid-wing, the fin and the centre) ----------
+   Flying into anything at speed is a crash, and a building that is hit is left holed, scorched and burning (07_bdmg.js). Rolling into a
+   wall or a hangar door slowly (on the ground, or a helicopter drifting into one) is a bump instead: you stop and bounce back, the wall is
+   marked, and you pay for the scraped paintwork on the spot. */
+const _op = [[0, 0, 0], [0, 0.2, 0], [0, 0.2, 0], [0, 0.6, 0], [0, 0.6, 0], [0, 0.5, 0], [0, 0.5, 0], [0, 1.4, 0]];
 Fly.obstacles = function (P) {
   const S = P.spec; if (P.agl > 300) return; const q = P.q; _op[1][2] = S.len * 0.5; _op[2][2] = -S.len * 0.5; _op[3][0] = S.span * 0.5; _op[4][0] = -S.span * 0.5;
+  _op[5][0] = S.span * 0.25; _op[6][0] = -S.span * 0.25; _op[7][2] = -S.len * 0.42; _op[7][1] = Math.max(1, S.len * 0.12);
   for (const pt of _op) {
     _fW.set(pt[0], pt[1], pt[2]).applyQuaternion(q); const x = P.x + _fW.x, y = P.y + _fW.y, z = P.z + _fW.z;
     const hit = solidHit(x, y, z, 0.5);
-    if (hit) { Fly.crash(hit === 3 && Air.near(x, z, 2) ? 'Hit an airport building' : SOLID_MSG[hit], false, true); return; }
+    if (hit) { const o = SolidLast.o; if (hit === 3 && Fly.bump(P, o, x, y, z)) return; if (hit === 3) BDmg.planeHit(o, x, y, z, Math.hypot(P.vx, P.vy, P.vz), true);
+      Fly.crash(hit === 3 && Air.near(x, z, 2) ? 'Hit an airport building' : SOLID_MSG[hit], false, true); return; }
   }
   if (S.rotR) for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {   /* the rotor disc is wider than the cabin */
-    _fW.set(d[0] * S.rotR, 2.05, d[1] * S.rotR).applyQuaternion(q); const hit = solidHit(P.x + _fW.x, P.y + _fW.y, P.z + _fW.z, 0.3);
-    if (hit) { Fly.crash('Rotor strike', false, true); return; }
+    _fW.set(d[0] * S.rotR, 2.05, d[1] * S.rotR).applyQuaternion(q); const x = P.x + _fW.x, y = P.y + _fW.y, z = P.z + _fW.z, hit = solidHit(x, y, z, 0.3);
+    if (hit) { if (hit === 3) BDmg.planeHit(SolidLast.o, x, y, z, Math.hypot(P.vx, P.vy, P.vz) + 20, true); Fly.crash('Rotor strike', false, true); return; }
   }
 };
+/* a slow knock against a wall: true if it was only that */
+Fly.bump = function (P, o, x, y, z) {
+  if (!P.gnd && !P.spec.heli) return false;   /* a wing that touches a wall in flight comes off */
+  const F = BDmg.face(o, x, y, z, _bdF); if (F.f === 4) return false;   /* coming down onto a roof is not a bump */
+  const vn = -(P.vx * F.nx + P.vz * F.nz), lim = P.gnd ? 9 : 5; if (vn > lim) return false;
+  const pen = F.f === 0 ? x - o[0] : F.f === 1 ? o[2] - x : F.f === 2 ? z - o[1] : o[3] - z;   /* how far inside the wall the point went */
+  P.x += F.nx * (Math.max(0, pen) + 0.55); P.z += F.nz * (Math.max(0, pen) + 0.55);
+  if (vn > 0) { P.vx += F.nx * vn * 1.3; P.vz += F.nz * vn * 1.3; }
+  if (vn > 1.2 && App.time - (P.bumpT || -9) > 0.6) {
+    P.bumpT = App.time; Cam.shake = Math.max(Cam.shake, Math.min(1.5, vn * 0.2)); Snd.crash(vn * 1.6); sparks(x, y, z, Math.round(6 + vn * 3), 2 + vn * 0.5);
+    BDmg.mark(o, x, y, z, clamp(vn / 12, 0.08, 0.6), 'crack');
+    const fee = devOn('god') ? 0 : Math.min(save.money, Math.round((S_FLYFEE(P)) * clamp(vn / 9, 0.05, 1) * 0.18 / 10) * 10);
+    if (fee > 0) { save.money -= fee; writeSave(); }
+    UI.toast((P.spec.heli ? 'Bumped the ' : 'Clipped the ') + (Air.near(x, z, 2) ? 'hangar' : 'building') + (fee ? ' · repairs ' + money(fee) : ''), 'warn');
+  }
+  return true;
+};
+const S_FLYFEE = (P) => P.spec.fee || 2000;
 
 /* ---------- per-frame step ---------- */
 Fly.step = function (dt) {
