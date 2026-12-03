@@ -203,7 +203,7 @@ const CAR_BY_ID = {}; for (const d of CARS) { CAR_BY_ID[d.id] = d; const b = d.b
 const BASE_N = CARS.length;   /* CARS[0..BASE_N) are the dealership cars; stolen cars are appended at runtime (see 07_jack.js) */
 let CUR = CARS[0];
 
-const curPaint = (id) => { const i = save.cc[id || save.car]; return i != null ? i : CAR_BY_ID[id || save.car].paint; };
+const curPaint = (id) => { const i = save.cc[id || save.car]; return i != null ? i : (CAR_BY_ID[id || save.car] || CARS[0]).paint; };
 
 /* ---------- make a car the active one (physics + body + cameras) ---------- */
 function applyCar(id, rebuildMesh) {

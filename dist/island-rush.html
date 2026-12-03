@@ -6354,7 +6354,7 @@ const CAR_BY_ID = {}; for (const d of CARS) { CAR_BY_ID[d.id] = d; const b = d.b
 const BASE_N = CARS.length;   /* CARS[0..BASE_N) are the dealership cars; stolen cars are appended at runtime (see 07_jack.js) */
 let CUR = CARS[0];
 
-const curPaint = (id) => { const i = save.cc[id || save.car]; return i != null ? i : CAR_BY_ID[id || save.car].paint; };
+const curPaint = (id) => { const i = save.cc[id || save.car]; return i != null ? i : (CAR_BY_ID[id || save.car] || CARS[0]).paint; };
 
 /* ---------- make a car the active one (physics + body + cameras) ---------- */
 function applyCar(id, rebuildMesh) {
@@ -30574,7 +30574,7 @@ UI.tabTo = function (name) {
 const UPG = [{ k: 'eng', n: 'Engine tune', per: '+7% power' }, { k: 'tire', n: 'Sport tyres', per: '+3.5% grip' }, { k: 'nit', n: 'Nitro tank', per: '+25 capacity' }, { k: 'arm', n: 'Body armour', per: '−12% crash damage' }];
 const upCost = (l) => Math.round(350 * Math.pow(1.7, l) * (1 - Rel.perk('garage')) / 10) * 10;
 const seg = (key, opts, cur) => '<div class="seg" role="group">' + opts.map((o) => '<button type="button" data-act="set" data-k="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>').join('') + '</div>';
-UI.renderPane = function () {
+UI.renderPane0 = function () {
   E.menuCash.textContent = money(save.money); const p = E.pane, s = save.set, c = car;
   E.btnAbort.hidden = !(Mi || VM.m || Rally.on || Drag.on || Derby.on); let h = '';
   if (App.tab === 'quests') { h += Story.logHtml(); } else if (App.tab === 'missions') {
@@ -30592,7 +30592,7 @@ UI.renderPane = function () {
     h = '<div id="mapWrap"><canvas id="fmap"></canvas><div id="mapHint">Click the map to drop a GPS waypoint<br>Drag to pan · scroll to zoom</div><div id="mapBar"><button class="btn sm" type="button" data-act="zin">Zoom +</button><button class="btn sm" type="button" data-act="zout">Zoom −</button><button class="btn sm" type="button" data-act="center">Find me</button><button class="btn sm" type="button" data-act="clrwp">Clear waypoint</button></div></div>';
   } else if (App.tab === 'garage') {
     h += '<div class="sect">Home garage<span class="hint">' + GAR.town + ' · ' + save.gar.bays + ' bays · drive in to park, swap cars on foot, restyle it</span></div><div class="up"><div><h4>Your garage</h4><small>' + Math.round(Math.hypot(GAR.ox - Pl.x, GAR.oz - Pl.z)) + ' m away · press G inside to customise</small></div><div class="hacts"><button class="btn sm" type="button" data-act="hgps">Set GPS</button><button class="btn sm" type="button" data-act="hwarp"' + (Mi ? ' disabled' : '') + '>Warp home</button></div></div>';
-    if (save.jack) h += '<div class="sect">Hot car<span class="hint">stolen · not stashed yet</span></div><div class="up"><div><h4>' + esc(CAR_BY_ID[save.jack.id].name) + ' <small style="display:inline">' + esc(CAR_BY_ID[save.jack.id].cls) + '</small></h4><small>Drive it into your garage to keep, sell or scrap it. Getting busted means the police impound it.</small></div><div class="hacts"><button class="btn sm" type="button" data-act="jgps">Set GPS</button></div></div>';
+    if (save.jack) h += '<div class="sect">Hot car<span class="hint">stolen · not stashed yet</span></div><div class="up"><div><h4>' + esc((CAR_BY_ID[save.jack.id] || { name: 'Stolen car' }).name) + ' <small style="display:inline">' + esc(CAR_BY_ID[save.jack.id].cls) + '</small></h4><small>Drive it into your garage to keep, sell or scrap it. Getting busted means the police impound it.</small></div><div class="hacts"><button class="btn sm" type="button" data-act="jgps">Set GPS</button></div></div>';
     const nBase = CARS.filter((d) => !d.stolen && !d.kit && save.owned[d.id]).length, nStol = CARS.filter((d) => d.stolen && save.owned[d.id]).length;
     h += '<div class="sect">Cars<span class="hint">' + nBase + ' of ' + BASE_N + ' owned' + (nStol ? ' · ' + nStol + ' stolen' : '') + ' · upgrades carry over to any car</span></div><div class="cars">' + CARS.filter((d) => !d.stolen || save.owned[d.id]).map((d) => {
       const own = !!save.owned[d.id], cur = save.car === d.id, img = carThumb(d, curPaint(d.id));
@@ -30601,7 +30601,7 @@ UI.renderPane = function () {
         '<div class="chead"><h4>' + d.name + '</h4><small>' + d.cls + (d.stolen ? ' · stolen' : '') + '</small></div><p>' + d.blurb + '</p>' +
         '<div class="cstats">' + bar('Speed', d.stats.spd) + bar('Accel', d.stats.acc) + bar('Handling', d.stats.hdl) + bar('Off-road', d.stats.off) + '</div>' +
         '<div class="cact">' + (cur ? '<span class="tag">Driving</span>' : own ? '<button class="btn sm" type="button" data-act="drive" data-id="' + d.id + '">Drive</button>' : d.price > 0 ? '<button class="btn sm" type="button" data-act="dealer" data-id="' + d.id + '" title="Cars are sold at the dealerships">' + money(d.price) + ' · GPS to a dealer</button>' : '') +
-        (d.stolen && !cur ? '<button class="btn sm" type="button" data-act="sellk" data-id="' + d.id + '">' + (Jack.conf === 'sellk:' + d.id ? 'Sure? ' : 'Sell ') + money(Jack.worth(d.id)) + '</button><button class="btn sm" type="button" data-act="scrapk" data-id="' + d.id + '">' + (Jack.conf === 'scrapk:' + d.id ? 'Sure? ' : 'Scrap ') + '+' + save.stolen[d.id].tok + '</button>' : '') + '</div></div>';
+        (d.stolen && !cur ? '<button class="btn sm" type="button" data-act="sellk" data-id="' + d.id + '">' + (Jack.conf === 'sellk:' + d.id ? 'Sure? ' : 'Sell ') + money(Jack.worth(d.id)) + '</button><button class="btn sm" type="button" data-act="scrapk" data-id="' + d.id + '">' + (Jack.conf === 'scrapk:' + d.id ? 'Sure? ' : 'Scrap ') + '+' + ((save.stolen[d.id] || {}).tok || 1) + '</button>' : '') + '</div></div>';
     }).join('') + '</div>';
     h += '<div class="sect">Paint · ' + CUR.name + '</div><div class="swatches">' + PAINTS.map((hx, i) => '<button class="sw" type="button" data-act="paint" data-i="' + i + '" aria-pressed="' + (curPaint() === i) + '" aria-label="Paint ' + (i + 1) + '" style="background:#' + hx.toString(16).padStart(6, '0') + '"></button>').join('') + '</div>';
     h += '<div class="sect">Upgrades<span class="hint">Upgrade tokens: ' + save.tokens + (save.tokens ? '' : ' · scrap stolen cars to earn them') + '</span></div>';
@@ -30658,6 +30658,10 @@ UI.renderPane = function () {
   p.innerHTML = h; p.scrollTop = 0;
   p.querySelectorAll('[data-val]').forEach((el) => UI.sliderLabel(el.getAttribute('data-val'), el));
   if (App.tab === 'map') { FM.zoom = 1; FM.cx = c.x; FM.cz = c.z; requestAnimationFrame(() => UI.mapDraw()); }
+};
+/* a page that fails to draw says so (and why) instead of leaving the last page up under the new tab */
+UI.renderPane = function () {
+  try { UI.renderPane0(); } catch (e) { console.error(e); E.pane.innerHTML = '<div class="sect">This page could not be drawn</div><p>Something in this save tripped it up. The rest of the menu still works.</p><p class="hint" style="opacity:.7;font-size:12px">' + esc(String(e && e.message || e)).slice(0, 200) + '</p>'; E.pane.scrollTop = 0; }
 };
 UI.sliderLabel = function (k, el) {
   el.textContent = k === 'fov' ? save.set.fov + '°' : k === 'vol' ? Math.round(save.set.vol * 100) + '%' : k === 'dpower' ? '×' + Dev.power.toFixed(2) : k === 'dgrip' ? '×' + Dev.grip.toFixed(2) : k === 'dts' ? '×' + Dev.ts.toFixed(2) : todStr(App.tod);
