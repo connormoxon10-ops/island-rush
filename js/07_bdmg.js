@@ -106,7 +106,6 @@ BDmg.burst = function (x, y, z, nx, ny, nz, n, power, vx, vz) {
 BDmg.carHit = function (c, o, v) {
   if (!o || o[4] - o[5] < 2.4 || v < 4.5) return;   /* low walls, kerbs, benches: nothing to mark */
   const sev = clamp((v - 4.5) / 22, 0.04, 1), y = Math.max(o[5] + 0.3, c.y + 0.55), x = c.hitX, z = c.hitZ;
-  if (Ruin.hit(o, Ruin.carDmg(v), c.vx, c.vz, { kmh: v * 3.6 })) return;   /* hard enough and it comes down (07_ruin.js) */
   const m = BDmg.mark(o, x, y, z, sev); if (!m) return;
   const F = _bdF; if (v > 7) BDmg.burst(m.x + F.nx * 0.3, m.y, m.z + F.nz * 0.3, F.nx, 0.25, F.nz, Math.round(3 + sev * 22), 2 + sev * 6, c.vx, c.vz);
 };
@@ -117,7 +116,6 @@ BDmg.planeHit = function (o, x, y, z, sp, burn) {
   if (m.size < 4.5) { m.size = Math.min(4.5 + sev * 2, m.size * 2); m.mesh.scale.set(m.size, m.size, 1); }
   const F = _bdF; BDmg.burst(m.x + F.nx * 0.5, m.y, m.z + F.nz * 0.5, F.nx, 0.4 + F.ny, F.nz, Math.round(20 + sev * 30), 6 + sev * 9);
   if (burn) { BDmg.fires.push({ x: m.x + F.nx * 0.4, y: m.y, z: m.z + F.nz * 0.4, nx: F.nx, nz: F.nz, t: 0, life: 40 + sev * 30, r: 1 + sev * 1.6 }); if (BDmg.fires.length > 6) BDmg.fires.shift(); }
-  Ruin.hit(o, Ruin.planeDmg(sp), (o[0] + o[2]) / 2 - x, (o[1] + o[3]) / 2 - z, { air: true });   /* most buildings do not survive an aircraft (07_ruin.js) */
 };
 /* something blew up at (x, y, z): blacken any wall within r */
 BDmg.scorchNear = function (x, y, z, r) {

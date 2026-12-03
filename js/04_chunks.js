@@ -115,7 +115,6 @@ function genTownLots(ch, T, gbB, gbP) {
       if (Ven.lot(T, i, j, a, b)) { Ven.build(ch, Ven.sites[ri], gbB, gbP); continue; }
       if (Ven.clubLot(T, i, j, a, b)) { Ven.buildClub(ch, Ven.clubs[ri], gbB, gbP); continue; }
       if (Colo.lot(T, i, j)) { if (a === 0 && b === 0) Colo.build(ch, T, gbP); continue; }   /* the colosseum fills the whole block (08_int_zcolo.js) */
-      const lb0 = ch.cols.b.length, lc0 = ch.cols.c.length;   /* (what this lot adds, for 07_ruin.js) */
       const r = mulberry32((ihash(T.id * 977 + i * 31 + a, j * 57 + b, 11) * 4294967296) >>> 0);   /* (each lot its own seed: ihash is a fraction, mulberry32 wants an integer) */
       const uo = ((r() * 4) | 0) * 0.25, vo = ((r() * 4) | 0) * 0.25;
       if (dn < 1) {
@@ -191,7 +190,6 @@ function genTownLots(ch, T, gbB, gbP) {
           }
         }
       }
-      Ruin.lot(ch, T, i, j, a, b, lx0, lz0, ls, baseY, lb0, lc0);   /* a building that can be knocked down (07_ruin.js) */
     }
   }
 }
@@ -392,7 +390,7 @@ function buildChunk(cx, cz) {
   ch.gbF = null;
   ch.group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
   ch.group.matrixAutoUpdate = false; ch.group.updateMatrix();
-  Home.cols(ch); Air.cols(ch); Dock.cols(ch); Track.cols(ch); Ruin.chunk(ch);
+  Home.cols(ch); Air.cols(ch); Dock.cols(ch); Track.cols(ch);
   return ch;
 }
 

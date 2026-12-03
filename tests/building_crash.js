@@ -15,7 +15,7 @@ const OUT = process.env.OUT || '';
   await page.waitForFunction(() => window.__ready || window.__bootError, null, { timeout: 300000 });
   let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
   const pic = async (n) => { if (!OUT) return; const u = await page.evaluate(() => { const g = window.__game; window.__now += 33; g.frame(window.__now); return g.renderer.domElement.toDataURL('image/jpeg', 0.88); }); fs.writeFileSync(path.join(OUT, 'bcrash_' + n + '.jpg'), Buffer.from(u.split(',')[1], 'base64')); };
-  await page.evaluate(() => { const g = window.__game; g.App.start(); g.Ruin.off = true; /* (this test is about the marks; knocking buildings down is tests/wrecking.js) */ window.requestAnimationFrame = () => 0; window.__now = performance.now(); window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 1000 / 30; g.frame(window.__now); } }; g.App.tod = 14; });
+  await page.evaluate(() => { const g = window.__game; g.App.start(); window.requestAnimationFrame = () => 0; window.__now = performance.now(); window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 1000 / 30; g.frame(window.__now); } }; g.App.tod = 14; });
 
   /* ---- cars ---- */
   const cars = await page.evaluate(() => { const g = window.__game, c = g.car, B = g.BDmg, T = g.towns[+(window.__TOWN || 0)]; g.loadAround(T.cx, T.cz, 3);
