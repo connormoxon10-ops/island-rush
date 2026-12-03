@@ -3116,6 +3116,66 @@ function solidHit(x, y, z, pad) {
   return 0;
 }
 
+/* ---- js/05_quake.js ---- */
+/* ================= EARTHQUAKES =================
+   Every so often (somewhere between twenty and fifty minutes of play; Settings › World › Earthquakes turns them off) the island shakes.
+   A low rumble comes first, then the ground heaves for ten to twenty seconds depending on the magnitude: the camera shakes, cars are thrown
+   about, walls crack, and buildings round you come down one after another (the bigger the quake, the more: four at magnitude 5.6, a dozen at
+   7.2), favouring the ones you can see. It is nobody's fault, so nobody is sued: the city's crews rebuild them over the next few minutes
+   (07_ruin.js does the falling and the rebuilding). A banner says how big it was and what it did. */
+const Quake = { st: 'off', t: 0, dur: 0, mag: 0, list: [], down: 0, amp: 0, ph: 0, rumbleT: 0 };
+
+Quake.tick = function (dt) {
+  const S = Ruin.S(); if (!S.qnext) S.qnext = S.clock + 1200 + Math.random() * 1200;
+  if (Quake.st === 'off') {
+    if (save.set.quake === false) { if (S.clock > S.qnext) S.qnext = S.clock + 1200 + Math.random() * 1200; return; }
+    if (S.clock > S.qnext && App.mode === 'play' && !Race.on && !Rally.on && !Derby.on && !Drag.on && !Mi && !Ruin.anims.length && car.wrecked <= 0) Quake.start();
+    return;
+  }
+  Quake.t += dt; const t = Quake.t, M = Quake.mag;
+  if (Quake.st === 'fore') {   /* the rumble before it hits */
+    Quake.amp = 0.12 * Math.min(1, t / 2); if (t > 2.6) { Quake.st = 'main'; Quake.t = 0; UI.toast('⚠ EARTHQUAKE', 'bad'); Quake.boom(1); }
+  } else {
+    const D = Quake.dur; Quake.amp = Math.min(1, t / 1.2) * Math.max(0, Math.min(1, (D - t) / 3)) * (0.75 + 0.25 * Math.sin(t * 2.3) * Math.sin(t * 0.9));
+    /* the buildings, on their cue */
+    for (const q of Quake.list) if (!q.done && t >= q.at) { q.done = true; if (!q.L.rec.down && Chunks.map.get(q.L.ch.key) === q.L.ch) { const a = Math.random() * TAU; Ruin.fall(q.L, 'quake', Math.cos(a), Math.sin(a)); Quake.down++; } }
+    /* cracks opening in walls that stay up */
+    if (Math.random() < dt * 3 * Quake.amp) Quake.crack();
+    Quake.rumbleT -= dt; if (Quake.rumbleT <= 0) { Quake.rumbleT = 1.4; Quake.boom(Quake.amp); }
+    if (t >= D) Quake.end();
+  }
+  /* the ground moving: the camera, and the car thrown about on its springs */
+  const A = Quake.amp * (0.6 + (M - 5) * 0.45); Quake.ph += dt;
+  if (App.mode === 'play' && !Fly.on) {
+    Cam.shake = Math.max(Cam.shake, A * 2.2);
+    if (!Foot.on && !Boat.on && car.wrecked <= 0) { const n1 = noise2(Quake.ph * 2.7, 3.1), n2 = noise2(Quake.ph * 2.9, 8.4); car.vx += n1 * A * 4 * dt; car.vz += n2 * A * 4 * dt; car.yaw += noise2(Quake.ph * 1.7, 5.5) * A * 0.5 * dt; }
+  }
+};
+Quake.start = function (mag) {
+  const S = Ruin.S(); Quake.mag = mag || 5.6 + Math.random() * 1.6; Quake.st = 'fore'; Quake.t = 0; Quake.dur = 9 + (Quake.mag - 5) * 5; Quake.down = 0; Quake.rumbleT = 0;
+  S.qnext = S.clock + 1200 + Math.random() * 1800;
+  /* which buildings: ordinary ones in the streets round you (not the one you are in or next to), the ones in view first */
+  const n = Math.round((Quake.mag - 5) * 4.5) + 2, cand = [], fx = Math.sin(Cam.chaseYaw || car.yaw), fz = Math.cos(Cam.chaseYaw || car.yaw);
+  for (const ch of Chunks.map.values()) for (const L of ch.lots || []) {
+    if (L.rec.down || Ruin.S().lots[L.key]) continue; const R = L.rec, x = (R.x0 + R.x1) / 2, z = (R.z0 + R.z1) / 2, dx = x - Pl.x, dz = z - Pl.z, d = Math.hypot(dx, dz);
+    if (d < 35 || d > 480) continue; const look = (dx * fx + dz * fz) / (d || 1);
+    cand.push({ L, s: look + Math.random() * 0.8 - d / 900 + Math.min(L.top, 40) / 80 });
+  }
+  cand.sort((a, b) => b.s - a.s); Quake.list = cand.slice(0, n).map((c, i) => ({ L: c.L, at: 1.2 + (i + Math.random() * 0.8) * (Quake.dur - 4) / Math.max(1, n), done: false }));
+  if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 3, 0.5, 0, 90, Snd.sfx);
+};
+Quake.boom = function (k) { if (!Snd.ok || k < 0.05) return; const t = Snd.ctx.currentTime; Snd.noiseHit(t, 1.8, 0.9 * k, 0, 110, Snd.sfx); Snd.noiseHit(t + 0.1, 1.2, 0.35 * k, 60, 400, Snd.sfx); };
+Quake.crack = function () {
+  const ccx = Math.floor(Pl.x / CHUNK), ccz = Math.floor(Pl.z / CHUNK), ch = Chunks.get(ccx + ((Math.random() * 3) | 0) - 1, ccz + ((Math.random() * 3) | 0) - 1); if (!ch || !ch.cols.b.length) return;
+  const o = ch.cols.b[(Math.random() * ch.cols.b.length) | 0]; if (o[4] - o[5] < 4 || o.yt0 != null) return;
+  const f = (Math.random() * 4) | 0, x = f === 0 ? o[0] : f === 1 ? o[2] : o[0] + Math.random() * (o[2] - o[0]), z = f === 2 ? o[1] : f === 3 ? o[3] : o[1] + Math.random() * (o[3] - o[1]);
+  BDmg.mark(o, x, o[5] + 1 + Math.random() * (o[4] - o[5] - 2), z, 0.3 + Math.random() * 0.4, 'crack');
+};
+Quake.end = function () {
+  const S = Ruin.S(); S.quakes = (S.quakes || 0) + 1; Quake.st = 'off'; Quake.amp = 0;
+  UI.toast('Magnitude ' + Quake.mag.toFixed(1) + ' earthquake · ' + (Quake.down ? Quake.down + ' building' + (Quake.down > 1 ? 's' : '') + ' down · city crews will rebuild ' + (Quake.down > 1 ? 'them' : 'it') : 'no buildings down'), Quake.down ? 'bad' : 'info');
+};
+
 /* ---- js/05_sky.js ---- */
 /* ================= SKY, WATER, LIGHTS, POST-PROCESSING ================= */
 const L = {};
@@ -30990,7 +31050,7 @@ UI.renderPane0 = function () {
     const row = (l, ctl, v) => '<div class="set"><label>' + l + '</label>' + ctl + (v !== undefined ? '<span class="val" data-val="' + v + '"></span>' : '') + '</div>';
     h += '<div class="sect">Graphics</div>' + row('Quality' + (s.autoq ? ' <small style="opacity:.6">(' + (AutoQ.st !== 'off' ? 'measuring this device…' : s.autoPick ? 'picked ' + AQ_NAME[s.autoPick] + ' for this device' : 'picks a level while you drive') + ')</small>' : s.quality === 'hyper' ? ' <small style="opacity:.6">(Hyper: occlusion, sun shafts, live reflections; needs a strong GPU)</small>' : ''), seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['med', 'Medium'], ['high', 'High'], ['hyper', 'Hyper']], s.autoq ? 'auto' : s.quality)) + row('Traffic', seg('traffic', [['off', 'Off'], ['low', 'Light'], ['high', 'Busy']], s.traffic)) + row('Pedestrians', seg('peds', [['off', 'Off'], ['low', 'Few'], ['high', 'Busy']], s.peds || 'high')) + row('Lawsuits (hit a pedestrian)', seg('suits', [['on', 'On'], ['off', 'Off']], s.suits || 'on')) + row('Arrest cutscene', seg('bust', [['full', 'Full'], ['quick', 'Quick']], s.bust || 'full')) +
       row('Field of view', '<input id="sFov" type="range" min="60" max="105" step="1" value="' + s.fov + '" data-slider="fov">', 'fov') + row('Camera view', seg('cam', [[0, 'Cockpit'], [2, 'Third person'], [1, 'Bumper']], Cam.view)) + row('Camera shake', seg('shake', [[true, 'On'], [false, 'Off']], s.shake)) + row('HUD', seg('hud', [[true, 'Show'], [false, 'Hide']], s.hud));
-    h += '<div class="sect">World</div>' + row('Time of day', '<input id="sTod" type="range" min="0" max="24" step="0.1" value="' + App.tod.toFixed(1) + '" data-slider="tod">', 'tod') + row('Day length', seg('cycle', [[0, 'Frozen'], [1, '20 min'], [4, '5 min']], s.cycle)) + row('Weather events (storms, eruptions, fog)', seg('wxev', [[true, 'On'], [false, 'Off']], s.wxev !== false)) + row('Ghost car of your best run (rally, laps, drag)', seg('ghost', [[true, 'On'], [false, 'Off']], s.ghost !== false)) + row('Season' + ' <small style="opacity:.6">(now ' + SEASON_NAME[Season.kind] + ')</small>', seg('season', [['auto', 'By the date'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']], SEASONS.includes(s.season) ? s.season : 'auto'));
+    h += '<div class="sect">World</div>' + row('Time of day', '<input id="sTod" type="range" min="0" max="24" step="0.1" value="' + App.tod.toFixed(1) + '" data-slider="tod">', 'tod') + row('Day length', seg('cycle', [[0, 'Frozen'], [1, '20 min'], [4, '5 min']], s.cycle)) + row('Earthquakes', seg('quake', [[true, 'On'], [false, 'Off']], s.quake !== false)) + row('Weather events (storms, eruptions, fog)', seg('wxev', [[true, 'On'], [false, 'Off']], s.wxev !== false)) + row('Ghost car of your best run (rally, laps, drag)', seg('ghost', [[true, 'On'], [false, 'Off']], s.ghost !== false)) + row('Season' + ' <small style="opacity:.6">(now ' + SEASON_NAME[Season.kind] + ')</small>', seg('season', [['auto', 'By the date'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']], SEASONS.includes(s.season) ? s.season : 'auto'));
     h += '<div class="sect">Flying</div>' + row('Flight assist (levels the wings, holds your climb)', seg('fassist', [[true, 'On'], [false, 'Off']], s.fassist !== false)) + row('Invert pitch', seg('finv', [[true, 'On'], [false, 'Off']], !!s.finv)) + row('Flight log', '<span class="val">' + (save.air.hrs * 60).toFixed(0) + ' min airborne · ' + save.air.ldg + ' landings · best landing ' + money(save.air.best) + '</span>');
     h += '<div class="sect">Boating</div>' + row('Boat log', '<span class="val">' + (save.boat.hrs * 60).toFixed(0) + ' min under way · ' + BIDS.filter((k) => save.boat.own[k]).length + ' of ' + BIDS.length + ' boats owned</span>');
     h += '<div class="sect">Sound &amp; units</div>' + row('Music', seg('music', [[true, 'On'], [false, 'Off']], s.music)) + row('Master volume', '<input id="sVol" type="range" min="0" max="1" step="0.05" value="' + s.vol + '" data-slider="vol">', 'vol') + row('Speed units', seg('units', [['kmh', 'km/h'], ['mph', 'mph']], s.units));
@@ -34518,7 +34578,7 @@ function frame(now) {
   if (save.set.cycle) App.tod = (App.tod + dt * 0.02 * save.set.cycle) % 24;
   App.dmg = Math.max(0, App.dmg - dt * 1.1);
   if (App.mode === 'play') {
-    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); Dive.tick(dt); WxEv.tick(dt); Ghost.tick(dt); Season.tick(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); BDmg.update(dt); Ruin.tick(dt); if (Fly.on) Fly.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam();
+    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); Dive.tick(dt); WxEv.tick(dt); Ghost.tick(dt); Season.tick(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); BDmg.update(dt); Ruin.tick(dt); Quake.tick(dt); if (Fly.on) Fly.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam();
     if (!Cam.dragging) { Cam.lookYaw *= Math.exp(-dt * 4); Cam.lookPitch *= Math.exp(-dt * 4); }
   } else { updateTraffic(dt); updatePeds(dt); Rail.update(dt); if (App.mode === 'cut') Cut.frame(dt); else titleCamera(dt); }
   updateMarkerVis(dt, App.time); Story.visual(dt); Phone.tick(); Shop.visual(dt, App.time); Wk.visual(dt, App.time); Ven.visual(dt, App.time); Col.update(dt, App.time); Dunes.visual(dt); Bots.visual(dt); updateParticles(dt); if (Rally.on) Rally.visual(dt); if (Drag.on) Drag.visual(dt); if (Derby.on) Derby.visual(dt); Home.visual(dt); Fly.visual(dt); Boat.visual(dt); VM.visual(dt);
@@ -34584,7 +34644,7 @@ async function boot() {
     console.error(err); E.loadmsg.textContent = 'Could not start the 3D view: ' + (err && err.message ? err.message : err); window.__bootError = String(err && err.stack || err);
   }
 }
-window.__game = { get scene() { return scene; }, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
+window.__game = { get scene() { return scene; }, Quake, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
 boot();
 
 })();
