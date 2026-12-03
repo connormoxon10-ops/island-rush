@@ -475,6 +475,7 @@ function onKey(code) {
   if (App.mode === 'photo') { Photo.key(code); return; }
   if (App.mode === 'replay') { Replay.key(code); return; }
   if (App.mode === 'dive') { Dive.key(code); return; }
+  if (App.mode === 'ruin' || App.mode === 'rebuild') { Ruin.key(code); return; }
   if (App.mode === 'pause') { if (code === 'Escape' || code === 'KeyP' || (code === 'KeyM' && App.tab === 'map')) UI.closeMenu(); return; }
   if (App.mode !== 'play') return;
   if (GAR.edit) { Home.key(code); return; }
@@ -487,6 +488,7 @@ function onKey(code) {
   if (Heist.key(code)) return;
   if (Surf.key(code)) return;
   if (Dunes.key(code)) return;
+  if (Ruin.playKey(code)) return;   /* E at a site you owe the city for */
   switch (code) {
     case 'Escape': case 'KeyP': UI.openMenu('missions'); break;
     case 'KeyM': UI.openMenu('map'); break;
