@@ -47,14 +47,16 @@ Hosp.admit = function (why) {
   const S = Hosp.site(Pl.x, Pl.z); if (!S) return false;
   loadAround(S.x, S.z, 10); const rec = Bld.lots.get(S.key); if (!rec) return false;
   const d = rec.door; spawnAt(d.ox + d.nz * 7.5, d.oz + d.nz * 7.5, Math.PI / 2);   /* your car, brought round to the kerb outside */
-  if (car.wrecked > 0) { car.wrecked = 0; car.health = Math.max(car.health, 40); }
+  if (car.wrecked > 0 || car.health <= 0) { car.wrecked = 0; car.health = Math.max(car.health, 40); }
   Hosp.adm = { bill: Math.min(save.money, 250), disc: 0, heal: 0, why: why || 'You blacked out', games: {}, rec };
   Int.hook = { allowHeat: true }; const ok = Int.enter(rec); Int.hook = null; if (!ok) { Hosp.adm = null; return false; }
   Hosp.cut(); return true;
 };
 Hosp.bill = function () { const A = Hosp.adm; return A ? Math.round(A.bill * (1 - Math.min(0.7, A.disc))) : 90; };
 Hosp.cause = function (w) {
-  return /bike|Thrown/i.test(w) ? 'You came off a motorbike. Your helmet is in two pieces. Your head is in one. Count yourself lucky.'
+  return /Colosseum/i.test(w) ? 'The arena medics brought you in. Concussion, two cracked ribs, and sand in places sand should never be. The crowd loved it, apparently.'
+    : /exploded/i.test(w) ? 'Your car caught fire and went up with you still in it. The firefighters pulled you clear. Your eyebrows will grow back.'
+    : /bike|Thrown/i.test(w) ? 'You came off a motorbike. Your helmet is in two pieces. Your head is in one. Count yourself lucky.'
     : /Bailed/i.test(w) ? 'Somebody saw you jump out of a moving car. On purpose. We have questions, but they can wait.'
       : /crash|landing/i.test(w) ? 'You were in a crash. The car took most of it. You took the rest.'
         : /Hit by a car/i.test(w) ? 'You were hit by a car. Rule one of roads: look both ways.'

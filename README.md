@@ -121,6 +121,7 @@ node tests/car_buggy.js   # the Sandviper: model, performance, and as the rally 
 node tests/cars_custom.js   # the hand-built cars: models, front/rear tyres, performance, stability (browser)
 node tests/cutscenes.js   # every court venue, the arrest and the booking room: their people animate on screen (browser)
 node tests/rally_stages.js   # every rally stage as a model: builds, never crosses itself, drivable grades, gates on straights, surfaces
+node tests/perf.js   # where a frame's time goes while driving through town: JS self time by function, every render pass timed, draw calls (browser; QUALITY=, FRAMES=, SYNC=0)
 node tests/island.js        # the bigger island: 14 towns in 14 regions, the coast all round, highways to every town, the volcano and bayous, every new town builds and drives
 node tests/beach.js         # beaches all round the island: sand, umbrellas, loungers, lifeguard towers, people in swimwear lying, sitting, wading; cars knock them over
 node tests/swimwear.js      # beachwear: men and boys in swim trunks, women in bikinis, girls in a swimsuit (checks which parts are cloth and which skin)
@@ -136,10 +137,15 @@ node tests/nitro.js         # nitro: a small flame on each of the model's exhaus
 node tests/dunes.js         # Dune Dash: the beach dune track (on the map), a race against five dune buggies, prize money
 node tests/story.js         # Story Mode: its own save, the whole story and side quests, choices and endings, indoor scenes, the phone and calls
 node tests/story_reset.js   # Story Mode: Reset story (title and quest log) erases the story save and starts over; free roam untouched
+node tests/mara_pace.js    # Story Mode: days pass; Mara wants a few days between dates; phone talk changes with how close you are
 node tests/casino.js        # the casino: two of them, slots, roulette and blackjack paying the right sums, the bar, the cashier's record
 node tests/volcano.js       # Mount Cinder and the Eruption Escape
 node tests/cockpit.js       # the car cabin: sculpted, one of four looks per car
-node tests/hospital.js     # the hospital: one in every town; die and wake on the ward, the medical scene, physio/reflex/pill games, the bill, your car outside
+node tests/hospital.js     # the hospital: one in every town; die (a crash, your car exploding, a colosseum knockout) and wake on the ward, the medical scene, physio/reflex/pill games, the bill, your car outside
+node tests/gym.js          # gym workouts: every machine animated, quick-time events (timing, mash, keys, A/D), fitness, the spotter
+node tests/colosseum.js    # the colosseum: the building and its door, the arena and crowd, the lanista's menu, four bouts (hits, blocks, dodges, KOs), parry/block/dodge mechanics
+node tests/street_fight.js # street fighting on the combat engine: jab-cross-hook combos, heavies, kicks, hit reactions, people fighting back, blending back to walking
+QUALITY=hyper OUT=dir node tests/colo_shots.js   # pictures of the colosseum outside and of fights caught mid-move
 node tests/wildlife.js      # wildlife: every kind, the right ones in each region, they scatter, a cow dents the car, an elephant stops it, gulls fly
 node tests/buildings.js     # building variety: facade styles, footprints and heights, tower shapes and crowns, neon/board/plate signs, blade and OPEN signs, night glow
 ```

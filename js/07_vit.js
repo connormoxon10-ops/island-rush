@@ -151,7 +151,7 @@ Vit.wakeStreet = function () {
   const fee = Math.min(save.money, 250);
   if (findNearestRoadPoint(T.cx + T.cell * 0.5, T.cz + T.cell * 0.5, _np2)) { const yaw = Math.atan2(_np2.tx, _np2.tz); loadAround(_np2.x, _np2.z, 12); spawnAt(_np2.x, _np2.z, yaw); }
   else if (Foot.on) Foot.board(true);
-  if (car.wrecked > 0) { car.wrecked = 0; car.health = Math.max(car.health, 40); }
+  if (car.wrecked > 0 || car.health <= 0) { car.wrecked = 0; car.health = Math.max(car.health, 40); }
   save.money -= fee; Vit.dead = false; Vit.hp = 70; Vit.st = 100; Vit.winded = false; Vit.food = Math.max(Vit.food, 45); Vit.water = Math.max(Vit.water, 45); Vit.drunk = 0; Vit.hurtT = 0; Moto.fallen = 0;
   if (Vit.black) Vit.black.style.opacity = '0'; Vit.store(); writeSave();
   UI.toast('You wake up in ' + T.name + ' Hospital, patched up' + (fee ? ' · bill ' + money(fee) : ''), 'info');

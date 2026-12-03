@@ -64,6 +64,22 @@ const OUT = process.env.OUT || __dirname;
     const a = I.acts.find((q) => /See a doctor/.test(typeof q.label === 'function' ? q.label() : q.label)); const m0 = g.save.money; if (a) a.fn(); I.yaw = Math.PI; I.pitch = -0.1; window.__run(5); const pic = window.__pic(); const r = { inside, hp: V.hp, paid: m0 - g.save.money, pic }; I.leave(true); return r; });
   save('ward', visit.pic);
   ok(visit.inside && visit.hp === 100 && visit.paid === 90, 'walk in any time: see a doctor, health back to full for $90');
+  /* the car blows up with you in it, already hurt: no tow truck, you wake on the ward with the car outside */
+  const boom = await page.evaluate(() => { const g = window.__game, V = g.Vit, T = g.towns[3]; if (g.Int.on) g.Int.leave(true); window.__run(3); g.loadAround(T.cx + T.cell * 3, T.cz, 6); g.spawnAt(T.cx + T.cell * 3, T.cz, 0); window.__run(3); if (g.Foot.on) { g.Foot.x = g.car.x + 1.5; g.Foot.z = g.car.z; g.Foot.board(true); } window.__run(5);
+    const pre = { foot: g.Foot.on, mode: g.App.mode }; V.hp = 30; g.car.health = -1; window.__run(2); pre.hp = V.hp; pre.dead = V.dead;
+    window.__run(30 * 5); const I = g.Int; return { pre, mode: g.App.mode, kind: I.rec && I.rec.kind, why: g.Hosp.adm && g.Hosp.adm.why, tow: !!(g.Tow && g.Tow.on), wrecked: g.car.wrecked }; });
+  console.log(JSON.stringify(boom));
+  ok(boom.mode === 'int' && boom.kind === 'hospital' && /exploded/.test(boom.why || '') && !boom.tow, 'your car exploding with you in it ends on the ward, not with a tow truck (' + boom.why + ')');
+  const left = await page.evaluate(() => { const g = window.__game; for (let k = 0; k < 60 && g.Cut.on; k++) { if (g.Cut.choosing) g.Cut.choose(0); else g.Cut.next(); window.__run(3); } if (g.Cut.on) g.Cut.end(); window.__run(5); g.Int.panel(null); g.Int.busy = null; g.Int.leave(true); window.__run(4); return { cut: g.Cut.on, on: g.Int.on, mode: g.App.mode }; });
+  console.log(JSON.stringify(left));
+  /* knocked out in the colosseum: carried to hospital (yielding is not) */
+  const colo = await page.evaluate(() => { const g = window.__game, C = g.Colo, T = g.towns[6], rec = g.Bld.lots.get(T.id + ':colo'); if (!rec) return { none: true }; g.Vit.hp = 100;
+    const d = rec.door; if (g.Foot.on) { g.Foot.x = d.ox; g.Foot.z = d.oz; } window.__run(2); const okIn = g.Int.enter(rec); window.__run(10); if (!okIn) return { okIn, mode: g.App.mode, intOn: g.Int.on }; g.Int.panel(null); C.wpn = C.wpn || 'sword'; C.pick = 'brutus'; C.begin(); window.__run(10);
+    C.P.hp = 0; C.P.ko = true; C.phase = 'ko'; C.t = 0; C.winner = C.E; C.loser = C.P; window.__run(30 * 6);
+    const txt = document.getElementById('intPan').textContent, btn = /Come round in hospital/.test(txt); if (btn) C.toHosp(C.foe); window.__run(30 * 4);
+    const I = g.Int; return { okIn, btn, mode: g.App.mode, kind: I.rec && I.rec.kind, why: g.Hosp.adm && g.Hosp.adm.why }; });
+  console.log(JSON.stringify(colo));
+  ok(colo.none || (colo.btn && colo.mode === 'int' && colo.kind === 'hospital' && /Colosseum/.test(colo.why || '')), 'knocked out in the colosseum: carried out on a stretcher to the ward (' + colo.why + ')');
   console.log(logs.length ? logs.slice(0, 10).join('\n') : 'no page errors'); ok(!logs.length, 'no page errors');
   console.log(fails ? fails + ' FAILED' : 'ALL OK'); await browser.close(); process.exit(fails ? 1 : 0);
 })();
