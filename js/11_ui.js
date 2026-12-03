@@ -85,7 +85,7 @@ UI.devFree = function (on) {
 UI.devAct = function (id) {
   const close = () => { if (App.mode === 'pause') UI.closeMenu(); };
   if (id === 'cash1') save.money += 1000; else if (id === 'cash10') save.money += 10000; else if (id === 'cash100') save.money += 100000;
-  else if (id === 'unlock') { for (const d of CARS) if (!d.stolen && !d.kit) save.owned[d.id] = true; UI.toast('All cars unlocked', 'good'); }
+  else if (id === 'unlock') { for (const d of CARS) if (!d.stolen && !d.kit && !d.service) save.owned[d.id] = true; UI.toast('All cars unlocked', 'good'); }
   else if (id === 'maxup') { for (const k in save.up) save.up[k] = 5; refreshTune(); car.nitro = tune.nitroMax; }
   else if (id === 'repair') car.health = 100;
   else if (id === 'relmax') { Rel.devMax(); UI.toast('All locals are best friends', 'good'); }
@@ -491,7 +491,7 @@ function onKey(code) {
     case 'Backquote': if (save.set.dev) Dev.hud = !Dev.hud; break;
     case 'KeyF': if (Race.on) { UI.toast('Finish the race or quit it first', 'info'); break; } if (Fly.on) Fly.exit(); else if (Boat.on) Boat.exit(); else if (Foot.on) { if (Jack.busy) break; if (Jack.tgt) Jack.begin(); else if (Fly.near) Fly.useNear(); else if (Boat.near) Boat.useNear(); else if (Foot.carNear) Foot.board(); else if (GAR.nearId) Home.drive(GAR.nearId); else UI.toast('Walk up to your car first', 'info'); } else Foot.exit(); break;
     case 'KeyG': if (!Fly.on && !Boat.on) Home.openEdit(); break;
-    case 'KeyH': if (Fly.on) { save.set.fassist = save.set.fassist === false; writeSave(); UI.toast('Flight assist ' + (save.set.fassist === false ? 'off' : 'on'), 'info'); } break;
+    case 'KeyH': if (Duty.on && !Foot.on && !Fly.on && !Boat.on) { car.siren = !car.siren; UI.toast('Lights and siren ' + (car.siren ? 'on' : 'off'), 'info'); break; } if (Fly.on) { save.set.fassist = save.set.fassist === false; writeSave(); UI.toast('Flight assist ' + (save.set.fassist === false ? 'off' : 'on'), 'info'); } break;
     case 'KeyQ': if (Foot.on) Fight.punch(); break;
     case 'KeyZ': if (Foot.on) Fight.punch('heavy'); break;
     case 'KeyX': if (Foot.on) Fight.punch('kick'); break;
