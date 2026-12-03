@@ -5389,6 +5389,111 @@ function rallyTruck(S, gP, gG, gT, gD, gLt, tl, lod) {
 }
 CUSTOM_CARS.muscle = muscleCar; CUSTOM_CARS.hyper = hyperCar; CUSTOM_CARS.roadster = roadster; CUSTOM_CARS.overland = expedition4x4; CUSTOM_CARS.trail = trail4x4; CUSTOM_CARS.rtruck = rallyTruck;
 
+/* ---- js/06_carmodel_svc.js ---- */
+/* ================= service vehicles: an ambulance, a fire engine and a tow truck =================
+   Driven on emergency shifts (08_duty.js), never sold. Each has a light bar whose lenses flash (red / blue, or amber on the tow truck) when
+   car.siren is on, and sit dark otherwise: the flashing lamps are their own small meshes, added by the rig the first time it runs. */
+const SVC_LAMP = { on: {}, off: {} };
+function svcLampMat(hex, on) {
+  const k = on ? 'on' : 'off'; let m = SVC_LAMP[k][hex]; if (m) return m;
+  const c = new THREE.Color(hex); if (!on) c.multiplyScalar(0.22);
+  m = SVC_LAMP[k][hex] = new THREE.MeshBasicMaterial({ color: c, toneMapped: !on }); if (on) m.color.multiplyScalar(2.4); return m;
+}
+/* the rig: lamps = [[x, y, z, w, h, d, hex, group]]; groups 0 and 1 alternate with a double strobe, group 2 (amber) rotates round */
+function svcLights(lamps) {
+  const box = new THREE.BoxGeometry(1, 1, 1); let t = 0;
+  return (g, sus, cs, dt) => {
+    let L = g.userData.svcL;
+    if (!L) { L = g.userData.svcL = []; for (const l of lamps) { const m = new THREE.Mesh(box, svcLampMat(l[6], false)); m.position.set(l[0], l[1], l[2]); m.scale.set(l[3], l[4], l[5]); m.userData.l = l; g.add(m); L.push(m); } }
+    if (dt > 0) t += dt; const on = !!(cs && cs.siren);
+    const ph = t % 0.8, a = ph < 0.4 ? (ph % 0.2 < 0.12) : false, b = ph >= 0.4 ? (ph % 0.2 < 0.12) : false;
+    for (let i = 0; i < L.length; i++) { const l = L[i].userData.l, grp = l[7]; let lit = false;
+      if (on) lit = grp === 0 ? a : grp === 1 ? b : ((t * 3 + i * 0.37) % 1) < 0.45;
+      const want = svcLampMat(l[6], lit); if (L[i].material !== want) L[i].material = want; }
+  };
+}
+
+/* an ambulance: a tall white box body behind a van cab, a red band and a checkered strip, a red cross, light bars front and rear */
+function ambulanceVan(S, gP, gG, gT, gD, gLt, tl, lod) {
+  const K = carKit(lod), DK = [0.035, 0.035, 0.04], GL = [1, 1, 1], RED = [0.75, 0.04, 0.05], YEL = [0.98, 0.82, 0.08], GRN = [0.05, 0.45, 0.25], CHR = [0.8, 0.8, 0.82];
+  /* the van: nose and hood, the cab, then the box */
+  K.blk(gP, 0, 0.72, 1.95, 1.98, 0.62, 1.9, K.WH); K.blk(gP, 0, 1.12, 2.35, 1.9, 0.22, 1.05, K.WH, 0.16);   /* front body and sloped hood */
+  K.blk(gP, 0, 1.62, 1.25, 1.96, 1.08, 1.05, K.WH);   /* cab */
+  K.blk(gG, 0, 1.68, 1.86, 1.84, 0.74, 0.04, GL, -0.42); for (const sx of [-1, 1]) K.blk(gG, sx * 0.985, 1.72, 1.3, 0.02, 0.56, 0.8, GL);   /* windscreen, side windows */
+  K.blk(gP, 0, 1.78, -1.2, 2.1, 2.0, 3.55, K.WH);   /* the box */
+  K.blk(gD, 0, 0.62, -1.2, 2.06, 0.3, 3.6, DK);   /* the skirt under the box */
+  /* livery: a red band, a checkered strip under it, a red cross on each side and the back, red rear doors' edges */
+  for (const sx of [-1, 1]) { const x = sx * 1.056;
+    K.blk(gT, x, 1.42, -0.4, 0.012, 0.2, 5.0, RED);
+    for (let k = 0; k < 10; k++) K.blk(gT, x, 1.13, -2.85 + k * 0.36 + 0.18, 0.012, 0.32, 0.34, k % 2 ? YEL : GRN);
+    K.blk(gT, x, 2.2, -1.3, 0.014, 0.62, 0.18, RED); K.blk(gT, x, 2.2, -1.3, 0.014, 0.18, 0.62, RED); }
+  K.blk(gT, 0, 2.2, -2.985, 0.5, 0.15, 0.012, RED); K.blk(gT, 0, 2.2, -2.985, 0.15, 0.5, 0.012, RED);
+  K.blk(gD, 0, 1.75, -2.98, 0.02, 1.9, 0.012, DK); for (const sx of [-1, 1]) K.blk(gG, sx * 0.45, 2.3, -2.982, 0.6, 0.4, 0.01, GL);   /* rear door split and windows */
+  K.blk(gT, 0, 1.42, -2.98, 2.02, 0.2, 0.012, RED);
+  /* grille, lamps, bumpers, mirrors */
+  K.blk(gD, 0, 0.82, 2.905, 1.2, 0.3, 0.02, DK); for (let k = 0; k < 4; k++) K.blk(gT, 0, 0.72 + k * 0.07, 2.915, 1.16, 0.015, 0.012, CHR);
+  for (const sx of [-1, 1]) { K.blk(gLt, sx * 0.76, 0.9, 2.905, 0.32, 0.16, 0.02, GL); K.blk(gLt, sx * 0.76, 0.6, 2.91, 0.18, 0.06, 0.02, [1, 0.6, 0.2]); K.blk(tl, sx * 0.92, 0.95, -2.99, 0.14, 0.42, 0.02, GL);
+    K.blk(gD, sx * 1.12, 1.78, 1.55, 0.06, 0.3, 0.16, DK); K.tube(gD, [sx * 0.98, 1.7, 1.55], [sx * 1.1, 1.72, 1.55], 0.015, DK); }
+  K.blk(gD, 0, 0.45, 2.92, 2.0, 0.22, 0.14, DK); K.blk(gD, 0, 0.45, -3.0, 2.0, 0.2, 0.14, DK); K.blk(gD, 0, 0.62, -3.12, 1.2, 0.05, 0.25, DK);   /* bumpers and the rear step */
+  K.blk(gD, 0, 2.2, 1.25, 1.5, 0.07, 0.3, DK);   /* the light bar's base on the cab */
+  K.done();
+  return svcLights([[-0.5, 2.27, 1.25, 0.42, 0.12, 0.22, 0xff1a1a, 0], [-0.08, 2.27, 1.25, 0.32, 0.12, 0.22, 0xffffff, 1], [0.5, 2.27, 1.25, 0.42, 0.12, 0.22, 0x1a4dff, 1], [0.08, 2.27, 1.25, 0.12, 0.12, 0.22, 0xffffff, 0],
+    [-0.96, 2.72, 0.6, 0.16, 0.14, 0.1, 0xff1a1a, 0], [0.96, 2.72, 0.6, 0.16, 0.14, 0.1, 0xff1a1a, 1], [-0.96, 2.72, -2.99, 0.16, 0.14, 0.04, 0xff1a1a, 1], [0.96, 2.72, -2.99, 0.16, 0.14, 0.04, 0xff1a1a, 0],
+    [-0.35, 0.82, 2.925, 0.12, 0.08, 0.02, 0x1a4dff, 0], [0.35, 0.82, 2.925, 0.12, 0.08, 0.02, 0xff1a1a, 1], [-1.06, 1.42, 1.9, 0.02, 0.1, 0.18, 0xff1a1a, 0], [1.06, 1.42, 1.9, 0.02, 0.1, 0.18, 0x1a4dff, 1]]);
+}
+
+/* a fire engine: a tall cab-over cab, lockers with roller shutters down the sides, a ladder on top, a white band, chrome bumper and reel */
+function fireEngine(S, gP, gG, gT, gD, gLt, tl, lod) {
+  const K = carKit(lod), DK = [0.035, 0.035, 0.04], GL = [1, 1, 1], WHT = [0.92, 0.92, 0.9], CHR = [0.82, 0.83, 0.85], ALU = [0.7, 0.72, 0.74], YEL = [0.98, 0.8, 0.1];
+  K.blk(gP, 0, 1.62, 2.55, 2.3, 1.75, 1.6, K.WH);   /* cab */
+  K.blk(gG, 0, 2.05, 3.36, 2.12, 0.78, 0.03, GL, -0.08); for (const sx of [-1, 1]) { K.blk(gG, sx * 1.152, 2.05, 2.75, 0.02, 0.66, 0.9, GL); K.blk(gG, sx * 1.152, 2.05, 1.95, 0.02, 0.66, 0.6, GL); }
+  K.blk(gD, 0, 2.55, 2.45, 2.24, 0.06, 1.5, DK);   /* roof edge */
+  K.blk(gP, 0, 1.55, -1.0, 2.36, 1.6, 4.6, K.WH);   /* body */
+  K.blk(gD, 0, 0.7, -0.5, 2.3, 0.22, 6.0, DK);   /* frame under it */
+  /* lockers: aluminium roller shutters, three a side */
+  for (const sx of [-1, 1]) { const x = sx * 1.186;
+    for (const z of [0.6, -0.9, -2.4]) { K.blk(gT, x, 1.55, z, 0.012, 1.2, 1.3, ALU); for (let k = 0; k < 9; k++) K.blk(gT, x + sx * 0.003, 1.0 + k * 0.13, z, 0.008, 0.012, 1.28, [0.55, 0.57, 0.6]); K.blk(gT, x + sx * 0.006, 1.02, z, 0.01, 0.05, 0.5, CHR); }
+    K.blk(gT, x, 2.36, -1.0, 0.014, 0.12, 4.6, WHT); K.blk(gT, sx * 1.152, 1.15, 2.55, 0.014, 0.14, 1.6, WHT); K.blk(gT, sx * 1.152, 1.3, 2.55, 0.014, 0.04, 1.6, YEL); }
+  /* the ladder on the roof (two rails and rungs) and a hose reel at the back */
+  for (const sx of [-1, 1]) { K.blk(gT, sx * 0.42, 2.48, -0.8, 0.06, 0.12, 5.6, ALU); for (const z of [1.6, -3.0]) K.blk(gD, sx * 0.42, 2.38, z, 0.08, 0.1, 0.1, DK); }
+  for (let k = 0; k < 18; k++) K.blk(gT, 0, 2.48, 1.9 - k * 0.31, 0.84, 0.035, 0.035, ALU);
+  K.drum(gD, 0, 1.75, -3.34, 0.42, 0.16, [0.3, 0.3, 0.32], 'z'); K.drum(gT, 0, 1.75, -3.36, 0.36, 0.14, YEL, 'z');
+  /* nose: chrome bumper, grille, lamps; the back: tail lamps and a step */
+  K.blk(gT, 0, 0.62, 3.42, 2.3, 0.3, 0.16, CHR); K.blk(gT, 0, 1.12, 3.36, 1.3, 0.52, 0.02, CHR); for (let k = 0; k < 6; k++) K.blk(gD, 0, 0.92 + k * 0.08, 3.37, 1.24, 0.02, 0.02, DK);
+  for (const sx of [-1, 1]) { K.drum(gLt, sx * 0.85, 1.0, 3.37, 0.13, 0.03, GL, 'z'); K.blk(gLt, sx * 1.02, 0.66, 3.51, 0.14, 0.06, 0.02, [1, 0.6, 0.2]); K.blk(tl, sx * 1.0, 0.95, -3.31, 0.16, 0.38, 0.02, GL); K.blk(gD, sx * 1.3, 2.2, 3.1, 0.05, 0.4, 0.2, DK); }
+  K.blk(gD, 0, 0.55, -3.38, 2.2, 0.18, 0.2, DK);
+  K.blk(gD, 0, 2.6, 2.6, 1.8, 0.08, 0.3, DK);
+  K.done();
+  return svcLights([[-0.65, 2.68, 2.6, 0.5, 0.13, 0.24, 0xff1a1a, 0], [0, 2.68, 2.6, 0.36, 0.13, 0.24, 0xffffff, 1], [0.65, 2.68, 2.6, 0.5, 0.13, 0.24, 0xff1a1a, 1],
+    [-1.1, 2.4, -3.32, 0.14, 0.18, 0.04, 0xff1a1a, 0], [1.1, 2.4, -3.32, 0.14, 0.18, 0.04, 0xff1a1a, 1], [-0.5, 1.12, 3.38, 0.14, 0.1, 0.02, 0xff1a1a, 1], [0.5, 1.12, 3.38, 0.14, 0.1, 0.02, 0xff1a1a, 0],
+    [-1.19, 1.0, 3.0, 0.02, 0.12, 0.22, 0xff1a1a, 0], [1.19, 1.0, 3.0, 0.02, 0.12, 0.22, 0xff1a1a, 1]]);
+}
+
+/* a tow truck: a pickup-style cab, a deck with a crane boom and a winch hook, and a wheel-lift at the back */
+function towTruck(S, gP, gG, gT, gD, gLt, tl, lod) {
+  const K = carKit(lod), DK = [0.035, 0.035, 0.04], GL = [1, 1, 1], CHR = [0.8, 0.81, 0.83], STEEL = [0.32, 0.33, 0.35], STRIPE = [0.1, 0.1, 0.1];
+  K.blk(gP, 0, 0.82, 2.1, 2.0, 0.66, 1.8, K.WH); K.blk(gP, 0, 1.2, 2.25, 1.94, 0.16, 1.45, K.WH, 0.07);   /* nose and hood */
+  K.blk(gP, 0, 1.62, 0.85, 2.0, 1.12, 1.3, K.WH);   /* cab */
+  K.blk(gG, 0, 1.75, 1.52, 1.86, 0.6, 0.04, GL, -0.35); for (const sx of [-1, 1]) K.blk(gG, sx * 1.006, 1.78, 0.85, 0.02, 0.5, 1.0, GL); K.blk(gG, 0, 1.8, 0.195, 1.6, 0.42, 0.02, GL);
+  K.blk(gD, 0, 0.82, -1.5, 2.02, 0.42, 3.0, STEEL);   /* the deck */
+  for (const sx of [-1, 1]) { K.blk(gP, sx * 0.94, 1.15, -1.5, 0.14, 0.36, 3.0, K.WH); for (let k = 0; k < 6; k++) K.blk(gT, sx * 1.016, 1.15, -0.2 - k * 0.5, 0.012, 0.3, 0.22, k % 2 ? STRIPE : [0.95, 0.75, 0.1]); }
+  /* the boom: a post, the arm raked back, a cable and the hook */
+  K.blk(gD, 0, 1.55, -0.5, 0.42, 1.0, 0.42, STEEL);
+  K.blk(gT, 0, 2.15, -1.55, 0.3, 0.26, 2.5, [0.85, 0.15, 0.1], 0.32);
+  K.tube(gD, [0, 1.75, -2.72], [0, 1.0, -2.75], 0.012, DK); K.drum(gT, 0, 0.95, -2.75, 0.07, 0.05, CHR, 'x');
+  /* the wheel-lift: a low frame sticking out behind */
+  K.blk(gD, 0, 0.45, -3.25, 0.2, 0.12, 0.7, STEEL); K.blk(gD, 0, 0.45, -3.6, 1.5, 0.1, 0.15, STEEL); for (const sx of [-1, 1]) K.blk(gD, sx * 0.62, 0.48, -3.48, 0.12, 0.08, 0.35, STEEL);
+  /* grille, lamps, bumpers */
+  K.blk(gD, 0, 0.88, 3.005, 1.3, 0.42, 0.02, DK); for (let k = 0; k < 5; k++) K.blk(gT, 0, 0.72 + k * 0.08, 3.015, 1.26, 0.02, 0.012, CHR);
+  for (const sx of [-1, 1]) { K.blk(gLt, sx * 0.78, 0.98, 3.005, 0.28, 0.16, 0.02, GL); K.blk(tl, sx * 0.9, 1.0, -3.0, 0.12, 0.3, 0.02, GL); K.blk(gD, sx * 1.12, 1.82, 1.25, 0.05, 0.28, 0.14, DK); }
+  K.blk(gT, 0, 0.5, 3.06, 2.0, 0.24, 0.14, CHR); K.blk(gD, 0, 0.55, -3.0, 2.0, 0.2, 0.12, DK);
+  K.blk(gD, 0, 2.21, 0.85, 1.5, 0.07, 0.3, DK);
+  K.done();
+  return svcLights([[-0.55, 2.28, 0.85, 0.3, 0.13, 0.22, 0xffa000, 2], [-0.18, 2.28, 0.85, 0.3, 0.13, 0.22, 0xffa000, 2], [0.18, 2.28, 0.85, 0.3, 0.13, 0.22, 0xffa000, 2], [0.55, 2.28, 0.85, 0.3, 0.13, 0.22, 0xffa000, 2],
+    [-0.95, 1.4, -3.0, 0.12, 0.1, 0.04, 0xffa000, 2], [0.95, 1.4, -3.0, 0.12, 0.1, 0.04, 0xffa000, 2]]);
+}
+CUSTOM_CARS.ambulance = ambulanceVan; CUSTOM_CARS.fireengine = fireEngine; CUSTOM_CARS.towtruck = towTruck;
+
 /* ---- js/06_carmodel_xtra.js ---- */
 /* ================= four more hand-built cars: a low sand rail, a box-flared rally hatch, a woodie surf wagon and a lowrider on air =================
    Original designs. They reuse the body-section helpers of 06_carmodel_more.js and the moving-parts system (S.part + a returned rig) of buildCarModel. */
@@ -11209,7 +11314,7 @@ function updatePeds(dt) {
       } else {
         const k = Math.exp(-3.2 * dt); p.vx *= k; p.vz *= k; p.x += p.vx * dt; p.z += p.vz * dt;
         p.tilt += (p.lieT - p.tilt) * Math.min(1, dt * 9);
-        if (p.t > 4.2) { p.state = 'rise'; p.t = 0; }
+        if (p.t > 4.2 && !p.patient) { p.state = 'rise'; p.t = 0; }   /* an ambulance call's patient stays down (08_duty.js) */
       }
     } else if (p.state === 'rise') {
       p.t += dt; p.tilt += (0 - p.tilt) * Math.min(1, dt * 4.5); p.y += ((p.T.baseH + 0.1) - p.y) * Math.min(1, dt * 6);
@@ -13638,7 +13743,7 @@ function placeDyn(d) {
   const r = d.road; roadPoint(r, d.s, _rp);
   let dx = _rp.tx * d.dir, dz = _rp.tz * d.dir; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   const rx = dz, rz = -dx;
-  d.x = _rp.x + rx * d.lane; d.z = _rp.z + rz * d.lane; d.y = _rp.h + 0.12;
+  const ln = d.lane + (d.pull || 0) * 1.9 * Math.sign(d.lane || 1); d.x = _rp.x + rx * ln; d.z = _rp.z + rz * ln; d.y = _rp.h + 0.12;
   d.dx = dx; d.dz = dz; d.yaw = Math.atan2(dx, dz);
   const sg = r.pts[_rp.seg], sb = r.pts[Math.min(r.pts.length - 1, _rp.seg + 1)]; const sl = (sb.h - sg.h) / (r.cum[Math.min(r.cum.length - 1, _rp.seg + 1)] - r.cum[_rp.seg] || 1) * d.dir;
   d.pitch = Math.atan(sl); d.vx = dx * d.v; d.vz = dz * d.v;
@@ -13688,6 +13793,7 @@ function updateTraffic(dt) {
     for (const o of Dyn.list) if (o !== d && o.road === d.road && o.dir === d.dir) look(o.x, o.z, o.v);
     for (const o of Dyn.extra) look(o.x, o.z, o.v);
     for (const o of Peds.list) if (o.onRoad && Math.abs(o.x - d.x) < 40 && Math.abs(o.z - d.z) < 40) look(o.x, o.z, 0);
+    const yl = Duty.yieldFor(d); d.pull = (d.pull || 0) + ((yl >= 1 ? 1 : 0) - (d.pull || 0)) * Math.min(1, dt * 1.5); if (yl) tv = Math.min(tv, d.vt * (yl >= 1 ? 0.25 : 0.55));   /* lights behind: pull over and slow (08_duty.js) */
     d.brake = tv < d.v - 0.6; d.v += clamp(tv - d.v, -9 * dt, 3.2 * dt);
     d.s += d.dir * d.v * dt;
     if (d.s < 0 || d.s > d.road.len) { d.dir = -d.dir; d.s = clamp(d.s, 0, d.road.len); }
@@ -15749,6 +15855,256 @@ Dunes.drawFull = function (g, k) {
   g.font = '700 ' + Math.round(13 * k) + 'px Rajdhani, sans-serif'; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 3.5 * k; g.strokeText('DUNE DASH', s[0], s[1] - 16 * k); g.fillText('DUNE DASH', s[0], s[1] - 16 * k);
   g.restore();
 };
+
+/* ---- js/08_duty.js ---- */
+/* ================= EMERGENCY SHIFTS: AMBULANCE, FIRE ENGINE, TOW TRUCK =================
+   Start a shift from the phone (Dispatch). You are handed the service vehicle (your own car waits for you and comes back when the shift
+   ends) and the calls come in one after another, each with a GPS route and a beam over the scene. Lights and siren come on for a call (H
+   switches them), and traffic ahead pulls over to let you by.
+   - Ambulance: someone has collapsed. Get there, stop beside them and they are loaded (a few seconds). Then the nearest hospital: their
+     condition drops with time, with every knock and with harsh cornering, so drive fast and smooth. Paid for the time and their condition;
+     if their condition reaches zero they are lost and there is no fare.
+   - Fire engine: a building is burning and the fire spreads. Park close, then hold Space (or A) to spray the water cannon wherever the camera
+     looks (drag the mouse / right stick to aim). Put every flame out before the building is gutted. Paid for what is left standing.
+   - Tow truck: a car has broken down (hazards blinking, steam from the bonnet). Stop in front of it and it is hooked on, then take it to the
+     nearest garage or dealership. Paid by the distance.
+   Ending the shift (phone, or crashing the vehicle into a wreck) settles up and gives you your own car back. */
+const Duty = { on: false, kind: null, prev: null, call: null, earned: 0, done: 0, lost: 0, t: 0, tg: null, el: null, nextT: 0, spray: false };
+const DUTY = {
+  amb: { car: 'svc_amb', name: 'Ambulance', icon: '🚑', role: 'paramedic' },
+  fire: { car: 'svc_fire', name: 'Fire engine', icon: '🚒', role: 'firefighter' },
+  tow: { car: 'svc_tow', name: 'Tow truck', icon: '🛻', role: 'tow driver' }
+};
+/* the vehicles (never for sale: price 0, not owned, so the garage and dealers do not show them) */
+const SVC_CARS = [
+  { id: 'svc_amb', name: 'Medic Ambulance', cls: 'Ambulance', price: 0, service: true, paint: 4, dy: 0.62, snd: { f: 0.72, lp: 0.7 }, dial: 200,
+    blurb: 'A box-bodied ambulance: tall, soft and quicker than it looks.',
+    p: { m: 3300, a: 1.85, b: 1.95, Iz: 7600, rw: 0.36, fd: 3.7, gears: [3.6, 2.1, 1.42, 1.0, 0.78], idle: 720, red: 5000, track: 1.76, cgh: 0.98, rd: 0.75, rsf: 0.52, cf: 9.6, cr: 12.2 },
+    t: { Tmax: 760, mu: 1.05, cd: 1.15, brk: 0.95, off: 1.1, cl: 0 }, stats: { spd: 4, acc: 3, hdl: 3, off: 4 },
+    body: { susp: 0.13, L: 5.95, W: 2.06, H: 1.0, C: 1.2, wr: 0.4, y0: 0.5, tw: 0.3, rim: [0.85, 0.85, 0.88], custom: 'ambulance' } },
+  { id: 'svc_fire', name: 'Engine 7', cls: 'Fire engine', price: 0, service: true, paint: 0, dy: 0.95, snd: { f: 0.55, lp: 0.55 }, dial: 160,
+    blurb: 'A pumper with a roof cannon. Heavy, slow to stop, unstoppable.',
+    p: { m: 8200, a: 2.55, b: 2.05, Iz: 26000, rw: 0.46, fd: 4.6, gears: [4.2, 2.6, 1.7, 1.2, 0.9], idle: 650, red: 3800, track: 1.95, cgh: 1.05, rd: 0.7, rsf: 0.5, cf: 9.2, cr: 11.6 },
+    t: { Tmax: 2100, mu: 1.0, cd: 1.6, brk: 0.85, off: 1.0, cl: 0 }, stats: { spd: 3, acc: 2, hdl: 2, off: 3 },
+    body: { susp: 0.12, L: 6.95, W: 2.34, H: 1.0, C: 1.05, wr: 0.52, y0: 0.6, tw: 0.36, rim: [0.85, 0.85, 0.88], custom: 'fireengine' } },
+  { id: 'svc_tow', name: 'Hook & Haul Tow', cls: 'Tow truck', price: 0, service: true, paint: 2, dy: 0.5, snd: { f: 0.62, lp: 0.66 }, dial: 180,
+    blurb: 'A wrecker with a boom and a wheel-lift.',
+    p: { m: 4300, a: 1.95, b: 1.75, Iz: 9800, rw: 0.42, fd: 4.0, gears: [3.8, 2.2, 1.5, 1.05, 0.8], idle: 700, red: 4300, track: 1.8, cgh: 0.9, rd: 0.75, awd: true, rsf: 0.5, cf: 9.6, cr: 12.0 },
+    t: { Tmax: 1150, mu: 1.05, cd: 1.25, brk: 0.95, off: 1.25, cl: 0 }, stats: { spd: 3, acc: 3, hdl: 3, off: 6 },
+    body: { susp: 0.14, L: 6.1, W: 2.04, H: 0.8, C: 0.85, wr: 0.44, y0: 0.55, tw: 0.32, rim: [0.85, 0.85, 0.88], custom: 'towtruck' } }
+];
+for (const d of SVC_CARS) { CARS.push(d); CAR_BY_ID[d.id] = d; const b = d.body; d.top = b.y0 + b.H + 0.1 + b.C; d.hl = b.L / 2; }
+const _dyP = {}, _dyN = { x: 0, z: 0 }, _dyV = new THREE.Vector3();
+
+/* ---------- start and end ---------- */
+Duty.can = function () {
+  if (App.mode !== 'play') return 'Not now'; if (Mi) return 'Finish or abandon your run first'; if (Race.on || Rally.on || Drag.on || Derby.on) return 'Not during a race';
+  if (Fly.on || Boat.on || Surf.on) return 'Get back on the road first'; if (Wanted.stars > 0) return 'Lose the police first'; if (Fare.phase !== 'idle') return 'You have a taxi fare waiting';
+  return '';
+};
+Duty.start = function (kind) {
+  const no = Duty.can(); if (no) { UI.toast(no, 'bad'); return false; } if (Duty.on) Duty.end(true);
+  const D = DUTY[kind]; Duty.prev = save.car; save.dutyPrev = save.car;
+  const x = Foot.on ? Foot.x : car.x, z = Foot.on ? Foot.z : car.z; if (!findNearestRoadPoint(x, z, _dyP)) return false;
+  applyCar(D.car, true); spawnAt(_dyP.x, _dyP.z, Math.atan2(_dyP.tx, _dyP.tz)); car.health = 100;
+  Duty.on = true; Duty.kind = kind; Duty.call = null; Duty.earned = 0; Duty.done = 0; Duty.lost = 0; Duty.t = 0; Duty.nextT = 2.5; car.siren = false;
+  Duty.ui(true); UI.banner('ON SHIFT', D.name + ' · the first call is coming in'); Snd.beep(880, 0.08); writeSave(); return true;
+};
+Duty.end = function (quiet) {
+  if (!Duty.on) return; Duty.clearCall(); const D = DUTY[Duty.kind], prev = Duty.prev && CAR_BY_ID[Duty.prev] && !CAR_BY_ID[Duty.prev].service ? Duty.prev : 'rook';
+  Duty.on = false; car.siren = false; Duty.tg = null; save.dutyPrev = null;
+  if (!Foot.on && !Fly.on && !Boat.on) { const x = car.x, z = car.z, yaw = car.yaw; applyCar(prev, true); spawnAt(x, z, yaw); } else applyCar(prev, true);
+  Duty.ui(false); writeSave();
+  if (!quiet) UI.banner('SHIFT OVER', Duty.done + ' call' + (Duty.done === 1 ? '' : 's') + ' · earned ' + money(Duty.earned) + (Duty.lost ? ' · ' + Duty.lost + ' lost' : ''));
+};
+/* a save made mid-shift: you come back in your own car */
+Duty.restore = function () { if (save.dutyPrev && CAR_BY_ID[save.car] && CAR_BY_ID[save.car].service) { save.car = save.dutyPrev; save.dutyPrev = null; } else if (CAR_BY_ID[save.car] && CAR_BY_ID[save.car].service) save.car = 'rook'; };
+
+/* ---------- places ---------- */
+Duty.townAt = function (x, z) { let T = towns[0], bd = 1e18; for (const t of towns) { const d = (t.cx - x) ** 2 + (t.cz - z) ** 2; if (d < bd) { bd = d; T = t; } } return T; };
+/* a street corner in a town between dmin and dmax metres away (as the crow flies) */
+Duty.spot = function (dmin, dmax) {
+  for (let k = 0; k < 40; k++) {
+    const T = k < 30 ? Duty.townAt(car.x, car.z) : towns[(Math.random() * towns.length) | 0], i = 1 + ((Math.random() * (T.N - 1)) | 0), j = 1 + ((Math.random() * (T.N - 1)) | 0);
+    const a = { i, j, sx: Math.random() < 0.5 ? -1 : 1, sz: Math.random() < 0.5 ? -1 : 1 }; pedNodePos(T, a, { jx: 0, jz: 0 }, _dyN);
+    const d = Math.hypot(_dyN.x - car.x, _dyN.z - car.z); if (d < dmin || d > dmax) continue;
+    if (!findNearestRoadPoint(_dyN.x, _dyN.z, _dyP) || _dyP.dist > 14) continue;
+    return { T, a, x: _dyN.x, z: _dyN.z, rx: _dyP.x, rz: _dyP.z, tx: _dyP.tx, tz: _dyP.tz };
+  }
+  return null;
+};
+/* where to take them: the nearest hospital's kerb, or the nearest garage / dealership */
+Duty.dest = function (kinds, x, z) {
+  Bld.prep(); let best = null, bd = 1e18; for (const S of Bld.sites) if (kinds.includes(S.kind)) { const d = (S.x - x) ** 2 + (S.z - z) ** 2; if (d < bd) { bd = d; best = S; } }
+  if (!best) return null; const r = { S: best, x: best.x, z: best.z, name: best.name };
+  const rec = Bld.lots.get(best.key); if (rec && rec.door) { r.x = rec.door.ox + rec.door.nx * 7; r.z = rec.door.oz + rec.door.nz * 7; r.door = true; }
+  else if (findNearestRoadPoint(best.x, best.z, _dyP)) { r.x = _dyP.x; r.z = _dyP.z; }
+  return r;
+};
+
+/* ---------- calls ---------- */
+Duty.newCall = function () {
+  const k = Duty.kind, s = Duty.spot(260, 900) || Duty.spot(120, 1600); if (!s) { Duty.nextT = 3; return; }
+  const C = Duty.call = { kind: k, s, ph: 'go', t: 0, x: s.x, z: s.z, label: '' };
+  if (k === 'amb') { C.cond = 100; C.label = pickOf(['Collapsed on the pavement', 'Fell and hit their head', 'Chest pains', 'Fainted in the heat', 'Hit by a cyclist']); C.who = null; }
+  else if (k === 'fire') { const b = Duty.fireSite(s); if (!b) { Duty.call = null; Duty.nextT = 2; return; } Object.assign(C, b); C.burn = 0; C.label = pickOf(['Kitchen fire, spreading', 'Fire on the upper floors', 'Smoke from the windows', 'Electrical fire']); }
+  else { C.label = pickOf(['Broken down, blocking a lane', 'Flat battery', 'Overheated engine', 'Out of fuel', 'Snapped fan belt']); Duty.towCar(C); }
+  car.siren = true; Snd.beep(700, 0.1); Snd.beep(940, 0.1);
+  UI.toast(DUTY[k].icon + ' ' + C.label + ' · ' + s.T.name + ' · ' + Math.round(Math.hypot(s.x - car.x, s.z - car.z)) + ' m', 'info');
+};
+Duty.clearCall = function () {
+  const C = Duty.call; if (!C) return;
+  if (C.who) { C.who.patient = false; C.who.keep = false; if (C.who.state === 'down') C.who.state = 'gone'; C.who = null; }
+  if (C.mesh) { scene.remove(C.mesh); disposeCar(C.mesh); C.mesh = null; }
+  if (C.glow) { for (const g of C.glow) scene.remove(g); C.glow = null; }
+  Duty.call = null; Duty.tg = null;
+};
+Duty.pay = function (base, why) {
+  const C = Duty.call, n = Math.round(base / 5) * 5; save.money += n; Duty.earned += n; Duty.done++; save.rep = (save.rep || 0) + 1; writeSave();
+  Snd.win(); UI.banner('CALL DONE', why + ' · ' + money(n)); Duty.clearCall(); car.siren = false; Duty.nextT = 6;
+};
+Duty.fail = function (why) { Duty.lost++; Snd.fail(); UI.banner('CALL LOST', why); Duty.clearCall(); car.siren = false; Duty.nextT = 7; };
+
+/* the ambulance: put a collapsed person on the corner when you are near enough for people to be about */
+Duty.patient = function (C) {
+  if (C.who || Math.hypot(C.x - car.x, C.z - car.z) > 130) return;
+  if (!pedSpawn(false)) return; const p = Peds.list[Peds.list.length - 1];
+  p.T = C.s.T; p.a = C.s.a; p.x = C.x; p.z = C.z; p.y = p.T.baseH + 0.1; p.state = 'down'; p.air = false; p.t = 0; p.vx = p.vz = 0; p.lieT = 1.5; p.tilt = 1.5; p.patient = true; p.keep = true; p.yaw = Math.random() * TAU;
+  C.who = p;
+};
+/* the fire: a building facing the street near the corner, and four flames along its front */
+Duty.fireSite = function (s) {
+  const cx = Math.floor(s.x / CHUNK), cz = Math.floor(s.z / CHUNK); let best = null, bd = 1e9;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const ch = Chunks.get(cx + dx, cz + dz); if (!ch) continue;
+    for (const o of ch.cols.b) { const h = o[4] - o[5], w = Math.max(o[2] - o[0], o[3] - o[1]); if (h < 6 || h > 40 || w < 8 || w > 40) continue; const qx = clamp(s.x, o[0], o[2]), qz = clamp(s.z, o[1], o[3]), d = Math.hypot(qx - s.x, qz - s.z); if (d < bd && d < 30) { bd = d; best = o; } }
+  }
+  if (!best) { /* the chunk is not built yet: a burning house at the corner, judged when you get there */ return { pend: true, o: null, pts: [] }; }
+  return Duty.fireOn(best, s);
+};
+Duty.fireOn = function (o, s) {
+  /* the face nearest the road */
+  const fx = [o[0], o[2], (o[0] + o[2]) / 2, (o[0] + o[2]) / 2], fz = [(o[1] + o[3]) / 2, (o[1] + o[3]) / 2, o[1], o[3]], nrm = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  let f = 0, bd = 1e9; for (let k = 0; k < 4; k++) { const d = Math.hypot(fx[k] + nrm[k][0] * 6 - s.rx, fz[k] + nrm[k][1] * 6 - s.rz); if (d < bd) { bd = d; f = k; } }
+  const n = nrm[f], along = f < 2 ? [0, 1] : [1, 0], half = f < 2 ? (o[3] - o[1]) / 2 : (o[2] - o[0]) / 2, h = o[4] - o[5], pts = [];
+  for (let k = 0; k < 4; k++) { const u = (k / 3 - 0.5) * half * 1.4, y = o[5] + 2 + (k % 2 ? 0.55 : 0.25) * (h - 2.5); pts.push({ x: fx[f] + n[0] * 0.4 + along[0] * u, y: Math.min(o[4] - 1, y), z: fz[f] + n[1] * 0.4 + along[1] * u, hp: 1 }); }
+  return { pend: false, o, n, pts, x: fx[f] + n[0] * 9, z: fz[f] + n[1] * 9 };
+};
+/* the broken-down car on the kerb */
+Duty.towCar = function (C) {
+  const s = C.s, vi = (Math.random() * 3) | 0, m = buildCarMesh(trafficColorAt(s.rx, s.rz), vi); const yaw = Math.atan2(s.tx, s.tz), rx = s.tz, rz = -s.tx;
+  C.cx = s.rx + rx * 3.4; C.cz = s.rz + rz * 3.4; C.yaw = yaw; C.hl = CAR_VARIANTS[vi].L / 2; C.x = C.cx; C.z = C.cz;
+  groundAt(C.cx, C.cz, _dyP); m.position.set(C.cx, _dyP.h + 0.12, C.cz); m.rotation.set(0, yaw, 0); scene.add(m); C.mesh = m;
+};
+
+/* ---------- every frame ---------- */
+Duty.update = function (dt) {
+  if (!Duty.on) return; Duty.t += dt;
+  if (App.mode !== 'play') return;
+  if (Foot.on || Fly.on || Boat.on) { Duty.hud(); return; }
+  if (car.wrecked > 0) { Duty.fail('The ' + DUTY[Duty.kind].name.toLowerCase() + ' is wrecked'); Duty.end(); return; }
+  if (!Duty.call) { Duty.nextT -= dt; if (Duty.nextT <= 0) Duty.newCall(); Duty.hud(); return; }
+  const C = Duty.call; C.t += dt; const sp = Math.abs(car.speed), d = Math.hypot(C.x - car.x, C.z - car.z);
+  if (Duty.kind === 'amb') Duty.ambTick(C, dt, sp, d);
+  else if (Duty.kind === 'fire') Duty.fireTick(C, dt, sp);
+  else Duty.towTick(C, dt, sp);
+  if (Duty.call) Duty.tg = { x: Duty.call.x, z: Duty.call.z, label: Duty.call.dest ? Duty.call.dest.name : Duty.call.label };
+  Duty.hud();
+};
+Duty.ambTick = function (C, dt, sp, d) {
+  if (C.ph === 'go') {
+    C.cond -= dt * 0.35; Duty.patient(C);
+    if (C.who && d < 9 && sp < 1.2) { C.ph = 'load'; C.lt = 0; }
+  } else if (C.ph === 'load') {
+    C.lt += dt; if (sp > 2) { C.ph = 'go'; return; }
+    if (C.lt > 3) { if (C.who) { C.who.patient = false; C.who.keep = false; C.who.state = 'gone'; C.who = null; } C.ph = 'ride'; C.dest = Duty.dest(['hospital'], car.x, car.z) || Duty.dest(['apts'], car.x, car.z); if (C.dest) { C.x = C.dest.x; C.z = C.dest.z; } C.d0 = Math.hypot(C.x - car.x, C.z - car.z); Snd.beep(1000, 0.06); UI.toast('Patient on board · get them to ' + (C.dest ? C.dest.name : 'hospital'), 'info'); }
+  } else if (C.ph === 'ride') {
+    if (C.dest && !C.dest.door && Bld.lots.get(C.dest.S.key)) { const nd = Duty.dest([C.dest.S.kind], C.dest.S.x, C.dest.S.z); if (nd) { C.dest = nd; C.x = nd.x; C.z = nd.z; } }   /* the kerb outside the door, once its street is built */
+    C.cond -= dt * 0.45 + Math.max(0, Math.abs(car.ayL || 0) - 6) * dt * 1.6 + Math.max(0, Math.abs(car.axL || 0) - 8) * dt * 0.8;
+    if (car.crashFlag > 2.5) C.cond -= car.crashFlag * 1.6;
+    if (C.cond <= 0) { Duty.fail('The patient did not make it'); return; }
+    if (d < 14 && sp < 1.5) Duty.pay(180 + C.cond * 3.2 + Math.max(0, 120 - C.t) * 1.5, 'Patient delivered in ' + Math.round(C.cond) + '% condition');
+  }
+  if (Duty.call === C && C.ph === 'go' && C.cond <= 0) Duty.fail('Too late: the patient did not make it');
+};
+Duty.fireTick = function (C, dt, sp) {
+  if (C.pend && Math.hypot(C.s.x - car.x, C.s.z - car.z) < 260) { const b = Duty.fireSite(C.s); if (b.pend) { C.pend = false; C.pts = [{ x: C.s.x, y: C.s.T.baseH + 3, z: C.s.z, hp: 1 }]; } else Object.assign(C, b); }
+  const live = C.pts.filter((p) => p.hp > 0); C.burn += dt * (0.25 + live.length * 0.22);   /* about 100 s with all four going */
+  if (C.burn >= 100) { Duty.fail('The building burned out'); return; }
+  /* the flames: fire and smoke from each point still alight, more of it the longer it has burned */
+  const near = Math.hypot(C.s.x - car.x, C.s.z - car.z) < 700;
+  if (near) for (const p of live) { const r = 0.8 + p.hp * 1.2 + C.burn * 0.01;
+    for (let k = 0; k < 2; k++) if (Math.random() < dt * 40) emit(Part.fire, p.x + (Math.random() - 0.5) * r, p.y - 0.6 + Math.random() * r * 0.5, p.z + (Math.random() - 0.5) * r, (Math.random() - 0.5) * 0.8, 1.4 + Math.random() * 2.2, (Math.random() - 0.5) * 0.8, 0.5 + Math.random() * 0.5, 0.8 + r * 0.6, 0.5, 1, 0.45, 0.12, 0.85, -0.5);
+    if (Math.random() < dt * 9) emit(Part.smoke, p.x, p.y + r * 0.6, p.z, (Math.random() - 0.5), 2.4 + Math.random() * 2, (Math.random() - 0.5), 4 + Math.random() * 3, 1.4 + r * 0.6, 3.5, 0.07, 0.07, 0.07, 0.6, -0.4); }
+  /* the water cannon: hold Space (or A) when you are stopped near the fire, and aim with the camera */
+  const close = C.pts.some((p) => Math.hypot(p.x - car.x, p.z - car.z) < 55);
+  let pad = false; const gp = typeof Pad !== 'undefined' && Pad.get ? Pad.get() : null; if (gp && gp.buttons[0] && gp.buttons[0].pressed) pad = true;
+  Duty.spray = close && sp < 2 && !!(Keys.Space || TouchIn.hand || pad);
+  if (Duty.spray) Duty.cannon(C, dt);
+  if (!live.length) Duty.pay(260 + (100 - C.burn) * 4.5, 'Fire out · ' + Math.round(100 - C.burn) + '% of the building saved');
+};
+Duty.cannon = function (C, dt) {
+  camera.getWorldDirection(_dyV); const S = 27, ox = car.x, oy = car.y + 3.0, oz = car.z;
+  const vx = _dyV.x * S, vy = _dyV.y * S + 4, vz = _dyV.z * S;
+  for (let k = 0; k < 5; k++) { const j = 0.06; emit(Part.smoke, ox, oy, oz, vx * (1 + (Math.random() - 0.5) * j) + (Math.random() - 0.5), vy + (Math.random() - 0.5), vz * (1 + (Math.random() - 0.5) * j) + (Math.random() - 0.5), 1.6, 0.35, 1.6, 0.78, 0.86, 1.0, 0.55, 9.8); }
+  /* where the stream goes: step along the arc, and soak any flame it passes close to */
+  for (let t = 0.05; t < 2.2; t += 0.05) { const x = ox + vx * t, y = oy + vy * t - 4.9 * t * t, z = oz + vz * t;
+    for (const p of C.pts) if (p.hp > 0 && (x - p.x) ** 2 + (y - p.y) ** 2 + (z - p.z) ** 2 < 2.6 * 2.6) { p.hp -= dt * 0.42; if (p.hp <= 0) { p.hp = 0; for (let i = 0; i < 12; i++) emit(Part.smoke, p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 2.5, 1.2, 2.5, 0.85, 0.85, 0.85, 0.5, -0.3); Snd.beep(500, 0.05); } }
+    if (y < terrainHeight(x, z)) break; }
+};
+Duty.towTick = function (C, dt, sp) {
+  if (C.ph === 'go') {
+    const m = C.mesh; if (m && Math.random() < dt * 6) emit(Part.smoke, C.cx + Math.sin(C.yaw) * C.hl * 0.7, m.position.y + 1.0, C.cz + Math.cos(C.yaw) * C.hl * 0.7, (Math.random() - 0.5) * 0.4, 1.2, (Math.random() - 0.5) * 0.4, 2.2, 0.7, 1.6, 0.85, 0.85, 0.88, 0.35, -0.3);
+    if (m) { const on = (Duty.t % 0.9) < 0.45; m.userData.brake = on; }
+    /* the tow truck's rear has to be near the broken car */
+    const bx = car.x - Math.sin(car.yaw) * CUR.hl, bz = car.z - Math.cos(car.yaw) * CUR.hl, d = Math.hypot(bx - C.cx, bz - C.cz) - C.hl;
+    if (d < 4 && sp < 1.2) { C.ph = 'hook'; C.lt = 0; }
+  } else if (C.ph === 'hook') {
+    C.lt += dt; if (sp > 2) { C.ph = 'go'; return; }
+    if (C.lt > 2.2) { C.ph = 'haul'; C.dest = Duty.dest(['dealer', 'kitlab'], car.x, car.z) || Duty.dest(['apts'], car.x, car.z); if (C.dest) { C.x = C.dest.x; C.z = C.dest.z; } C.d0 = Math.hypot(C.x - car.x, C.z - car.z); Snd.beep(600, 0.1); UI.toast('Hooked on · take it to ' + (C.dest ? C.dest.name : 'a garage'), 'info'); }
+  } else if (C.ph === 'haul') {
+    const m = C.mesh, s = Math.sin(car.yaw), c = Math.cos(car.yaw), back = CUR.hl + C.hl + 0.4;   /* on the wheel-lift: front up, rolling behind */
+    if (m) { m.position.set(car.x - s * back, car.y + 0.28, car.z - c * back); m.rotation.set(-0.09, car.yaw, 0, 'YXZ'); }
+    if (C.dest && !C.dest.door && Bld.lots.get(C.dest.S.key)) { const nd = Duty.dest([C.dest.S.kind], C.dest.S.x, C.dest.S.z); if (nd) { C.dest = nd; C.x = nd.x; C.z = nd.z; } }
+    if (Math.hypot(C.x - car.x, C.z - car.z) < 16 && sp < 1.5) Duty.pay(140 + C.d0 * 0.45, 'Car dropped at ' + (C.dest ? C.dest.name : 'the garage'));
+  }
+};
+/* traffic ahead pulls to the kerb and slows for the lights (07_traffic.js asks this) */
+Duty.yieldFor = function (d) {
+  if (!car.siren || Foot.on) return 0; const ex = car.x - d.x, ez = car.z - d.z, along = ex * d.dx + ez * d.dz, lat = ex * d.dz - ez * d.dx;
+  if (along < 0 && along > -50 && Math.abs(lat) < 5 && car.vx * d.dx + car.vz * d.dz > 3) return 1;   /* you are behind it, coming the same way */
+  if (along > 0 && along < 35 && Math.abs(lat) < 8) return 0.5;   /* coming towards it */
+  return 0;
+};
+
+/* ---------- the panel on screen ---------- */
+Duty.ui = function (on) {
+  if (!Duty.el) {
+    const st = document.createElement('style'); st.textContent = '#duty{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:30;min-width:260px;max-width:min(420px,86vw);background:rgba(8,12,20,.8);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:8px 14px;color:#fff;font:600 14px Rajdhani,system-ui,sans-serif;text-align:center;pointer-events:none}#duty b{font-size:16px;letter-spacing:.02em}#duty small{display:block;color:#b8c6dc;font-weight:500;font-size:13px}#duty .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.15);margin-top:6px;overflow:hidden}#duty .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff4a3a,#ffd23a,#3fd06a)}#duty .tip{color:#ffd23a}';
+    document.head.appendChild(st); const e = Duty.el = document.createElement('div'); e.id = 'duty'; e.hidden = true; document.body.appendChild(e);
+  }
+  Duty.el.hidden = !on; if (on) Duty.hud();
+};
+Duty.hud = function () {
+  if (!Duty.el || Duty.el.hidden) return; const D = DUTY[Duty.kind], C = Duty.call; let h = '<b>' + D.icon + ' ' + D.name + ' shift</b> · ' + money(Duty.earned);
+  if (Foot.on) h += '<small class="tip">Get back in the ' + D.name.toLowerCase() + ' to take calls</small>';
+  else if (!C) h += '<small>Waiting for the next call…</small>';
+  else {
+    const d = Math.round(Math.hypot(C.x - car.x, C.z - car.z));
+    if (Duty.kind === 'amb') h += '<small>' + (C.ph === 'ride' ? 'To ' + (C.dest ? C.dest.name : 'hospital') : C.ph === 'load' ? 'Loading the patient…' : C.label) + ' · ' + d + ' m</small><small>Patient ' + Math.max(0, Math.round(C.cond)) + '%' + (C.ph === 'go' && d < 30 ? ' · <span class="tip">stop beside them</span>' : C.ph === 'ride' ? ' · drive smoothly' : '') + '</small><div class="bar"><i style="width:' + Math.max(0, C.cond) + '%"></i></div>';
+    else if (Duty.kind === 'fire') { const n = C.pts.filter((p) => p.hp > 0).length; h += '<small>' + C.label + ' · ' + d + ' m · ' + n + ' flame' + (n === 1 ? '' : 's') + '</small><small>' + (Duty.spray ? '<span class="tip">Spraying · aim with the camera</span>' : d < 70 ? '<span class="tip">Stop, then hold Space / A to spray · drag / right stick to aim</span>' : 'Building ' + Math.round(100 - C.burn) + '% standing') + '</small><div class="bar"><i style="width:' + Math.max(0, 100 - C.burn) + '%"></i></div>'; }
+    else h += '<small>' + (C.ph === 'haul' ? 'Towing to ' + (C.dest ? C.dest.name : 'the garage') : C.ph === 'hook' ? 'Hooking it on…' : C.label) + ' · ' + d + ' m</small>' + (C.ph === 'go' && d < 40 ? '<small class="tip">Back up to it and stop</small>' : '');
+  }
+  if (Duty.el.innerHTML !== h) Duty.el.innerHTML = h;
+};
+/* the phone's Dispatch app */
+Duty.phoneHtml = function () {
+  let h = '<p class="ph-empty" style="margin:0 0 8px">' + (Duty.on ? 'On shift: ' + DUTY[Duty.kind].name + ' · ' + Duty.done + ' calls · ' + money(Duty.earned) : 'Take an emergency shift. Calls pay well; your own car waits for you.') + '</p>';
+  for (const k of ['amb', 'fire', 'tow']) { const D = DUTY[k]; h += '<button type="button" class="ph-row" data-duty="' + k + '"><span class="ph-av s">' + D.icon + '</span><span><b>' + D.name + '</b><small>' + (Duty.on && Duty.kind === k ? 'On shift now' : 'Start a shift as a ' + D.role) + '</small></span></button>'; }
+  if (Duty.on) h += '<button type="button" class="ph-row" data-duty="end"><span class="ph-av s">⏹</span><span><b>End shift</b><small>Get your own car back</small></span></button>';
+  return h;
+};
+Duty.phoneAct = function (k) { if (k === 'end') { Duty.end(); Phone.render(); return; } if (Duty.on && Duty.kind === k) return; if (Duty.start(k)) Phone.toggle(false); else Phone.render(); };
 
 /* ---- js/08_heist.js ---- */
 /* ================= GOLD RUSH: steal the prize cars off the freight trains =================
@@ -19441,6 +19797,7 @@ function updateGPS(dt) {
   GPS.t -= dt; if (GPS.t > 0) return; GPS.t = 1.2;
   let tg = null;
   if (Mi && Mi.phase !== 'done') { const cp = Mi.cps[Mi.idx]; if (cp) tg = { x: cp.x, z: cp.z, label: Mi.type === 'radar' && cp.gantry ? 'Speed camera' : (cp.finish ? 'Finish' : 'Checkpoint') }; }
+  else if (Duty.on && Duty.tg) tg = Duty.tg;   /* an emergency call (08_duty.js) */
   else if (Waypoint.on) tg = { x: Waypoint.x, z: Waypoint.z, label: 'Waypoint' };
   else if (Story.on && Story.tg && !Story.S().fin) tg = Story.tg;   /* Story Mode: the objective */
   if (tg) { Target.on = true; Target.x = tg.x; Target.z = tg.z; Target.label = tg.label; GPS.pts = (!Mi || Mi.type === 'delivery') ? computeRoute(car.x, car.z, tg.x, tg.z) : null; }
@@ -19554,7 +19911,7 @@ const Mission = { nearby: null };
      Messages  everything said on the phone and the radio.       Quests  the story's quest log (Story Mode).
      Map, Garage (the pause menu's), Bank (your money and reputation), Camera (saves a picture of the screen), Music (on / off). */
 const Phone = { open: false, app: 'home', el: null, btn: null, call: null, called: {} };
-const PHONE_APPS = [['contacts', '📇', 'Contacts'], ['messages', '💬', 'Messages'], ['quests', '📖', 'Quests'], ['map', '🗺️', 'Map'], ['garage', '🚗', 'Garage'], ['bank', '🏦', 'Bank'], ['camera', '📷', 'Camera'], ['music', '🎵', 'Music']];
+const PHONE_APPS = [['contacts', '📇', 'Contacts'], ['messages', '💬', 'Messages'], ['quests', '📖', 'Quests'], ['map', '🗺️', 'Map'], ['garage', '🚗', 'Garage'], ['bank', '🏦', 'Bank'], ['camera', '📷', 'Camera'], ['music', '🎵', 'Music'], ['dispatch', '🚨', 'Dispatch']];
 /* ---------- calls: they pick up, and you talk ----------
    A call rings, then they answer (what they say first depends on where the story is and how they feel about you). You pick what to say from the
    buttons; each answer can move the relationship, and some set things going (ask Mara out and the dinner is on; say sorry to Rico and you may be
@@ -19682,6 +20039,7 @@ Phone.render = function () {
   } else if (a === 'messages') { const L = Story.comm.log.slice(-30).reverse(); h = top('Messages') + (L.length ? L.map((m) => '<div class="ph-msg"><b>' + (STORY_CAST[m.who] ? STORY_CAST[m.who].name : m.who || '—') + '</b>' + m.text + '</div>').join('') : '<p class="ph-empty">No messages yet.</p>'); }
   else if (a === 'quests') h = top('Quests') + '<div class="ph-log">' + Story.logHtml() + '</div>';
   else if (a === 'bank') h = top('Bank') + '<div class="ph-bank"><small>Balance</small><b>' + money(save.money) + '</b><small>Reputation ' + save.rep + '</small>' + (save.int && save.int.acct ? '<small>Savings ' + money(save.int.acct) + '</small>' : '') + '</div>';
+  else if (a === 'dispatch') h = top('Dispatch') + Duty.phoneHtml();
   scr.innerHTML = h;
 };
 Phone.init = function () {
@@ -19704,7 +20062,7 @@ Phone.init = function () {
   const p = Phone.el = document.createElement('div'); p.id = 'phone'; p.hidden = true; p.innerHTML = '<div class="scr"></div>'; document.body.appendChild(p);
   p.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.say) Phone.say(+t.dataset.say); else if (t.dataset.hang) Phone.hang(); else if (t.dataset.ph) { if (Phone.call) Phone.hang(); Phone.go(t.dataset.ph); } else if (t.dataset.call) Phone.dial(t.dataset.call); else if (t.dataset.svc) Phone.service(t.dataset.svc);
+    if (t.dataset.say) Phone.say(+t.dataset.say); else if (t.dataset.hang) Phone.hang(); else if (t.dataset.ph) { if (Phone.call) Phone.hang(); Phone.go(t.dataset.ph); } else if (t.dataset.call) Phone.dial(t.dataset.call); else if (t.dataset.svc) Phone.service(t.dataset.svc); else if (t.dataset.duty) Duty.phoneAct(t.dataset.duty);
     else if (t.dataset.act === 'sqt') { Story.trackSet(t.dataset.id); Phone.render(); }
     else if (t.dataset.act === 'sqreset' || t.dataset.act === 'sqreset2') Story.resetClick(t);
   });
@@ -28832,7 +29190,7 @@ UI.devFree = function (on) {
 UI.devAct = function (id) {
   const close = () => { if (App.mode === 'pause') UI.closeMenu(); };
   if (id === 'cash1') save.money += 1000; else if (id === 'cash10') save.money += 10000; else if (id === 'cash100') save.money += 100000;
-  else if (id === 'unlock') { for (const d of CARS) if (!d.stolen && !d.kit) save.owned[d.id] = true; UI.toast('All cars unlocked', 'good'); }
+  else if (id === 'unlock') { for (const d of CARS) if (!d.stolen && !d.kit && !d.service) save.owned[d.id] = true; UI.toast('All cars unlocked', 'good'); }
   else if (id === 'maxup') { for (const k in save.up) save.up[k] = 5; refreshTune(); car.nitro = tune.nitroMax; }
   else if (id === 'repair') car.health = 100;
   else if (id === 'relmax') { Rel.devMax(); UI.toast('All locals are best friends', 'good'); }
@@ -29238,7 +29596,7 @@ function onKey(code) {
     case 'Backquote': if (save.set.dev) Dev.hud = !Dev.hud; break;
     case 'KeyF': if (Race.on) { UI.toast('Finish the race or quit it first', 'info'); break; } if (Fly.on) Fly.exit(); else if (Boat.on) Boat.exit(); else if (Foot.on) { if (Jack.busy) break; if (Jack.tgt) Jack.begin(); else if (Fly.near) Fly.useNear(); else if (Boat.near) Boat.useNear(); else if (Foot.carNear) Foot.board(); else if (GAR.nearId) Home.drive(GAR.nearId); else UI.toast('Walk up to your car first', 'info'); } else Foot.exit(); break;
     case 'KeyG': if (!Fly.on && !Boat.on) Home.openEdit(); break;
-    case 'KeyH': if (Fly.on) { save.set.fassist = save.set.fassist === false; writeSave(); UI.toast('Flight assist ' + (save.set.fassist === false ? 'off' : 'on'), 'info'); } break;
+    case 'KeyH': if (Duty.on && !Foot.on && !Fly.on && !Boat.on) { car.siren = !car.siren; UI.toast('Lights and siren ' + (car.siren ? 'on' : 'off'), 'info'); break; } if (Fly.on) { save.set.fassist = save.set.fassist === false; writeSave(); UI.toast('Flight assist ' + (save.set.fassist === false ? 'off' : 'on'), 'info'); } break;
     case 'KeyQ': if (Foot.on) Fight.punch(); break;
     case 'KeyZ': if (Foot.on) Fight.punch('heavy'); break;
     case 'KeyX': if (Foot.on) Fight.punch('kick'); break;
@@ -32478,7 +32836,7 @@ function frame(now) {
   if (save.set.cycle) App.tod = (App.tod + dt * 0.02 * save.set.cycle) % 24;
   App.dmg = Math.max(0, App.dmg - dt * 1.1);
   if (App.mode === 'play') {
-    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); if (Fly.on) Fly.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam();
+    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); if (Fly.on) Fly.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam();
     if (!Cam.dragging) { Cam.lookYaw *= Math.exp(-dt * 4); Cam.lookPitch *= Math.exp(-dt * 4); }
   } else { updateTraffic(dt); updatePeds(dt); Rail.update(dt); if (App.mode === 'cut') Cut.frame(dt); else titleCamera(dt); }
   updateMarkerVis(dt, App.time); Story.visual(dt); Phone.tick(); Shop.visual(dt, App.time); Wk.visual(dt, App.time); Ven.visual(dt, App.time); Col.update(dt, App.time); Dunes.visual(dt); Bots.visual(dt); updateParticles(dt); if (Rally.on) Rally.visual(dt); if (Drag.on) Drag.visual(dt); if (Derby.on) Derby.visual(dt); Home.visual(dt); Fly.visual(dt); Boat.visual(dt); VM.visual(dt);
@@ -32514,7 +32872,7 @@ App.start = function () {
 async function boot() {
   try {
     let first = true; try { first = !localStorage.getItem(SAVE_KEY); } catch (e) { first = true; }
-    loadSave(); CUR = CAR_BY_ID[save.car] || CARS[0]; refreshTune(); bindUI(); bindInput(); Shop.initUI(); VM.initUI(); Ven.initUI(); Int.initUI(); KIT.initUI(); UI.resize();
+    loadSave(); Duty.restore(); CUR = CAR_BY_ID[save.car] || CARS[0]; refreshTune(); bindUI(); bindInput(); Shop.initUI(); VM.initUI(); Ven.initUI(); Int.initUI(); KIT.initUI(); UI.resize();
     if (first) { const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches; if (coarse) save.set.quality = 'low'; else if (window.innerWidth < 760 || (navigator.hardwareConcurrency || 8) <= 4) save.set.quality = 'med'; }
     UI.progress(0.03, 'Shaping the island'); await tick();
     genWorld(); Home.setup(); Shop.setup(); Ven.setup(); genMissions(); Col.setup(); Race.initUI(); Mech.init();
@@ -32544,7 +32902,7 @@ async function boot() {
     console.error(err); E.loadmsg.textContent = 'Could not start the 3D view: ' + (err && err.message ? err.message : err); window.__bootError = String(err && err.stack || err);
   }
 }
-window.__game = { get scene() { return scene; }, Hosp, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
+window.__game = { get scene() { return scene; }, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Duty, DUTY, pedNodePos, Hosp, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
 boot();
 
 })();
