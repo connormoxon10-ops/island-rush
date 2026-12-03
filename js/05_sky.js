@@ -260,7 +260,7 @@ function resizeRenderer() {
     for (const k of ['rt', 'a1', 'b1', 'a2', 'b2', 'ao', 'ao2', 'r1', 'r2']) if (Post[k]) { if (Post[k].depthTexture) Post[k].depthTexture.dispose(); Post[k].dispose(); Post[k] = null; }
     let rt = null;
     try { if (Q.ms > 0) { rt = new THREE.WebGLMultisampleRenderTarget(bw, bh, rtOpt(true)); rt.samples = Q.ms; } else rt = new THREE.WebGLRenderTarget(bw, bh, rtOpt(true)); } catch (e) { rt = new THREE.WebGLRenderTarget(bw, bh, rtOpt(true)); }
-    if (Q.ao || Q.rays) { const dt = new THREE.DepthTexture(bw, bh); dt.type = THREE.UnsignedIntType; dt.format = THREE.DepthFormat; rt.depthTexture = dt; }
+    if (Q.ao || Q.rays || Post.needDepth) { const dt = new THREE.DepthTexture(bw, bh); dt.type = THREE.UnsignedIntType; dt.format = THREE.DepthFormat; rt.depthTexture = dt; }
     Post.rt = rt;
     if (Q.ao) { const o = rtOpt(false); o.type = THREE.HalfFloatType; Post.ao = new THREE.WebGLRenderTarget(Math.max(2, bw >> 1), Math.max(2, bh >> 1), o); Post.ao2 = Post.ao.clone(); Post.mAO.uniforms.uRes.value.set(Post.ao.width, Post.ao.height); }
     if (Q.rays) { Post.r1 = new THREE.WebGLRenderTarget(Math.max(2, bw >> 2), Math.max(2, bh >> 2), rtOpt(false)); Post.r2 = Post.r1.clone(); }
@@ -303,6 +303,6 @@ function renderFrame(fx, time) {
       u.tRays.value = Post.r2.texture; u.uRays.value = 0.11 * onS * env.day * (1 - 0.6 * (Biome.atm.over || 0));
     }
   }
-  u.uDbg.value = Post.dbg || 0; u.tScene.value = Post.rt.texture; u.uSpeed.value = fx.speed; u.uExposure.value = env.exposure * (fx.expo || 1); u.uTime.value = time; u.uDamage.value = fx.damage; u.uChroma.value = fx.chroma; u.uVig.value = 0.3 + fx.speed * 0.25;
+  u.uDbg.value = Post.dbg || 0; u.tScene.value = Photo.dofPass() || Post.rt.texture;   /* photo mode's depth of field (11_photo.js) */ u.uSpeed.value = fx.speed; u.uExposure.value = env.exposure * (fx.expo || 1); u.uTime.value = time; u.uDamage.value = fx.damage; u.uChroma.value = fx.chroma; u.uVig.value = 0.3 + fx.speed * 0.25;
   pass(Post.mComp, null);
 }
