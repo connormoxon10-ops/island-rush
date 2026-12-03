@@ -82,7 +82,8 @@ function collideStatic(c, P, circ) {
           const dl = px - o[0], dr = o[2] - px, dt = pz - o[1], db = o[3] - pz, m = Math.min(dl, dr, dt, db);
           if (m === dl) { nx = -1; nz = 0; } else if (m === dr) { nx = 1; nz = 0; } else if (m === dt) { nx = 0; nz = -1; } else { nx = 0; nz = 1; } pen = m + R;
         } else { const ddx = px - qx, ddz = pz - qz, d = Math.sqrt(ddx * ddx + ddz * ddz); if (d >= R) continue; nx = ddx / d; nz = ddz / d; pen = R - d; }
-        contact(c, px, pz, nx, nz, pen, 0, 0, P);
+        const cf = c.crashFlag; contact(c, px, pz, nx, nz, pen, 0, 0, P);
+        if (c.crashFlag > cf) { c.hitB = o; c.hitX = qx; c.hitZ = qz; }   /* the wall it hit hardest this frame, and where (07_bdmg.js marks it) */
       }
     }
   }
