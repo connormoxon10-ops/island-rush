@@ -234,7 +234,7 @@ function updatePeds(dt) {
       } else {
         const k = Math.exp(-3.2 * dt); p.vx *= k; p.vz *= k; p.x += p.vx * dt; p.z += p.vz * dt;
         p.tilt += (p.lieT - p.tilt) * Math.min(1, dt * 9);
-        if (p.t > 4.2) { p.state = 'rise'; p.t = 0; }
+        if (p.t > 4.2 && !p.patient) { p.state = 'rise'; p.t = 0; }   /* an ambulance call's patient stays down (08_duty.js) */
       }
     } else if (p.state === 'rise') {
       p.t += dt; p.tilt += (0 - p.tilt) * Math.min(1, dt * 4.5); p.y += ((p.T.baseH + 0.1) - p.y) * Math.min(1, dt * 6);
