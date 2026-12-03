@@ -112,7 +112,8 @@ Phone.toggle = function (on) {
 Phone.go = function (app) {
   if (app === 'map' || app === 'garage') { Phone.toggle(false); UI.openMenu(app); return; }
   if (app === 'quests' && !Story.on) { UI.toast('The quest log is for Story Mode', 'info'); return; }
-  if (app === 'camera') { try { const u = renderer.domElement.toDataURL('image/jpeg', 0.92), a = document.createElement('a'); a.href = u; a.download = 'island-rush-' + Date.now() + '.jpg'; a.click(); } catch (e) { /* ignore */ } Phone.flash = 1; Snd.beep(1500, 0.04); UI.toast('Photo saved', 'good'); return; }
+  if (app === 'camera') { Phone.toggle(false); Photo.open(); return; }   /* photo mode (11_photo.js) */
+  if (app === 'camera-old') { try { const u = renderer.domElement.toDataURL('image/jpeg', 0.92), a = document.createElement('a'); a.href = u; a.download = 'island-rush-' + Date.now() + '.jpg'; a.click(); } catch (e) { /* ignore */ } Phone.flash = 1; Snd.beep(1500, 0.04); UI.toast('Photo saved', 'good'); return; }
   if (app === 'music') { save.set.music = !save.set.music; if (App.onSetting) App.onSetting('music'); writeSave(); UI.toast('Music ' + (save.set.music ? 'on' : 'off'), 'info'); Phone.render(); return; }
   Phone.app = app; Phone.render();
 };
