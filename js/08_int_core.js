@@ -74,7 +74,7 @@ function intInput() {
   if (pads) for (const p of pads) if (p && p.connected) {
     const dz = (v) => (Math.abs(v) > 0.15 ? v : 0), bv = (i) => (p.buttons[i] ? p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0) : 0);
     I.r += dz(p.axes[0]); I.f -= dz(p.axes[1]); I.lx += dz(p.axes[2] || 0); I.ly += dz(p.axes[3] || 0); I.run = I.run || bv(1) > 0.5 || bv(10) > 0.5; I.sneak = I.sneak || bv(11) > 0.5 || bv(6) > 0.5;
-    for (const [i, code] of [[0, 'KeyE'], [2, 'KeyE'], [3, 'KeyC'], [9, 'Escape'], [1, 'Backspace']]) { const on = bv(i) > 0.5; if (on && !padPrev[100 + i]) onKey(code); padPrev[100 + i] = on; }
+    if (!Pad.menu) for (const [i, code] of [[0, 'KeyE'], [2, 'KeyE'], [3, 'KeyC'], [9, 'Escape'], [1, 'Backspace']]) { const on = bv(i) > 0.5; if (on && !padPrev[100 + i]) onKey(code); padPrev[100 + i] = on; }   /* with a panel up, 11_pad.js has the buttons */
     break;
   }
   I.f = clamp(I.f, -1, 1); I.r = clamp(I.r, -1, 1); return I;
