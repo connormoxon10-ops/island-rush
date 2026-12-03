@@ -61,7 +61,7 @@ const OUT = process.env.OUT || '';
   p = await open('summer');
   const su = await page_eval(p, () => { const g = window.__game, S = g.Season, F = S.fest; return { kind: S.kind, fest: !!F, at: F ? [Math.round(F.x), Math.round(F.z), +F.h.toFixed(1)] : null, sprint: (g.missions.find((m) => m.id === 'ss1') || {}).title || null, rally: !!g.missions.find((m) => m.id === 'sw1') }; });
   console.log(JSON.stringify(su));
-  ok(su.fest && su.at[2] > 0.5 && su.at[2] < 3, 'summer: the Beach Festival is set up on the sand at Cape Harlow (' + su.at + ')');
+  ok(su.fest && su.at[2] > 0.5 && su.at[2] < 4, 'summer: the Beach Festival is set up on the sand at Cape Harlow (' + su.at + ')');
   ok(su.sprint && !su.rally, 'its event: ' + su.sprint + ' (and no winter rally)');
   const fw = await page_eval(p, () => { const g = window.__game, F = g.Season.fest; g.App.tod = 22; const Q = {}; g.findNearestRoadPoint(F.x, F.z, Q); g.loadAround(Q.x, Q.z, 30); g.spawnAt(Q.x, Q.z, 0); window.__run(30 * 5); const P = g.Part.spark; let live = 0; for (let i = 0; i < P.n; i++) if (P.life[i] > 0) live++; return { live, rockets: g.Season.fw.length }; });
   ok(fw.live > 20, 'fireworks over the festival after dark (' + fw.live + ' sparks alight)');

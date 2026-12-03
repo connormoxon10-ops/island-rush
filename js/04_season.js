@@ -16,14 +16,14 @@ Season.init = function () { Season.kind = Season.pick(); };
 /* the region in charge at (x, z): 'cold', 'temp' or 'warm' (the nearest town's; it leaves the Biome blend alone) */
 Season.zone = function (x, z) { let b = -1, bd = 1e18; for (let i = 0; i < towns.length; i++) { const T = towns[i], d = (T.cx - x) ** 2 + (T.cz - z) ** 2; if (d < bd) { bd = d; b = i; } } const R = b >= 0 ? REG[b % REG.length] : null; return R && SEASON_ZONE[R.key] || 'warm'; };
 /* the ground: called from terrainColor after the region's own colours and snow */
-const _snC = new THREE.Color(0xeef1f5), _frC = new THREE.Color(0xc8d0d6), _auC = new THREE.Color(0x9a8a4a), _spC = new THREE.Color(0x5aa83a);
+const _snC = new THREE.Color(0xeef1f5), _frC = new THREE.Color(0xc8d0d6), _auC = new THREE.Color(0xb8923e), _spC = new THREE.Color(0x5aa83a);
 Season.ground = function (x, z, h, slope, c, n1) {
   const S = Season.kind; if (S === 'summer') return; const zn = Season.zone(x, z), flat = 1 - sstep(0.2, 0.42, slope);
   if (zn === 'warm') return;
   if (S === 'winter') {
     const line = zn === 'cold' ? -40 : 34;   /* snow down to the sea in the north, on the hills further south */
     const s = sstep(line, line + 18, h + n1 * 14) * flat; c.lerp(_frC, (1 - s) * (zn === 'cold' ? 0.5 : 0.22)); c.lerp(_snC, s * 0.95);
-  } else if (S === 'autumn') c.lerp(_auC, (zn === 'cold' ? 0.25 : 0.32) * flat * (0.7 + 0.3 * n1));
+  } else if (S === 'autumn') c.lerp(_auC, (zn === 'cold' ? 0.35 : 0.5) * flat * (0.75 + 0.25 * n1));
   else if (S === 'spring' && zn === 'temp') c.lerp(_spC, 0.12 * flat);
 };
 /* a tree: maybe another kind (autumn oaks, snowy pines), maybe a different leaf colour; returns false to leave it out */
@@ -66,9 +66,13 @@ Season.missions = function () {
 /* the festival on the sand near Cape Harlow */
 Season.build = function () {
   if (Season.kind !== 'summer' || Season.fest) return; const T = towns[3]; if (!T) return; let site = null;
-  for (let k = 0; k < 400 && !site; k++) { const a = k * 2.399, d = T.half + 60 + (k % 20) * 25, x = T.cx + Math.cos(a) * d, z = T.cz + Math.sin(a) * d, h = terrainHeight(x, z);
-    if (h < 0.9 || h > 2.6) continue; let flat = true; for (const [ox, oz] of [[14, 0], [-14, 0], [0, 10], [0, -10]]) { const hh = terrainHeight(x + ox, z + oz); if (hh < 0.4 || Math.abs(hh - h) > 1.2) flat = false; } if (!flat) continue;
-    if (!findNearestRoadPoint(x, z, _np) || _np.dist < 14) continue; site = { x, z, h, yaw: Math.atan2(_np.x - x, _np.z - z) }; }
+  /* the sand: walk out from the town in every direction to the sea, and take the beach just above the waterline, flat enough for a stage,
+     off the road but within reach of one; the nearest such spot wins */
+  let bd = 1e9;
+  for (let k = 0; k < 96; k++) { const a = k / 96 * TAU, ca = Math.cos(a), sa = Math.sin(a); let last = null;
+    for (let d = T.half; d < 4500; d += 6) { const x = T.cx + ca * d, z = T.cz + sa * d, h = terrainHeight(x, z); if (h < 0.4) break; if (h >= 0.9 && h <= 3.2) last = { x, z, h, d }; else if (h > 3.2) last = null; }
+    if (!last || last.d >= bd) continue; const { x, z, h } = last; let flat = true; for (const [ox, oz] of [[12, 0], [-12, 0], [0, 9], [0, -9]]) { const hh = terrainHeight(x + ox, z + oz); if (hh < 0.2 || Math.abs(hh - h) > 2) flat = false; } if (!flat || townAt(x, z, 4)) continue;
+    if (!findNearestRoadPoint(x, z, _np) || _np.dist < 12 || _np.dist > 700) continue; bd = last.d; site = { x, z, h, yaw: Math.atan2(_np.x - x, _np.z - z) }; }
   if (!site) return; const g = new THREE.Group(); g.position.set(site.x, site.h, site.z); g.rotation.y = site.yaw;
   const M = (hex, e) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.7, emissive: e ? new THREE.Color(hex) : undefined, emissiveIntensity: e ? 0.9 : 0 });
   const box = new THREE.BoxGeometry(1, 1, 1), B = (m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(box, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };

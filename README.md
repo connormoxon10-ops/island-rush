@@ -146,6 +146,7 @@ node tests/colosseum.js    # the colosseum: the building and its door, the arena
 node tests/street_fight.js # street fighting on the combat engine: jab-cross-hook combos, heavies, kicks, hit reactions, people fighting back, blending back to walking
 QUALITY=hyper OUT=dir node tests/colo_shots.js   # pictures of the colosseum outside and of fights caught mid-move
 node tests/wildlife.js      # wildlife: every kind, the right ones in each region, they scatter, a cow dents the car, an elephant stops it, gulls fly
+node tests/seasons.js      # seasons: winter snow and snowy pines, autumn colours, spring blossom, the warm south unchanged, the Winter Rally Cup, the Beach Festival with fireworks, Auto follows the date
 node tests/buildings.js     # building variety: facade styles, footprints and heights, tower shapes and crowns, neon/board/plate signs, blade and OPEN signs, night glow
 ```
 
