@@ -10482,7 +10482,7 @@ Fly.obstacles = function (P) {
   for (const pt of _op) {
     _fW.set(pt[0], pt[1], pt[2]).applyQuaternion(q); const x = P.x + _fW.x, y = P.y + _fW.y, z = P.z + _fW.z;
     const hit = solidHit(x, y, z, 0.5);
-    if (hit) { const o = SolidLast.o; if (hit === 3 && Fly.bump(P, o, x, y, z)) return; if (hit === 3) BDmg.planeHit(o, x, y, z, Math.hypot(P.vx, P.vy, P.vz), true);
+    if (hit) { const o = SolidLast.o; if (hit === 3 && !(o && o.lot && !o.lot.rec.down) && Fly.bump(P, o, x, y, z)) return;   /* (a building that can come down never just bumps you off: 07_ruin.js) */ if (hit === 3) BDmg.planeHit(o, x, y, z, Math.hypot(P.vx, P.vy, P.vz), true);
       Fly.crash(hit === 3 && Air.near(x, z, 2) ? 'Hit an airport building' : SOLID_MSG[hit], false, true); return; }
   }
   if (S.rotR) for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {   /* the rotor disc is wider than the cabin */
@@ -13235,7 +13235,7 @@ Rel.devMax = function () { for (const R of REL_ROSTER) { const r = Rel.rec(R.id)
 /* ================= WRECKED BUILDINGS: knock them down, get sued, build them back =================
    Every ordinary building in town (homes, shops, offices, towers, sheds and barns; not the hospital, the jail, the venues or the other special
    places) can take only so much. Each hard crash into it wears it down (07_bdmg.js reports the hit: a car by how fast it struck, an aircraft
-   by a lot); past its limit it comes down. The walls pancake floor by floor with a lean away from the blow, a cloud of dust rolls out across the
+   by a lot); past its limit it comes down. Any aircraft that touches one, however slowly, brings it down. The walls pancake floor by floor with a lean away from the blow, a cloud of dust rolls out across the
    street, and what is left is a heap of rubble where it stood. Its collision goes with it, and its door.
    Then the city sues. A notice of claim for what it costs to put it back: pay it, take the court order to rebuild it yourself, or leave it for
    later (ten minutes of play to settle, then the city takes what it can from your account and rebuilds it itself).
@@ -13285,7 +13285,7 @@ Ruin.hit = function (o, dmg, vx, vz, how) {
   if (!o || !o.lot || !(dmg > 0)) return false; const L = o.lot, R = L.rec; if (R.down || Ruin.anims.some((A) => A.L === L)) return false;
   if (Ruin.off || Race.on || Rally.on || Derby.on || Drag.on) return false;   /* (Ruin.off: tests of the marks alone) */
   R.dmg = (R.dmg || 0) + dmg; const hp = Ruin.hp(L);
-  if (R.dmg >= hp) { Ruin.fall(L, 'you', vx || 0, vz || 0, how); return true; }
+  if (R.dmg >= hp || (how && how.air)) {   /* an aircraft brings any of them down, however it hits */ Ruin.fall(L, 'you', vx || 0, vz || 0, how); return true; }
   if (R.dmg > hp * 0.55 && !R.warned) { R.warned = true; UI.toast('🏚 The building groans · one more like that and it comes down', 'bad'); Ruin.dust(L, 10, 0.5); }
   return false;
 };

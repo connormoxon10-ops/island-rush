@@ -2,7 +2,7 @@
    a heap of rubble is left, its collision and door are gone. The city's notice of claim follows. "Later" leaves a claim chip; E at the site
    brings the notice back; "Rebuild it yourself" runs the quick-time jobs (one botched on purpose: a fine for wasted materials), each one
    raising the building a stage, and at the end it stands again, solid, and the case is closed. A tower flown into by an aircraft comes down
-   too; paying the claim has the city's crews rebuild it. A ruin survives the chunk being thrown away and built again, and the save.
+   too, and so does any aircraft that so much as touches one; paying the claim has the city's crews rebuild it. A ruin survives the chunk being thrown away and built again, and the save.
    usage: node tests/wrecking.js ; env OUT=dir for pictures */
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const OUT = process.env.OUT || '';
@@ -84,6 +84,15 @@ const OUT = process.env.OUT || '';
   ok(rb.end === 'play' && !rb.down && !rb.pile && !rb.entry && Math.abs(rb.top - find.top) < 0.05, 'finished: it stands again as it was (' + rb.top + ' m) and the case is closed');
   ok(rb.solid === 3 && rb.rebuilt === 1, 'and it is solid again');
   await shot('rebuilt', '(g) => { const R = window.__L.rec, x = (R.x0 + R.x1) / 2, z = (R.z0 + R.z1) / 2; return [x + 18, window.__L.y + 7, z - 20, x, window.__L.y + 3, z]; }');
+
+  /* ---- any aircraft touching one, however slowly, brings it down ---- */
+  const touch = await page.evaluate(() => { const g = window.__game; let L = null;
+    for (const ch of g.Chunks.map.values()) for (const Q of ch.lots || []) if (Q !== window.__L && Q.rec.cat !== 'tower' && !Q.rec.down) { L = Q; break; }
+    if (!L) return null; const o = L.boxes[0]; g.BDmg.planeHit(o, (o[0] + o[2]) / 2, o[5] + 2, o[1], 4, false); window.__run(150); const S = g.Ruin.S(), E = S.lots[L.key];
+    while (g.App.mode !== 'play') { g.key('Escape', true); g.key('Escape', false); window.__run(2); } if (E) { E.st = 'city'; E.fixAt = S.clock; window.__run(30 * 8); }
+    return { name: L.rec.name, down: !!E, claim: E && E.claim }; });
+  console.log(JSON.stringify(touch));
+  ok(touch && touch.down && touch.claim > 0, 'a plane touching a building at 15 km/h still brings it down (' + (touch && touch.name) + ')');
 
   /* ---- an aircraft into a tower; pay, and the city rebuilds it ---- */
   const tw = await page.evaluate(() => { const g = window.__game; let L = null;
