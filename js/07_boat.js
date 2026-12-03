@@ -162,7 +162,7 @@ Boat.input = function (dt) {
   if (pads) for (const p of pads) if (p && p.connected) {
     const bv = (i) => (p.buttons[i] ? p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0) : 0), ax = Math.abs(p.axes[0]) > 0.1 ? p.axes[0] : 0;
     if (ax) { st = -ax; analog = true; } th = Math.max(th, bv(7)); br = Math.max(br, bv(6)); hand = Math.max(hand, bv(0)); boost = boost || bv(1) > 0.5 || bv(5) > 0.5;
-    for (const [i, code] of [[3, 'KeyC'], [9, 'Escape'], [8, 'KeyM'], [12, 'KeyF'], [2, 'KeyR']]) { const on = bv(i) > 0.5; if (on && !padPrev[i]) onKey(code); padPrev[i] = on; } break;
+    if (!Pad.menu) for (const [i, code] of [[3, 'KeyC'], [9, 'Escape'], [8, 'KeyM'], [12, 'KeyF'], [2, 'KeyR']]) { const on = bv(i) > 0.5; if (on && !padPrev[i]) onKey(code); padPrev[i] = on; } break;
   }
   I.st = clamp(st, -1, 1); I.th = clamp(th, 0, 1); I.br = clamp(br, 0, 1); I.hand = hand; I.boost = boost; I.analog = analog; return I;
 };
