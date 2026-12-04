@@ -711,6 +711,7 @@ function buildCarModel(def, hex, opts) {
   const grp = new THREE.Group(), paint = mkPaint(hex, !!opts.studio, cs && cs.fin);
   const mP = gP.mesh(paint, true, true), mG = gG.mesh(MAT.carGlass, true, false), mT = gT.mesh(MAT.carTrim, false, true), mD = gD.mesh(MAT.carTrim, false, true), mH = gLt.mesh(MAT.carHead, false, false), mTl = tl.mesh(MAT.carTail, false, false);
   if (opts.studio) { const gm = MAT.carGlass.clone(); gm.envMap = Env.studio; mG.material = gm; grp.userData.studioMats = [gm]; }
+  if (def.sunburst) GOpen.paintGeo(mP.geometry, hl, hw, y0, y1);   /* the Solana Sunburst's hand-painted sunset (14_gopen.js) */
   grp.add(mP, mG, mT, mD, mH, mTl);
   grp.userData.paint = paint; grp.userData.hl = hl; grp.userData.tail = mTl; grp.userData.dm = { P: mP, G: mG, T: mT, D: mD, H: mH, TL: mTl };
   if (cs) {

@@ -90,7 +90,7 @@ function cosView(rec, preview) {
   if (rec && rec.kit) for (const sl in rec.kit) { const it = ok(rec.kit[sl]); if (it) V.kits.push(it); }
   return V;
 }
-function curColor(id) { id = id || save.car; if (CAR_BY_ID[id] && CAR_BY_ID[id].prize != null) return HEIST_PRIZES[CAR_BY_ID[id].prize].col; const V = cosView(cosSave().car[id]); return V.paint ? V.paint.val.hex : PAINTS[curPaint(id)]; }
+function curColor(id) { id = id || save.car; if (CAR_BY_ID[id] && CAR_BY_ID[id].prize != null) return HEIST_PRIZES[CAR_BY_ID[id].prize].col; if (CAR_BY_ID[id] && CAR_BY_ID[id].sunburst) return 0xffffff;   /* the Sunburst's colours are painted into the body (14_gopen.js) */ const V = cosView(cosSave().car[id]); return V.paint ? V.paint.val.hex : PAINTS[curPaint(id)]; }
 function cosSig(id) { id = id || save.car; const r = cosSave().car[id]; if (!r) return ''; const V = cosView(r), a = []; for (const k of COS.CAR) if (k !== 'kit' && V[k]) a.push(V[k].id); for (const it of V.kits) a.push(it.id); return a.join(','); }
 /* body flags for the car builder */
 function cosDef(d, V) {

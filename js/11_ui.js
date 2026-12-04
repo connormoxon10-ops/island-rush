@@ -466,6 +466,7 @@ DevCode.feed = function (code) {
 DevCode.tap = function () { const t = performance.now(); DevCode.taps = DevCode.taps.filter((q) => t - q < 2500); DevCode.taps.push(t); if (DevCode.taps.length >= 7) { DevCode.taps = []; DevCode.toggle(); } };
 function onKey(code) {
   DevCode.feed(code);
+  if (GOpen.key(code)) return;   /* the grand-opening banner (14_gopen.js) */
   if (App.mode === 'title') { if (code === 'Enter' || code === 'Space') App.start(); return; }
   if (App.mode === 'cut' || Cut.on) { Cut.key(code); return; }
   if (App.mode === 'court') { Court.key(code); return; }
