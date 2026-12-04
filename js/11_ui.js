@@ -415,7 +415,7 @@ function bindUI() {
     else if (a === 'reset') { b.textContent = 'Click again to confirm'; b.dataset.act = 'reset2'; }
     else if (a === 'reset2') { try { localStorage.removeItem(SAVE_KEY); } catch (er) { /* ignore */ } save.money = 600; save.rep = 0; save.done = {}; save.story = { ch: 0, st: 0, base: {}, fin: 0 }; save.up = { eng: 0, tire: 0, nit: 0, arm: 0 }; save.color = 0; save.car = 'rook'; save.owned = { rook: true }; save.cc = {}; save.tokens = 0; save.stolen = {}; save.jack = null; save.jn = 0; save.cos = { own: {}, car: {}, out: {} }; save.air = { own: { sparrow: true }, hrs: 0, ldg: 0, best: 0, view: 1 }; save.boat = { own: {}, hrs: 0, view: 1 }; save.vm = { done: {}, kills: 0, rings: 0 }; save.ven = { rec: {}, souv: {} }; save.col = { got: {}, n: 0, fish: {}, prize: {} }; if (typeof Col !== 'undefined' && Col.reset) Col.reset(); Fly.tags(); Boat.tags(); Rel.reset(); Object.assign(save.law, { won: 0, part: 0, lost: 0, settled: 0, paid: 0 }); Thumb.cache = Object.create(null); applyCar('rook', true); App.applyPaint(); UI.renderPane(); UI.toast('Progress erased', 'bad'); }
     else if (a === 'zin') { FM.zoom = Math.min(10, FM.zoom * 1.6); UI.mapDraw(); }
-    else if (a === 'zout') { FM.zoom = Math.max(1, FM.zoom / 1.6); UI.mapDraw(); }
+    else if (a === 'zout') { FM.zoom = Math.max(0.42, FM.zoom / 1.6); UI.mapDraw(); }   /* (out far enough to see both islands) */
     else if (a === 'center') { FM.cx = car.x; FM.cz = car.z; UI.mapDraw(); }
     else if (a === 'rtrack') Rel.track(b.dataset.id);
     else if (a === 'clrwp') { Waypoint.on = false; GPS.t = 0; UI.mapDraw(); }
@@ -446,7 +446,7 @@ function bindUI() {
     for (const mk of MView.markers) if (Math.hypot(mk.m.x - x, mk.m.z - z) * FM.ppm < 14 * FM.dpr) { x = mk.m.x; z = mk.m.z; break; }
     UI.setWaypoint(x, z); UI.mapDraw();
   });
-  pane.addEventListener('wheel', (e) => { if (e.target.id !== 'fmap') return; e.preventDefault(); FM.zoom = clamp(FM.zoom * (e.deltaY < 0 ? 1.25 : 0.8), 1, 10); UI.mapDraw(); }, { passive: false });
+  pane.addEventListener('wheel', (e) => { if (e.target.id !== 'fmap') return; e.preventDefault(); FM.zoom = clamp(FM.zoom * (e.deltaY < 0 ? 1.25 : 0.8), 0.42, 10); UI.mapDraw(); }, { passive: false });
   window.addEventListener('resize', () => { UI.resize(); if (App.mode === 'pause') UI.mapDraw(); });
 }
 

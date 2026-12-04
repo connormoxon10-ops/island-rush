@@ -14,7 +14,7 @@ const BV_GLASS = [0x8ab8dc, 0x78c8c4, 0xd0b07e, 0x92c092, 0xa8aed6, 0x6a8cb0, 0x
 const BV_BRICK = [0xb05a42, 0x9a4a38, 0xc07454, 0x84463a, 0xc89a72, 0x8a5a4a].map(lc);
 const BV_NEON = [0xff2a6a, 0x2af0ff, 0xffd02a, 0x7aff4a, 0xb04aff, 0xff7a1a, 0xff4ad8, 0x4a8aff];
 const BV_ADS = ['FIZZ COLA · ICE COLD', 'NOVA MOBILE', 'SUNSET RADIO 98.4', 'ISLAND AIR · FLY DAILY', 'HOTEL AURORA', 'KAIJU NOODLES', 'ZENITH WATCHES', 'TURBO OIL', 'BLUE LAGOON RESORT', 'MOXI ENERGY', 'ORBIT TV', 'PALM BANK · LOANS'];
-const BV_SUN = { desert: 1, tropic: 1, savanna: 1, vineyard: 1, volcano: 1, jungle: 1 };
+const BV_SUN = { desert: 1, tropic: 1, savanna: 1, vineyard: 1, volcano: 1, jungle: 1, resort: 1, reef: 1, rainforest: 1, tradeport: 1, cacao: 1 };
 /* the shops that light up in neon (and their colour), the ones with painted boards, the ones with bright plates */
 const BV_NEONK = { bar: 0xff2a6a, diner: 0xff4ad8, cafe: 0xffb03a, electronics: 0x2af0ff, store: 0x7aff4a, laundry: 0x4a8aff, barber: 0xff3a3a, resto: 0xff7a1a, casino: 0xffd02a, club: 0xb04aff };
 const BV_BOARD = { bakery: 1, books: 1, florist: 1, hardware: 1, barber: 1, cafe: 1, bar: 1, diner: 1 };
@@ -306,7 +306,7 @@ function bvBlock(ch, gbB, gbP, o) {
   else if (low) houseRoof(gbB, ox, oz, ox + fw, oz + fd, Y, o.hr, o.rcol, col);
   else {
     if (v() < 0.55) bvCornice(gbP, ox, oz, ox + fw, oz + fd, Y, col);
-    const city = o.key === 'city' || o.key === 'metro', u = v();
+    const city = o.key === 'city' || o.key === 'metro' || o.key === 'resort', u = v();
     if (u < (city ? 0.3 : 0.15) && fw >= 16) bvBillboard(ch, gbP, ox + fw / 2, o.b ? oz + fd - 2.5 : oz + 2.5, Y, n, Math.min(fw - 3, 12), v, o.key === 'metro' || v() < 0.3);
     else if (u < 0.45) bvTank(ch, gbP, ox + 4 + v() * (fw - 8), oz + 4 + v() * (fd - 8), Y);
     else if (u < 0.6 && fw >= 16 && fd >= 16) bvGarden(gbP, ox, oz, ox + fw, oz + fd, Y, v, o.key);
@@ -314,7 +314,7 @@ function bvBlock(ch, gbB, gbP, o) {
   }
   if (v() < 0.75) bvShopfront(ch, gbP, ox + 1, ox + fw - 1, zf, n, o.baseY, v);
   if (hgt >= 12 && sty !== 'glass' && sty !== 'ribbon' && v() < 0.45) bvBalconies(gbP, ox, fw, zf, n, o.baseY, hgt, col, v);
-  if (o.key === 'metro' && v() < 0.35) bvNeonEdge(ch, ox, oz, ox + fw, oz + fd, o.baseY + 4, Y, _pk(v, BV_NEON));
+  if ((o.key === 'metro' || o.key === 'resort') && v() < 0.35) bvNeonEdge(ch, ox, oz, ox + fw, oz + fd, o.baseY + 4, Y, _pk(v, BV_NEON));
   return { ox, oz, fw, fd };
 }
 /* a house: its style, and maybe a front porch and a garage */

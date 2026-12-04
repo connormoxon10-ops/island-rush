@@ -117,6 +117,7 @@ const WILD_AT = {
   swamp: [['croc', 2], ['flamingo', 3]], volcano: [['goat', 3]], savanna: [['zebra', 4], ['elephant', 2], ['giraffe', 2]], vineyard: [['horse', 2], ['rabbit', 3], ['fox', 1]],
   tundra: [['penguin', 3], ['snowfox', 2]], jungle: [['monkey', 4], ['croc', 1]], shore: [['crab', 3], ['gull', 3]]
 };
+regLike(WILD_AT);
 const WILD_DESPAWN = 250, WILD_SHOW = 170, _wnr = {};
 Wild.cap = () => Math.round(10 + (Q && Q.ped ? Q.ped : 30) * 0.45);
 Wild.init = function () { if (Wild.grp) return; Wild.grp = new THREE.Group(); Wild.grp.name = 'wildlife'; scene.add(Wild.grp); };

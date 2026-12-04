@@ -15,8 +15,10 @@ const SHOP_STY = {
   swamp: { wall: 0x7a6a52, trim: 0x8ab04a, roof: 0x4a3a2a, door: 0x6a5a44, glass: 0x142228 }, volcano: { wall: 0x3a3838, trim: 0xff5a2a, roof: 0x2a2828, door: 0x5a5450, glass: 0x101418 },
   savanna: { wall: 0xd8a86a, trim: 0xe8b040, roof: 0x8a5a2a, door: 0xa8703a, glass: 0x1a2630 }, vineyard: { wall: 0xf0e0c0, trim: 0xb04a7a, roof: 0xc0603a, door: 0x6a3a2a, glass: 0x1a2630 },
   tundra: { wall: 0x9a3a2a, trim: 0xa8e8ff, roof: 0x2a2a2a, door: 0xe8e0d0, glass: 0x1a2630 }, jungle: { wall: 0xf2d060, trim: 0x2fbe62, roof: 0x3a6a3a, door: 0xf2a0b0, glass: 0x123a44 },
-  metro: { wall: 0x1e2230, trim: 0xd05aff, roof: 0x14161c, door: 0x2a3040, glass: 0x0a1420 }
+  metro: { wall: 0x1e2230, trim: 0xd05aff, roof: 0x14161c, door: 0x2a3040, glass: 0x0a1420 },
+  resort: { wall: 0xffffff, trim: 0xff4fa8, roof: 0x2ab6c8, door: 0xf8e6f0, glass: 0x123a4a }, tradeport: { wall: 0x3a8ad0, trim: 0xf2c040, roof: 0xc0603a, door: 0xf4f0e6, glass: 0x10283a }
 };
+regLike(SHOP_STY);
 const SHOP_ICO = { wheel: '◎', kit: '▣' };
 const Shop = { sites: [], ready: false, on: false, near: null, S: null, tab: 'paint', drafts: {}, cur: null, rec: null, out: {}, carId: 'rook', az: 0.55, azIdle: 0, zoom: 1, sc: null, carMesh: null, av: null, focus: null, fc: { x: 0, y: 1, D: 8, el: 0.15 }, which: 'car', fx: { speed: 0, damage: 0, chroma: 0, expo: 1 }, expo: 0.95, drag: null, vkey: '', tvis: 0 };
 const _hexCss = (h) => '#' + h.toString(16).padStart(6, '0');

@@ -1,20 +1,21 @@
 /* ================= MAP: pre-rendered island, minimap, full map ================= */
-const WorldMap = { S: 560, EXT: 10800, base: null, g: null, H: null, row: 0, ready: false, stamp: 0 };
+/* the base map covers both islands: X0..X0+W east-west, Z0..Z0+D north-south, at the old 19 m a pixel */
+const WorldMap = { S: 560, EXT: 10800, X0: -5400, Z0: -5400, W: ISLE2.X + 5600 + 5400, D: 10800, SX: 0, base: null, g: null, H: null, row: 0, ready: false, stamp: 0 };
 WorldMap.init = function () {
-  const S = WorldMap.S; WorldMap.base = mkCanvas(S, S); WorldMap.g = WorldMap.base.getContext('2d'); WorldMap.H = new Float32Array(S * S); WorldMap.row = 0; WorldMap.ready = false;
+  const S = WorldMap.S, SX = WorldMap.SX = Math.round(S * WorldMap.W / WorldMap.D); WorldMap.base = mkCanvas(SX, S); WorldMap.g = WorldMap.base.getContext('2d'); WorldMap.H = new Float32Array(SX * S); WorldMap.row = 0; WorldMap.ready = false;
 };
 /* sample a band of rows; returns true once the whole island is sampled and painted */
 WorldMap.slice = function (ms) {
-  const S = WorldMap.S, H = WorldMap.H, t0 = performance.now();
+  const S = WorldMap.S, SX = WorldMap.SX, H = WorldMap.H, t0 = performance.now();
   while (WorldMap.row < S && performance.now() - t0 < ms) {
-    const j = WorldMap.row++, z = (j / S - 0.5) * WorldMap.EXT;
-    for (let i = 0; i < S; i++) H[j * S + i] = terrainHeight((i / S - 0.5) * WorldMap.EXT, z);
+    const j = WorldMap.row++, z = WorldMap.Z0 + (j + 0.5) / S * WorldMap.D;
+    for (let i = 0; i < SX; i++) { const x = WorldMap.X0 + (i + 0.5) / SX * WorldMap.W; H[j * SX + i] = isleOf(x, z) === 2 ? (Math.abs(x - ISLE2.X) > ISLE2.C1 + 900 ? -24 : terrainHeight(x, z)) : (Math.abs(x) > 5400 ? -24 : terrainHeight(x, z)); }
   }
   if (WorldMap.row < S) return false;
-  const im = WorldMap.g.createImageData(S, S), d = im.data;
-  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-    const k = j * S + i, h = H[k];
-    const hl = H[j * S + Math.max(0, i - 1)], hr = H[j * S + Math.min(S - 1, i + 1)], hu = H[Math.max(0, j - 1) * S + i], hd = H[Math.min(S - 1, j + 1) * S + i];
+  const im = WorldMap.g.createImageData(SX, S), d = im.data;
+  for (let j = 0; j < S; j++) for (let i = 0; i < SX; i++) {
+    const k = j * SX + i, h = H[k];
+    const hl = H[j * SX + Math.max(0, i - 1)], hr = H[j * SX + Math.min(SX - 1, i + 1)], hu = H[Math.max(0, j - 1) * SX + i], hd = H[Math.min(S - 1, j + 1) * SX + i];
     const sh = clamp(1 + ((hl - hr) * 0.7 + (hu - hd) * 0.7) * 0.035, 0.62, 1.45);
     let r, g, b;
     if (h < -0.4) { const t = clamp(-h / 22, 0, 1); r = 32 - 22 * t; g = 118 - 80 * t; b = 142 - 70 * t; }
@@ -35,7 +36,7 @@ WorldMap.drawMini = function (cv) {
   const range = Fly.on ? 420 + clamp(Math.abs(c.speed) * 4, 0, 520) : Boat.on ? 260 + clamp(Math.abs(c.speed) * 6, 0, 340) : (Foot.on ? 170 : 250) + clamp(Math.abs(c.speed) * 3.2, 0, 220), sc = R / range;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W); g.fillStyle = '#0a1118'; g.fillRect(0, 0, W, W);
   g.save(); g.translate(R, R); g.rotate(c.yaw - Math.PI); g.scale(sc, sc); g.translate(-c.x, -c.z);
-  if (WorldMap.ready) { g.globalAlpha = 0.92; g.imageSmoothingEnabled = true; g.drawImage(WorldMap.base, -WorldMap.EXT / 2, -WorldMap.EXT / 2, WorldMap.EXT, WorldMap.EXT); g.globalAlpha = 1; }
+  if (WorldMap.ready) { g.globalAlpha = 0.92; g.imageSmoothingEnabled = true; g.drawImage(WorldMap.base, WorldMap.X0, WorldMap.Z0, WorldMap.W, WorldMap.D); g.globalAlpha = 1; }
   g.fillStyle = 'rgba(6,10,16,0.34)'; g.fillRect(c.x - range * 1.6, c.z - range * 1.6, range * 3.2, range * 3.2);
   /* roads */
   const st = ++WorldMap.stamp, cr = Math.ceil(range * 1.45 / SEGC), ix0 = Math.floor(c.x / SEGC), iz0 = Math.floor(c.z / SEGC);
@@ -101,8 +102,8 @@ FM.fit = function (cv) {
 WorldMap.drawFull = function (cv) {
   FM.fit(cv); const g = cv.getContext('2d'), W = FM.w, H = FM.h, k = FM.dpr, c = Pl;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0a1d2c'; g.fillRect(0, 0, W, H);
-  const a = FM.toScreen(-WorldMap.EXT / 2, -WorldMap.EXT / 2);
-  if (WorldMap.ready) { g.imageSmoothingEnabled = true; g.drawImage(WorldMap.base, a[0], a[1], WorldMap.EXT * FM.ppm, WorldMap.EXT * FM.ppm); }
+  const a = FM.toScreen(WorldMap.X0, WorldMap.Z0);
+  if (WorldMap.ready) { g.imageSmoothingEnabled = true; g.drawImage(WorldMap.base, a[0], a[1], WorldMap.W * FM.ppm, WorldMap.D * FM.ppm); }
   g.lineCap = 'round'; g.lineJoin = 'round';
   const path = new Path2D();
   for (const r of roads) { if (r.kind !== 'hw') continue; r.pts.forEach((p, i) => { const s = FM.toScreen(p.x, p.z); if (i) path.lineTo(s[0], s[1]); else path.moveTo(s[0], s[1]); }); }

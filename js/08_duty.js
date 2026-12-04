@@ -66,7 +66,7 @@ Duty.townAt = function (x, z) { let T = towns[0], bd = 1e18; for (const t of tow
 /* a street corner in a town between dmin and dmax metres away (as the crow flies) */
 Duty.spot = function (dmin, dmax) {
   for (let k = 0; k < 40; k++) {
-    const T = k < 30 ? Duty.townAt(car.x, car.z) : towns[(Math.random() * towns.length) | 0], i = 1 + ((Math.random() * (T.N - 1)) | 0), j = 1 + ((Math.random() * (T.N - 1)) | 0);
+    const T0 = Duty.townAt(car.x, car.z), TS = towns.filter((t) => t.isle === T0.isle), T = k < 30 ? T0 : TS[(Math.random() * TS.length) | 0],   /* (calls come from the island you are on) */ i = 1 + ((Math.random() * (T.N - 1)) | 0), j = 1 + ((Math.random() * (T.N - 1)) | 0);
     const a = { i, j, sx: Math.random() < 0.5 ? -1 : 1, sz: Math.random() < 0.5 ? -1 : 1 }; pedNodePos(T, a, { jx: 0, jz: 0 }, _dyN);
     const d = Math.hypot(_dyN.x - car.x, _dyN.z - car.z); if (d < dmin || d > dmax) continue;
     if (!findNearestRoadPoint(_dyN.x, _dyN.z, _dyP) || _dyP.dist > 14) continue;

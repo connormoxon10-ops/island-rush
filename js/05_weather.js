@@ -113,6 +113,7 @@ const TCOL_BY = {
   vineyard: [0xf0ede4, 0x8f1f1f, 0x3b6b4a, 0xd8d8d0, 0xe0b020, 0x2f5d9e], tundra: [0xd8d8d0, 0xb4452b, 0x2f5d9e, 0x2a2f36, 0xe0e4ea, 0xe0b020], jungle: [0x2fc4c0, 0xf0d060, 0xf2b0a0, 0x3b6b4a, 0xe0e0e0, 0xd8673a],
   metro: [0x1a1a1e, 0x2a2f36, 0x7a3ff0, 0xc9ccd1, 0x2f5d9e, 0xd05aff]
 };
+regLike(TCOL_BY);
 function trafficColorAt(x, z) {
   Biome.at(x, z); const R = Biome.pick(Math.random());
   if (!R || Math.random() < 0.25) return TRAFFIC_COL[(Math.random() * TRAFFIC_COL.length) | 0];
