@@ -125,7 +125,7 @@ function groundAt(x, z, o) {
     const pv = Track.paved(x, z); o.h = Track.s.H0 + (pv ? 0.07 : 0); o.mu = pv ? 1.0 : 0.74; o.rr = pv ? 0.014 : 0.05; o.rough = pv ? 0.012 : 0.22; o.road = pv; o.water = false; return;
   }
   let h = terrainHeight(x, z);
-  if (NR.seg >= 0 && segs[NR.seg].deck && NR.d <= NR.halfW + 1.2 && !Boat.on) { Bridge.ground(o); return; }   /* on the bridge deck (07_bridge.js) */
+  if (NR.seg >= 0 && segs[NR.seg].deck && NR.d <= NR.halfW + 3 && !Boat.on) { Bridge.ground(o); return; }   /* on the bridge deck (07_bridge.js): out to just past the parapets, so a car pressed against one keeps all four wheels on the deck */
   let mu = 0.72, rr = 0.045, rough = 0.35, road = false;
   if (NR.seg >= 0) {
     if (NR.d <= NR.halfW + 0.3) { road = true; h += 0.12 * (1 - sstep(NR.halfW - 0.3, NR.halfW + 0.3, NR.d)); mu = 1.0; rr = 0.015; rough = 0.02; }
