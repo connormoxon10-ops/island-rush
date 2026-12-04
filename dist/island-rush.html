@@ -19439,7 +19439,7 @@ Colo.input = function (what) {
 const _coV = new THREE.Vector3();
 Colo.fight = function (dt) {
   const P = Colo.P, E0 = Colo.E; if (!P || !E0) return;
-  Colo.t += dt; if (Colo.msgT > 0) Colo.msgT -= dt; Colo.shake = Math.max(0, Colo.shake - dt * 3);
+  Colo.t += dt; Colo.clk = (Colo.clk || 0) + dt; if (Colo.msgT > 0) Colo.msgT -= dt; Colo.shake = Math.max(0, Colo.shake - dt * 3);
   if (Colo.tsT > 0) { Colo.tsT -= dt; if (Colo.tsT <= 0) Colo.ts = 1; }
   const sdt = dt * Colo.ts, A = COLO.A, B = COLO.B;
   Colo.hype += ((Colo.phase === 'fight' ? 0.22 : 0.3) - Colo.hype) * Math.min(1, dt * 0.04); Colo.comboT -= sdt; if (Colo.comboT <= 0) Colo.combo = 0;
@@ -19695,7 +19695,7 @@ Colo.say = function (m, sec, small) { Colo.msg = m; Colo.msgT = sec || 1.2; Colo
 Colo.hint = function () { return Colo.phase === 'fight' ? '<em>Click/J</em> light · <em>Right/K</em> heavy · <em>Q</em> kick · <em>Shift</em> block/parry · <em>Space</em> dodge · <em>R</em> crowd · <em>Esc</em> yield' : ''; };
 Colo.hudHtml = function () {
   if (!Colo.P || !Colo.E || Colo.phase === 'done' || !Colo.phase) return Colo.on ? '<div id="coloHud"><div class="coHype"><i style="width:' + Math.round(Colo.hype * 100) + '%"></i><span>The crowd</span></div></div>' : '';
-  const P = Colo.P, E0 = Colo.E, now = performance.now() / 1000, G = Colo.gh || (Colo.gh = { p: P.hp, e: E0.hp, t: now, ep: E0, pp: P }), gdt = clamp(now - G.t, 0, 0.1); G.t = now;
+  const P = Colo.P, E0 = Colo.E, now = Colo.clk || 0, G = Colo.gh || (Colo.gh = { p: P.hp, e: E0.hp, t: now, ep: E0, pp: P }), gdt = clamp(now - G.t, 0, 0.1); G.t = now;
   if (G.ep !== E0 || G.pp !== P) { G.ep = E0; G.pp = P; G.p = P.hp; G.e = E0.hp; }
   /* the "damage taken" chunk: it hangs on for a moment where the health was, then drains down to it */
   const lag = (g, v) => (g < v ? v : Math.max(v, g - gdt * 40)); G.p = lag(G.p, P.hp); G.e = lag(G.e, E0.hp);
