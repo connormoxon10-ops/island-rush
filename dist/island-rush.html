@@ -19054,7 +19054,17 @@ const CO_FOES = [
   { id: 'ferox', name: 'Ferox', title: 'Champion of the Island', kind: 'human', wpn: 'shield', hp: 170, power: 1.15, speed: 1.05, prize: 3000, stars: 5, s: 1.04, ai: { agg: 0.65, block: 0.6, dodge: 0.25, heavy: 0.35, react: 0.9 }, look: { skin: 0xc8906a, hair: 0x2a1a10, hst: 'short', beard: 1 }, arm: { helm: 'gold', visor: 1, manica: 1, belt: 'gold', greaves: 1 }, desc: 'Undefeated in forty bouts. Reads every swing; the shield is a wall until you break it.' },
   { id: 'lion', name: 'The Lion', title: 'of the Southern Plains', kind: 'beast', beast: 'lion', hp: 130, power: 1, speed: 1, prize: 1600, stars: 4, desc: 'Circles, crouches and leaps. Dodge the pounce and punish the landing.' },
   { id: 'bear', name: 'The Bear', title: 'from the Frost Hills', kind: 'beast', beast: 'bear', hp: 190, power: 1, speed: 1, prize: 1800, stars: 4, desc: 'Slow, enormous, relentless. When it rears up, get out of the way.' },
-  { id: 'bull', name: 'The Bull', title: 'of Eastvale', kind: 'beast', beast: 'bull', hp: 160, power: 1, speed: 1, prize: 1300, stars: 3, desc: 'Charges in a straight line. Sidestep at the last moment and it hits the wall.' }
+  { id: 'bull', name: 'The Bull', title: 'of Eastvale', kind: 'beast', beast: 'bull', hp: 160, power: 1, speed: 1, prize: 1300, stars: 3, desc: 'Charges in a straight line. Sidestep at the last moment and it hits the wall.' },
+  { id: 'gaius', name: 'Gaius', title: 'the Brawler', kind: 'human', wpn: 'fists', hp: 110, power: 1.05, speed: 1.0, prize: 450, stars: 2, stout: 1.1, ai: { agg: 0.7, block: 0.15, dodge: 0.15, heavy: 0.35, react: 0.5 }, look: { skin: 0xc89070, hair: 0x5a3a20, hst: 'buzz', beard: 1 }, arm: { belt: 1 }, desc: 'A docker who fights for beer money. Throws haymakers all day and never blocks.' },
+  { id: 'priscus', name: 'Priscus', title: 'the Wall', kind: 'human', wpn: 'shield', hp: 160, power: 0.9, speed: 0.85, prize: 1100, stars: 3, s: 1.05, ai: { agg: 0.3, block: 0.75, dodge: 0.05, heavy: 0.25, react: 0.6 }, look: { skin: 0xa8704a, hair: 0x1a1410, hst: 'short' }, arm: { helm: 'bronze', visor: 1, belt: 1, greaves: 1, manica: 1 }, desc: 'Hides behind his scutum and waits for you to tire. Break his guard with heavies.' },
+  { id: 'vera', name: 'Vera', title: 'the Northern Axe', kind: 'human', fem: 1, wpn: 'axe', hp: 120, power: 1.1, speed: 1.0, prize: 1250, stars: 3, ai: { agg: 0.65, block: 0.2, dodge: 0.3, heavy: 0.4, react: 0.6 }, look: { skin: 0xf0c8a8, hair: 0xd8b060, hst: 'long' }, arm: { belt: 1, greaves: 1 }, desc: 'Came south on a trading ship and never left. Her spinning axe clears the sand around her.' },
+  { id: 'lioness', name: 'The Lioness', title: 'of the Red Dunes', kind: 'beast', beast: 'lion', hp: 105, power: 0.9, speed: 1.15, prize: 1500, stars: 4, desc: 'Lighter than the lion and twice as eager. She pounces again before you are up.' },
+  { id: 'nyx', name: 'Nyx', title: 'the Shadow', kind: 'human', fem: 1, wpn: 'sword', hp: 90, power: 1.0, speed: 1.28, prize: 1700, stars: 4, ai: { agg: 0.75, block: 0.2, dodge: 0.65, heavy: 0.15, react: 0.85 }, look: { skin: 0x7a4a30, hair: 0x0a0808, hst: 'bun' }, arm: { manica: 1, belt: 'gold' }, desc: 'Never where you swing. Fragile if you can catch her: wait for her attack, then punish it.' },
+  { id: 'otho', name: 'Otho', title: 'the Hammer of Rome', kind: 'human', wpn: 'hammer', hp: 200, power: 1.25, speed: 0.8, prize: 2000, stars: 4, stout: 1.3, s: 1.1, ai: { agg: 0.5, block: 0.15, dodge: 0.05, heavy: 0.55, react: 0.4 }, look: { skin: 0xd8a080, hair: 0x2a2018, hst: 'bald', beard: 1 }, arm: { helm: 'bronze', belt: 'gold', greaves: 1, manica: 1 }, desc: 'Brutus\'s older brother, and bigger. Two hits from that hammer and you are done.' },
+  { id: 'aurochs', name: 'The Black Aurochs', title: 'of the Old Forest', kind: 'beast', beast: 'bull', hp: 200, power: 1.2, speed: 1.1, prize: 2100, stars: 4, desc: 'The bull\'s wild ancestor: bigger, angrier, and it turns faster after a charge.' },
+  { id: 'cavebear', name: 'The Cave Bear', title: 'of the Mountain', kind: 'beast', beast: 'bear', hp: 240, power: 1.2, speed: 1, prize: 2400, stars: 5, desc: 'Woken early and starving. It shrugs off blows that would floor a man.' },
+  { id: 'flamma', name: 'Flamma', title: 'Four Times Freed', kind: 'human', wpn: 'axe', hp: 165, power: 1.2, speed: 1.1, prize: 2700, stars: 5, s: 1.03, ai: { agg: 0.7, block: 0.45, dodge: 0.3, heavy: 0.4, react: 0.9 }, look: { skin: 0x9a6040, hair: 0x1a1410, hst: 'short', beard: 1 }, arm: { helm: 'gold', manica: 1, belt: 'gold', greaves: 1 }, desc: 'Won his freedom four times and came back for the crowd every time. He reads every feint.' },
+  { id: 'spartacus', name: 'Spartacus', title: 'the Unbroken', kind: 'human', wpn: 'spear', hp: 190, power: 1.2, speed: 1.12, prize: 4500, stars: 5, s: 1.05, ai: { agg: 0.7, block: 0.55, dodge: 0.35, heavy: 0.35, react: 0.95, keep: 1 }, look: { skin: 0xc08860, hair: 0x3a2412, hst: 'short', beard: 1 }, arm: { helm: 'bronze', visor: 1, manica: 1, belt: 'gold', greaves: 1 }, desc: 'The legend himself, the hardest fight on the island. Beat Ferox first, then come and try.' }
 ];
 const CO_BY = {}; CO_FOES.forEach((f) => { CO_BY[f.id] = f; });
 
@@ -19451,7 +19461,7 @@ Colo.menu = function () {
   if (Colo.phase === 'fight' || Colo.phase === 'intro' || Colo.phase === 'ko') return;
   const S = coloSave(), f = CO_BY[Colo.pick] || CO_FOES[0], w = CB_W[Colo.wpn] || CB_W.sword;
   const wc = CB_WLIST.map((k) => { const W = CB_W[k]; return '<button type="button" class="coW' + (k === Colo.wpn ? ' on' : '') + '" data-ia="w:' + k + '"><i>' + W.ico + '</i><b>' + W.name + '</b></button>'; }).join('');
-  const fc = CO_FOES.map((F) => { const n = S.wins[F.id] || 0; return '<button type="button" class="coF' + (F.id === Colo.pick ? ' on' : '') + '" data-ia="f:' + F.id + '"><b>' + F.name + '</b><small>' + F.title + '</small><em>' + '★'.repeat(F.stars) + '<span>' + '★'.repeat(5 - F.stars) + '</span></em><u>' + money(F.prize) + (n ? ' · won ' + n : '') + '</u></button>'; }).join('');
+  const fc = CO_FOES.slice().sort((a, b) => a.stars - b.stars || a.prize - b.prize).map((F) => { const n = S.wins[F.id] || 0; return '<button type="button" class="coF' + (F.id === Colo.pick ? ' on' : '') + '" data-ia="f:' + F.id + '"><b>' + F.name + '</b><small>' + F.title + '</small><em>' + '★'.repeat(F.stars) + '<span>' + '★'.repeat(5 - F.stars) + '</span></em><u>' + money(F.prize) + (n ? ' · won ' + n : '') + '</u></button>'; }).join('');
   const fw = f.kind === 'beast' ? 'claws, teeth and horns' : CB_W[f.wpn].name;
   const body = '<div class="coMenu"><h4>Your weapon</h4><div class="coWs">' + wc + '</div><p class="coD">' + w.desc + '</p><h4>Your opponent</h4><div class="coFs">' + fc + '</div><p class="coD"><b>' + f.name + ' ' + f.title + '</b> · ' + fw + ' · ' + f.hp + ' health. ' + f.desc + '</p>' +
     '<p class="coK"><em>Click / J</em> light attack (press again to combo) · <em>Right click / K</em> heavy · <em>Q</em> kick · <em>Shift</em> hold to block, tap just before a hit to parry · <em>Space</em> dodge · <em>R</em> play to the crowd · <em>WASD</em> move</p>' +
@@ -19489,7 +19499,7 @@ Colo.input = function (what) {
 const _coV = new THREE.Vector3();
 Colo.fight = function (dt) {
   const P = Colo.P, E0 = Colo.E; if (!P || !E0) return;
-  Colo.t += dt; if (Colo.msgT > 0) Colo.msgT -= dt; Colo.shake = Math.max(0, Colo.shake - dt * 3);
+  Colo.t += dt; Colo.clk = (Colo.clk || 0) + dt; if (Colo.msgT > 0) Colo.msgT -= dt; Colo.shake = Math.max(0, Colo.shake - dt * 3);
   if (Colo.tsT > 0) { Colo.tsT -= dt; if (Colo.tsT <= 0) Colo.ts = 1; }
   const sdt = dt * Colo.ts, A = COLO.A, B = COLO.B;
   Colo.hype += ((Colo.phase === 'fight' ? 0.22 : 0.3) - Colo.hype) * Math.min(1, dt * 0.04); Colo.comboT -= sdt; if (Colo.comboT <= 0) Colo.combo = 0;
@@ -19550,7 +19560,7 @@ Colo.poseAll = function (dt, f, r) {
 Colo.resolve = function (A0, B0) {
   if (B0.ko || A0.ko) return;
   const M = A0.mv; if (!M || !M.hit || A0.hitDone || A0.mt < M.hit[0] || A0.mt > M.hit[1]) return;
-  const S = A0.beast ? { reach: M.reach, arc: M.arc, dmg: M.dmg, poise: M.poise, kb: M.kb, heavy: !!M.heavy, guardBreak: !!M.heavy, shake: M.shake || 0, blade: false } : Cbt.stats(A0);
+  const S = A0.beast ? { reach: M.reach, arc: M.arc, dmg: M.dmg * ((A0.def && A0.def.power) || 1), poise: M.poise, kb: M.kb, heavy: !!M.heavy, guardBreak: !!M.heavy, shake: M.shake || 0, blade: false } : Cbt.stats(A0);
   const dx = B0.x - A0.x, dz = B0.z - A0.z, d = Math.hypot(dx, dz) || 1, yaw = A0.yaw + (A0.spinYaw || 0), rel = Math.abs(angDiff(yaw, Math.atan2(dx, dz)));
   if (d - B0.r > S.reach || rel > S.arc + 0.15) return;
   const ux = dx / d, uz = dz / d;
@@ -19696,6 +19706,7 @@ Colo.beastPose = function (B0, dt, O) {
 
 /* ---------- camera: over your shoulder, framing you both ---------- */
 Colo.camera = function (cam, dt) {
+  Colo.camObj = cam;   /* (the HUD puts the opponent's bars over its head) */
   const P = Colo.P, E0 = Colo.E; if (!P || !E0) return;
   const tx = P.x - E0.x, tz = P.z - E0.z, tl = Math.hypot(tx, tz) || 1, ux = tx / tl, uz = tz / tl, rx = -uz, rz = ux, d = tl;
   let px, py, pz, lx, ly, lz;
@@ -19744,18 +19755,35 @@ Colo.say = function (m, sec, small) { Colo.msg = m; Colo.msgT = sec || 1.2; Colo
 Colo.hint = function () { return Colo.phase === 'fight' ? '<em>Click/J</em> light · <em>Right/K</em> heavy · <em>Q</em> kick · <em>Shift</em> block/parry · <em>Space</em> dodge · <em>R</em> crowd · <em>Esc</em> yield' : ''; };
 Colo.hudHtml = function () {
   if (!Colo.P || !Colo.E || Colo.phase === 'done' || !Colo.phase) return Colo.on ? '<div id="coloHud"><div class="coHype"><i style="width:' + Math.round(Colo.hype * 100) + '%"></i><span>The crowd</span></div></div>' : '';
-  const P = Colo.P, E0 = Colo.E, bar = (v, m, c) => '<div class="coBar ' + c + '"><i style="width:' + Math.max(0, Math.round(v / m * 100)) + '%"></i></div>';
-  return '<div id="coloHud"><div class="coSide"><b>You · ' + CB_W[P.wpn].name + '</b>' + bar(P.hp, P.hpMax, 'hp') + bar(P.st, P.stMax, 'st') + '</div>' +
+  const P = Colo.P, E0 = Colo.E, now = Colo.clk || 0, G = Colo.gh || (Colo.gh = { p: P.hp, e: E0.hp, t: now, ep: E0, pp: P }), gdt = clamp(now - G.t, 0, 0.1); G.t = now;
+  if (G.ep !== E0 || G.pp !== P) { G.ep = E0; G.pp = P; G.p = P.hp; G.e = E0.hp; }
+  /* the "damage taken" chunk: it hangs on for a moment where the health was, then drains down to it */
+  const lag = (g, v) => (g < v ? v : Math.max(v, g - gdt * 40)); G.p = lag(G.p, P.hp); G.e = lag(G.e, E0.hp);
+  const pc = (v, m) => clamp(v / m * 100, 0, 100).toFixed(1), pulse = 0.55 + 0.45 * Math.abs(Math.sin(now * 5));
+  const hpBar = (v, g, m) => { const low = v / m < 0.25; return '<div class="coLab"><span>HEALTH</span><span>' + Math.max(0, Math.ceil(v)) + ' / ' + m + '</span></div><div class="coBar hp' + (low ? ' low' : '') + '"' + (low ? ' style="box-shadow:0 0 ' + (14 * pulse).toFixed(0) + 'px rgba(255,40,30,' + pulse.toFixed(2) + ')"' : '') + '><b style="width:' + pc(g, m) + '%"></b><i style="width:' + pc(v, m) + '%"></i></div>'; };
+  const stBar = (v, m) => { const out = v < m * 0.15; return '<div class="coLab"><span>STAMINA</span><span>' + (out ? '<em style="opacity:' + pulse.toFixed(2) + '">EXHAUSTED</em>' : Math.max(0, Math.round(v)) + ' / ' + m) + '</span></div><div class="coBar st' + (out ? ' out' : '') + '"><i style="width:' + pc(v, m) + '%"></i></div>'; };
+  let over = '';
+  /* the opponent's bars over its head, where you are looking anyway */
+  const cam = Colo.camObj; if (cam && !E0.ko) { const v = Colo._pv || (Colo._pv = new THREE.Vector3()); cam.updateMatrixWorld(); v.set(E0.x, (E0.y || 0) + (E0.beast ? (E0.beast === 'bear' ? 2.0 : 1.6) : 2.25), E0.z).project(cam);
+    if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1) { const x = (v.x * 0.5 + 0.5) * window.innerWidth, y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      over = '<div class="coOver" style="left:' + x.toFixed(0) + 'px;top:' + (y - 64).toFixed(0) + 'px"><b>' + E0.name + '</b><div class="coBar hp"><b style="width:' + pc(G.e, E0.hpMax) + '%"></b><i style="width:' + pc(E0.hp, E0.hpMax) + '%"></i></div>' + (E0.beast ? '' : '<div class="coBar st"><i style="width:' + pc(E0.st, E0.stMax) + '%"></i></div>') + '</div>'; } }
+  return '<div id="coloHud"><div class="coSide"><div class="coName"><b>YOU</b><small>' + CB_W[P.wpn].name + '</small></div>' + hpBar(P.hp, G.p, P.hpMax) + stBar(P.st, P.stMax) + '</div>' +
     '<div class="coHype"><i style="width:' + Math.round(Colo.hype * 100) + '%"></i><span>The crowd</span></div>' +
-    '<div class="coSide r"><b>' + E0.name + '</b>' + bar(E0.hp, E0.hpMax, 'hp') + (E0.beast ? '' : bar(E0.st, E0.stMax, 'st')) + '</div>' +
+    '<div class="coSide r"><div class="coName"><b>' + E0.name.toUpperCase() + '</b><small>' + (Colo.foe ? Colo.foe.title : '') + '</small></div>' + hpBar(E0.hp, G.e, E0.hpMax) + (E0.beast ? '' : stBar(E0.st, E0.stMax)) + '</div>' + over +
     (Colo.msgT > 0 ? '<div class="coMsg' + (Colo.msgSmall ? ' s' : '') + '">' + Colo.msg + '</div>' : '') + '</div>';
 };
 Colo.css = function () {
   if (document.getElementById('coloCss')) return; const st = document.createElement('style'); st.id = 'coloCss';
-  st.textContent = '.coloFight #intDot{display:none!important} #coloHud{position:fixed;left:0;right:0;top:64px;pointer-events:none;font-family:inherit}' +
-    '#coloHud .coSide{position:absolute;top:0;left:24px;width:min(36vw,380px);color:#fff;text-shadow:0 1px 3px #000}#coloHud .coSide.r{left:auto;right:24px;text-align:right}#coloHud .coSide b{font-size:15px;letter-spacing:.04em}' +
-    '#coloHud .coBar{height:12px;margin-top:5px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:3px;overflow:hidden}#coloHud .coBar i{display:block;height:100%;transition:width .15s}#coloHud .coBar.hp i{background:linear-gradient(90deg,#c01c14,#ff5a3a)}#coloHud .coBar.st{height:6px}#coloHud .coBar.st i{background:linear-gradient(90deg,#d8a020,#ffe07a)}#coloHud .coSide.r .coBar i{margin-left:auto}' +
-    '#coloHud .coHype{position:absolute;left:50%;top:0;width:220px;margin-left:-110px;height:10px;background:rgba(0,0,0,.5);border-radius:5px;overflow:hidden;border:1px solid rgba(255,214,120,.4)}#coloHud .coHype i{display:block;height:100%;background:linear-gradient(90deg,#8a5a10,#ffd24a)}#coloHud .coHype span{position:absolute;left:0;right:0;top:12px;text-align:center;font-size:11px;color:#ffe0a0;text-shadow:0 1px 2px #000;letter-spacing:.12em;text-transform:uppercase}' +
+  st.textContent = '.coloFight #intDot{display:none!important} .coloFight #intHud{left:0;right:0;top:0;transform:none;min-width:0;max-width:none;background:none;border:0;padding:0} #coloHud{position:fixed;left:0;right:0;top:64px;pointer-events:none;font-family:inherit}' +
+    '#coloHud .coSide{position:absolute;top:0;left:20px;width:min(40vw,420px);color:#fff;text-shadow:0 1px 3px #000;background:linear-gradient(180deg,rgba(10,6,4,.78),rgba(10,6,4,.55));border:1px solid rgba(255,210,140,.35);border-radius:8px;padding:8px 12px 10px;box-shadow:0 6px 24px rgba(0,0,0,.45)}#coloHud .coSide.r{left:auto;right:20px}' +
+    '#coloHud .coName{display:flex;align-items:baseline;gap:8px}#coloHud .coSide.r .coName{flex-direction:row-reverse}#coloHud .coName b{font:900 20px Georgia,serif;letter-spacing:.06em;color:#ffe2a8}#coloHud .coName small{font-size:12px;opacity:.8}' +
+    '#coloHud .coLab{display:flex;justify-content:space-between;font-size:11px;font-weight:800;letter-spacing:.14em;margin-top:7px;opacity:.95}#coloHud .coLab em{font-style:normal;color:#ff7a5a}#coloHud .coSide.r .coLab{flex-direction:row-reverse}' +
+    '#coloHud .coBar{position:relative;height:24px;margin-top:3px;background:rgba(0,0,0,.7);border:2px solid rgba(255,255,255,.55);border-radius:5px;overflow:hidden}#coloHud .coBar i,#coloHud .coBar b{position:absolute;top:0;bottom:0;left:0;display:block}#coloHud .coSide.r .coBar i,#coloHud .coSide.r .coBar b{left:auto;right:0}' +
+    '#coloHud .coBar.hp i{background:linear-gradient(180deg,#ff6a4a,#d4140c 55%,#9a0a06);box-shadow:inset 0 2px 0 rgba(255,255,255,.35)}#coloHud .coBar.hp b{background:#fff3c8}#coloHud .coBar.hp.low{border-color:#ff4a3a}' +
+    '#coloHud .coBar.st{height:14px}#coloHud .coBar.st i{background:linear-gradient(180deg,#9cf06a,#36b02a);box-shadow:inset 0 2px 0 rgba(255,255,255,.3)}#coloHud .coBar.st.out{border-color:#ff9a3a}#coloHud .coBar.st.out i{background:#7a6a50}' +
+    '#coloHud .coOver{position:absolute;width:150px;margin-left:-75px;text-align:center;color:#fff;text-shadow:0 1px 3px #000}#coloHud .coOver>b{font-size:13px;font-weight:800;letter-spacing:.06em}#coloHud .coOver .coBar{height:11px;border-width:1px;margin-top:2px}#coloHud .coOver .coBar.st{height:6px}' +
+    '@media (max-width:700px){#coloHud .coSide{width:44vw;padding:6px 8px}#coloHud .coName b{font-size:15px}#coloHud .coBar{height:18px}#coloHud .coName small{display:none}}' +
+    '#coloHud .coHype{position:absolute;left:50%;top:4px;width:220px;margin-left:-110px;height:10px;background:rgba(0,0,0,.5);border-radius:5px;overflow:hidden;border:1px solid rgba(255,214,120,.4)}#coloHud .coHype i{display:block;height:100%;background:linear-gradient(90deg,#8a5a10,#ffd24a)}#coloHud .coHype span{position:absolute;left:0;right:0;top:12px;text-align:center;font-size:11px;color:#ffe0a0;text-shadow:0 1px 2px #000;letter-spacing:.12em;text-transform:uppercase}' +
     '#coloHud .coMsg{position:absolute;left:0;right:0;top:18vh;text-align:center;font:900 54px Georgia,serif;color:#ffe9b0;text-shadow:0 3px 12px #000,0 0 30px rgba(255,160,40,.6);letter-spacing:.06em}#coloHud .coMsg.s{font-size:28px;top:24vh}' +
     '.coMenu h4{margin:10px 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.7}.coWs,.coFs{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}.coMenu button{all:unset;cursor:pointer;padding:8px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;gap:2px;font-size:12px}' +
     '.coMenu button.on{background:rgba(255,190,70,.18);border-color:#ffc04a}.coMenu button i{font-style:normal;font-size:22px}.coMenu button small{opacity:.7}.coMenu button em{font-style:normal;color:#ffc04a}.coMenu button em span{opacity:.25}.coMenu button u{text-decoration:none;opacity:.8}.coMenu .coD{font-size:12px;opacity:.85;margin:6px 0}.coMenu .coK{font-size:11px;opacity:.8}.coMenu .coK em{font-style:normal;color:#ffc04a}.coMenu .coBig{font-size:17px}';

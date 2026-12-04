@@ -154,6 +154,7 @@ node tests/hospital.js     # the hospital: one in every town; die (a crash, your
 node tests/duty.js         # emergency shifts from the phone: ambulance (patient, condition, hospital), tow truck (hook, tow, drop), fire engine (water cannon), light bars, traffic pulling over, your car back
 node tests/gym.js          # gym workouts: every machine animated, quick-time events (timing, mash, keys, A/D), fitness, the spotter
 node tests/colosseum.js    # the colosseum: the building and its door, the arena and crowd, the lanista's menu, four bouts (hits, blocks, dodges, KOs), parry/block/dodge mechanics
+node tests/colo_roster.js   # colosseum: 18 opponents easiest first, the ten new ones fight, the big labelled health and stamina bars, the bar over their head, damage lingering, low-health and EXHAUSTED warnings
 node tests/street_fight.js # street fighting on the combat engine: jab-cross-hook combos, heavies, kicks, hit reactions, people fighting back, blending back to walking
 QUALITY=hyper OUT=dir node tests/colo_shots.js   # pictures of the colosseum outside and of fights caught mid-move
 node tests/wildlife.js      # wildlife: every kind, the right ones in each region, they scatter, a cow dents the car, an elephant stops it, gulls fly
