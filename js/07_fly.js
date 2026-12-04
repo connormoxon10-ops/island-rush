@@ -283,7 +283,7 @@ Fly.obstacles = function (P) {
   for (const pt of _op) {
     _fW.set(pt[0], pt[1], pt[2]).applyQuaternion(q); const x = P.x + _fW.x, y = P.y + _fW.y, z = P.z + _fW.z;
     const hit = solidHit(x, y, z, 0.5);
-    if (hit) { const o = SolidLast.o; if (hit === 3 && Fly.bump(P, o, x, y, z)) return; if (hit === 3) BDmg.planeHit(o, x, y, z, Math.hypot(P.vx, P.vy, P.vz), true);
+    if (hit) { const o = SolidLast.o; if (hit === 3 && !(o && o.lot && !o.lot.rec.down) && Fly.bump(P, o, x, y, z)) return;   /* (a building that can come down never just bumps you off: 07_ruin.js) */ if (hit === 3) BDmg.planeHit(o, x, y, z, Math.hypot(P.vx, P.vy, P.vz), true);
       Fly.crash(hit === 3 && Air.near(x, z, 2) ? 'Hit an airport building' : SOLID_MSG[hit], false, true); return; }
   }
   if (S.rotR) for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {   /* the rotor disc is wider than the cabin */
