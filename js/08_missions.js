@@ -66,6 +66,8 @@ function genMissions() {
   { const v = Volc.mission(); missions.push(v); }   /* Mount Cinder (08_volcano.js) */
   /* Isla Solana's highways */
   links.forEach((l, k) => { if (l.isle !== 2) return; const t = ['sprint', 'race', 'radar', 'sprint'][k % 4]; const n0 = missions.length; route(t, l, k % 2 === 0 ? 1 : -1, k); for (let i = n0; i < missions.length; i++) missions[i].rep = 25; });
+  /* the Gateway Grand Prix: a street race over the Solana Gateway, Neo Haven to Solana City (pays double in Grand Opening Week, 14_gopen.js) */
+  { const l = links.find((q) => q.bridge); if (l) { route('race', l, 1, 3); const m = missions[missions.length - 1]; id--; m.id = 'gateway'; m.gateway = true; m.rivalV = 50; m.reward = 6000; m.rep = 40; m.title = 'Gateway Grand Prix: ' + m.from + ' → ' + m.to; m.desc = 'Race a rival over the Solana Gateway, 52 m above the strait. ' + m.desc; } }
 }
 
 /* ---------------- world markers & checkpoint visuals ---------------- */
@@ -176,6 +178,7 @@ function startMission(def) {
 function endMission(ok, title, lines, reward) {
   if (!Mi || Mi.phase === 'done') return;
   Mi.phase = 'done'; const def = Mi.def;
+  if (ok && def.gateway && GOpen.week()) { reward *= 2; lines.push('🎉 Grand Opening Week: double pay'); }
   if (ok) { const rp = Rel.perk('reward'); if (rp > 0) { const ex = Math.round(reward * rp / 5) * 5; if (ex > 0) { reward += ex; lines.push('Inside tips from friends +' + money(ex)); } } }
   let stars = 0;
   if (ok) {

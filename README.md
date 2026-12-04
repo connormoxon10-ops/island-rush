@@ -145,6 +145,7 @@ node tests/wrecking.js     # knocking buildings down: damage builds up, the coll
 node tests/quake.js        # earthquakes: they come on their own, the shaking, buildings down, walls cracked, no lawsuit, the city rebuilds, the setting
 node tests/isle2.js        # Isla Solana: six towns and regions, its own highways, beaches and reef, the size of the main island, the main island unchanged, map and far view, driving there
 node tests/bridge.js       # the Solana Gateway: the link and GPS, sea under the deck, a crossing on the deck with the first-time film, the setting and C to skip, parapets, pylons, boats under it, night lights, the ship
+node tests/gopen.js        # the grand opening: the celebration banner on first play, the Solana Sunburst gift (paint, underglow, not for sale), Drive there now and the ribbon-cutting, Grand Opening Week's bonus, chip and double-pay Grand Prix, no banner next time
 node tests/savekeep.js     # saves keep the businesses you own, dive finds, ghost runs and the car to give back after a shift
 node tests/menutabs.js     # the pause menu: every tab opens from the map; a lost stolen-car record no longer breaks the garage; a page that fails says why
 node tests/autoq.js        # automatic graphics: the step-down and step-up rules, a fresh player settled on Low on this slow machine, choosing by hand turns Auto off
