@@ -24,14 +24,15 @@ Col.where = function (x, z) {
 Col.setup = function () {
   const R = mulberry32(0x5ca7), out = [], cnt = { s: 0, p: 0, k: 0 };
   const add = (k, x, y, z, ex) => { const it = Object.assign({ id: k + (++cnt[k]), k, x, y, z, ox: x, oz: z, ph: R() * 6.28, ok: k !== 's', g: null, hint: '' }, ex); out.push(it); return it; };
-  const townD = (x, z) => { let b = 1e9; for (const T of towns) b = Math.min(b, Math.hypot(x - T.cx, z - T.cz) - T.half); return b; };
+  const T1 = towns.filter((T) => T.isle !== 2);   /* (the main island's, as they always were: Isla Solana has none yet) */
+  const townD = (x, z) => { let b = 1e9; for (const T of T1) b = Math.min(b, Math.hypot(x - T.cx, z - T.cz) - T.half); return b; };
   const far = (x, z, k, m) => out.every((o) => o.k !== k || Math.hypot(o.x - x, o.z - z) > m);
-  const rl = roads.filter((r) => r.len > 80), tot = rl.reduce((a, r) => a + r.len, 0), hw = rl.filter((r) => r.kind === 'hw'), hwTot = hw.reduce((a, r) => a + r.len, 0);
+  const rl = roads.filter((r) => r.len > 80 && r.isle !== 2), tot = rl.reduce((a, r) => a + r.len, 0), hw = rl.filter((r) => r.kind === 'hw'), hwTot = hw.reduce((a, r) => a + r.len, 0);
   const pickRoad = (list, t) => { let q = R() * t; for (const r of list) { q -= r.len; if (q <= 0) return r; } return list[list.length - 1]; };
   const onRoad = (r, u) => { let i = 0; while (i < r.pts.length - 2 && r.cum[i + 1] < u) i++; const a = r.pts[i], b = r.pts[i + 1], l = Math.max(1e-6, r.cum[i + 1] - r.cum[i]), f = clamp((u - r.cum[i]) / l, 0, 1), dx = b.x - a.x, dz = b.z - a.z, q = Math.hypot(dx, dz) || 1; return { x: a.x + dx * f, z: a.z + dz * f, nx: -dz / q, nz: dx / q }; };
   /* two stars at the edge of every town */
-  for (let ti = 0; ti < towns.length && rl.length; ti++) for (let n = 0; n < 2; n++) {
-    const T = towns[ti]; let hit = null;
+  for (let ti = 0; ti < T1.length && rl.length; ti++) for (let n = 0; n < 2; n++) {
+    const T = T1[ti]; let hit = null;
     for (let a = 0; a < 700 && !hit; a++) {
       const r = pickRoad(rl, tot), P = onRoad(r, R() * r.len); if (Math.hypot(P.x - T.cx, P.z - T.cz) > T.half + 90 || !far(P.x, P.z, 's', 110)) continue;
       const sd = R() < 0.5 ? -1 : 1, off = r.halfW + 3.5 + R() * 7, x = P.x + P.nx * sd * off, z = P.z + P.nz * sd * off, h = terrainHeight(x, z); if (h < 0.6) continue; hit = { x, z, h, rx: P.x, rz: P.z };
@@ -62,7 +63,7 @@ Col.setup = function () {
   /* ten sparks in the sky: some over towns, some over summits, the rest anywhere */
   for (let n = 0; n < 10; n++) for (let a = 0; a < 4000; a++) {
     let x, z, y;
-    if (n < 3) { const T = towns[(n * 2 + 1) % towns.length]; x = T.cx + (R() - 0.5) * 500; z = T.cz + (R() - 0.5) * 500; y = Math.max(0, terrainNoRoad(x, z)) + 150 + R() * 70; }
+    if (n < 3) { const T = T1[(n * 2 + 1) % T1.length]; x = T.cx + (R() - 0.5) * 500; z = T.cz + (R() - 0.5) * 500; y = Math.max(0, terrainNoRoad(x, z)) + 150 + R() * 70; }
     else if (n < 6) { x = (R() * 2 - 1) * 4400; z = (R() * 2 - 1) * 4400; const h = terrainNoRoad(x, z); if (h < 90) continue; y = h + 32; }
     else { x = (R() * 2 - 1) * 4700; z = (R() * 2 - 1) * 4700; y = Math.max(0, terrainNoRoad(x, z)) + 70 + R() * 160; }
     if (x * x + z * z > 5000 * 5000 || !far(x, z, 'k', 520)) continue; add('k', x, y, z, { hint: (n < 3 ? 'Above the rooftops, ' : n < 6 ? 'Hanging over a summit, ' : 'High in the sky, ') + Col.where(x, z) }); break;

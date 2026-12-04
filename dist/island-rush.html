@@ -962,9 +962,61 @@ const REG = [
     sky: { grey: 0.15, mist: 0.15, warm: 0, dust: 0, smog: 0.55 }, wx: { rain: 0.15 },
     arch: { bc: [0x2a3040, 0x3a3a5a, 0x1e2230, 0x4a3a6a, 0x2a4a5a, 0x5a6a80], mc: [0x3a4050, 0x4a4a6a, 0x2a3040, 0x5a5070], hc: [0xa8a8b8, 0x8a8aa0, 0xc8c8d4], rc: [0x2a2a30, 0x3a3a44, 0x1a1a20],
       roof: 'flat', hr: 0, dtH: [90, 240], midH: [36, 72], extra: 'glass' },
-    mod: { grip: 1.0, gripOff: 0.95, traffic: 1.6, peds: 1.4, heat: 1.5, fine: 1.6 }, look: 'suit' }
+    mod: { grip: 1.0, gripOff: 0.95, traffic: 1.6, peds: 1.4, heat: 1.5, fine: 1.6 }, look: 'suit' },
+  /* ---- Isla Solana ---- */
+  { key: 'resort', name: 'Solana City', tag: 'Casino resort on the beach', traits: ['Neon towers on the sand', 'Busy boulevards', 'Never sleeps'], col: 0xff4fa8,
+    pal: { grassA: 0x488230, grassB: 0x639139, dry: 0xc8b870, forest: 0x256030, mead: 0x568833, sand: 0xf6ead0, dirt: 0xd0b080, rock: 0x928a7e, rockD: 0x625e56, gravel: 0xdcd0a8 },
+    pave: 0xf0e8d8, paveAmt: 0.98, snowLine: 400,
+    tree: { dens: 0.9, mix: [['palm', 0.86], ['scrub', 0.14]], rocks: [0, 1], bush: 0.35 },
+    sky: { grey: 0, mist: 0.05, warm: 0.22, dust: 0 }, wx: {},
+    arch: { bc: [0xffffff, 0xf8e6f0, 0xd6f4f2, 0xfff0c8, 0xf6d6c6, 0xbfe0ff], mc: [0xfff6ea, 0xf9d8e6, 0xcff2ee, 0xfde8b0], hc: [0xfaf2e6, 0xf8d4e2, 0xc6eee8, 0xfbe6a8, 0xf6bca8], rc: [0x2ab6c8, 0xf0ede4, 0xe0607a, 0xf2c040],
+      roof: 'flat', hr: 2.0, dtH: [44, 120], midH: [18, 40], extra: 'glass' },
+    mod: { grip: 1.0, gripOff: 0.86, traffic: 1.4, peds: 1.7, heat: 1.2, fine: 1.4 }, look: 'beach' },
+  { key: 'reef', name: 'Coral Bay', tag: 'Beach village on the reef', traits: ['White sand and turquoise shallows', 'Beach bars and surf shacks', 'Sand on every road'], col: 0x22d8c8,
+    pal: { grassA: 0x4e8533, grassB: 0x6b963c, dry: 0xd2c47c, forest: 0x246333, mead: 0x5b8b36, sand: 0xfbf0d4, dirt: 0xd8bc86, rock: 0x9a9284, rockD: 0x6a645a, gravel: 0xe2d6b0 },
+    pave: 0xf2e8d0, paveAmt: 0.85, snowLine: 400,
+    tree: { dens: 1.3, mix: [['palm', 0.9], ['scrub', 0.1]], rocks: [0, 1, 5], bush: 0.45 },
+    sky: { grey: 0, mist: 0.06, warm: 0.18, dust: 0 }, wx: {},
+    arch: { bc: [0xf6f2e8, 0xbfe6e2, 0xf7ecb0, 0xf2c9d6, 0x9ad8e8], mc: [0xf9efe0, 0xcdeeea, 0xf5e2a8], hc: [0xfaf2e6, 0xc9ece6, 0xf8e3a6, 0xf3b8a8, 0xa8dcef], rc: [0xc9a46a, 0x3aa6b8, 0xd8673a, 0xb08a5a],
+      roof: 'low', hr: 2.3, dtH: [12, 26], midH: [8, 14], extra: 'palms' },
+    mod: { grip: 0.98, gripOff: 0.84, traffic: 0.8, peds: 1.5, heat: 0.8, fine: 0.9 }, look: 'beach' },
+  { key: 'rainforest', name: 'Selva Alta', tag: 'Hill town in the rainforest', traits: ['Cloud forest on Monte Verde', 'Warm rain most afternoons', 'Switchbacks and waterfalls'], col: 0x38c060,
+    pal: { grassA: 0x2e6326, grassB: 0x3c7229, dry: 0x6e8e40, forest: 0x13391c, mead: 0x366f26, sand: 0xc8b48a, dirt: 0x6e4c2c, rock: 0x5c6c5c, rockD: 0x3a463a, gravel: 0x7c7c5c },
+    pave: 0x8c8c7c, paveAmt: 0.6, snowLine: 400,
+    tree: { dens: 2.3, mix: [['palm', 0.5], ['oak', 0.42], ['scrub', 0.08]], rocks: [4, 7, 0], bush: 0.8 },
+    sky: { grey: 0.2, mist: 0.65, warm: 0.2, dust: 0 }, wx: { rain: 0.5 },
+    arch: { bc: [0xf2a0b0, 0xf2d060, 0x60c8c0, 0xf2f0e8, 0xe08050, 0x8ad070], mc: [0xf0b8a0, 0x80d0c8, 0xf0e090], hc: [0xf4c0c8, 0xf4dc80, 0x80d8d0, 0xf8f4ec, 0xe89a70], rc: [0x5a3a2a, 0x3a6a3a, 0xc0603a],
+      roof: 'low', hr: 2.4, dtH: [12, 24], midH: [8, 14], extra: 'palms' },
+    mod: { grip: 0.94, gripOff: 0.74, traffic: 0.6, peds: 0.8, heat: 0.7, fine: 0.8 }, look: 'beach' },
+  { key: 'tradeport', name: 'Puerto Sol', tag: 'Fishing and ferry harbour', traits: ['Painted fishing boats', 'Fish market on the quay', 'Sea breeze'], col: 0xff9a2a,
+    pal: { grassA: 0x497d30, grassB: 0x618d3b, dry: 0xc6b474, forest: 0x245d2e, mead: 0x548534, sand: 0xf2e2bc, dirt: 0xc6a678, rock: 0x8e887c, rockD: 0x5e5a52, gravel: 0xd6caa4 },
+    pave: 0xd8d0c0, paveAmt: 0.92, snowLine: 400,
+    tree: { dens: 0.9, mix: [['palm', 0.75], ['oak', 0.1], ['scrub', 0.15]], rocks: [0, 2, 3], bush: 0.3 },
+    sky: { grey: 0.05, mist: 0.12, warm: 0.15, dust: 0 }, wx: { rain: 0.15 },
+    arch: { bc: [0x3a8ad0, 0xf2c040, 0xe0603a, 0xf4f0e6, 0x5ac0a0, 0xf28aa0], mc: [0x4a9ad8, 0xf6cc50, 0xe8704a, 0xf6f2ea], hc: [0x58a8e0, 0xf8d460, 0xec7c58, 0xfaf6ee, 0x6ccab0], rc: [0xc0603a, 0x3a5a7a, 0xd8a040],
+      roof: 'low', hr: 2.1, dtH: [16, 34], midH: [9, 16], extra: 'stacks' },
+    mod: { grip: 0.96, gripOff: 0.88, traffic: 1.1, peds: 1.2, heat: 1.0, fine: 1.0 }, look: 'worker' },
+  { key: 'mangrove', name: 'Mangrove Point', tag: 'Stilt village in the mangroves', traits: ['Houses on stilts over the water', 'Mud flats at low tide', 'Airboats and egrets'], col: 0x8ab84a,
+    pal: { grassA: 0x3e6b2e, grassB: 0x4e7531, dry: 0x8a9a54, forest: 0x1c3e23, mead: 0x486e2c, sand: 0xc8bc94, dirt: 0x5e4a30, rock: 0x60665a, rockD: 0x3c4038, gravel: 0x7e7a60 },
+    pave: 0x8a8678, paveAmt: 0.55, snowLine: 400,
+    tree: { dens: 1.6, mix: [['cypress', 0.4], ['palm', 0.4], ['scrub', 0.2]], rocks: [4, 0], bush: 0.7 },
+    sky: { grey: 0.15, mist: 0.45, warm: 0.2, dust: 0 }, wx: { rain: 0.35 },
+    arch: { bc: [0xa88a68, 0x8aa070, 0xd8c8a0, 0x7aa8a0, 0xc09070], mc: [0xb09470, 0x90a878, 0xdcccaa], hc: [0xb8a07c, 0x9cb486, 0xe0d2b0, 0x88b4ac], rc: [0x6a5a40, 0x4a6a4a, 0x8a6a40],
+      roof: 'pitch', hr: 2.2, dtH: [8, 14], midH: [6, 10], extra: 'stilts' },
+    mod: { grip: 0.9, gripOff: 0.7, traffic: 0.5, peds: 0.7, heat: 0.6, fine: 0.7 }, look: 'lake' },
+  { key: 'cacao', name: 'Cacao Valley', tag: 'Plantation valley', traits: ['Cacao and banana groves', 'Red earth farm tracks', 'Hacienda estates'], col: 0xc8743a,
+    pal: { grassA: 0x48772c, grassB: 0x5b8534, dry: 0xb2a062, forest: 0x215226, mead: 0x517f30, sand: 0xd8c49a, dirt: 0xa0583a, rock: 0x86786a, rockD: 0x5a5048, gravel: 0xb89a7a },
+    pave: 0xc8b8a0, paveAmt: 0.7, snowLine: 400,
+    tree: { dens: 1.5, mix: [['oak', 0.5], ['palm', 0.4], ['scrub', 0.1]], rocks: [0, 3], bush: 0.5 },
+    sky: { grey: 0.05, mist: 0.2, warm: 0.25, dust: 0.05 }, wx: { rain: 0.25 },
+    arch: { bc: [0xf2e6d0, 0xe8c8a0, 0xd89070, 0xf6eee0, 0xc8a070], mc: [0xf4ead6, 0xeccca8, 0xdc9878], hc: [0xf6ecda, 0xeed0ac, 0xe0a080, 0xfaf2e6], rc: [0xb0502e, 0xa04428, 0xc0603a],
+      roof: 'pitch', hr: 2.2, dtH: [10, 20], midH: [7, 12], extra: 'barn' },
+    mod: { grip: 0.95, gripOff: 0.8, traffic: 0.7, peds: 0.8, heat: 0.8, fine: 0.9 }, look: 'farm' }
 ];
-const Biome = { w: new Float32Array(16), w0: 1, top: -1, tw: 0, n: 0, ready: false, atm: { grey: 0, mist: 0, warm: 0, dust: 0, cold: 0, smog: 0, rain: 0, snow: 0, wdust: 0 } };
+/* Isla Solana's regions take what they have not been given (shop styles, traffic colours, wildlife, sunshades) from the nearest kind on the main island */
+const REG_LIKE = { resort: 'tropic', reef: 'tropic', rainforest: 'jungle', tradeport: 'harbor', mangrove: 'swamp', cacao: 'farm' };
+const regLike = (tbl) => { for (const k in REG_LIKE) if (tbl[k] === undefined && tbl[REG_LIKE[k]] !== undefined) tbl[k] = tbl[REG_LIKE[k]]; return tbl; };
+const Biome = { w: new Float32Array(32), w0: 1, top: -1, tw: 0, n: 0, ready: false, atm: { grey: 0, mist: 0, warm: 0, dust: 0, cold: 0, smog: 0, rain: 0, snow: 0, wdust: 0 } };
 const BIO_IN = 1000, BIO_OUT = 1900;
 const _bcA = new THREE.Color(), _bcB = new THREE.Color();
 Biome.prep = function () {
@@ -978,14 +1030,17 @@ Biome.reg = (i) => REG[i % REG.length];
 /* weights of every region at a point; w0 is what is left for the default island */
 Biome.at = function (x, z) {
   if (!this.ready) this.prep();
-  const w = this.w, n = Math.min(towns.length, 16); let s = 0, top = -1, tw = 0, dmin = 1e9;
+  const w = this.w, n = Math.min(towns.length, 32), isle = isleOf(x, z); let s = 0, top = -1, tw = 0, dmin = 1e9;
   for (let i = 0; i < n; i++) {
-    const T = towns[i], dx = x - T.cx, dz = z - T.cz, d = Math.sqrt(dx * dx + dz * dz), q = 1 / (d + 150), v = q * q * q;   /* nearest town dominates, borders blend smoothly */
+    const T = towns[i]; if (T.isle !== isle) { w[i] = 0; continue; }   /* each island's regions blend only with each other */
+    const dx = x - T.cx, dz = z - T.cz, d = Math.sqrt(dx * dx + dz * dz), q = 1 / (d + 150), v = q * q * q;   /* nearest town dominates, borders blend smoothly */
     w[i] = v; s += v; if (d < dmin) dmin = d;
   }
-  const f = 1 - sstep(BIO_IN, BIO_OUT, dmin), k = s > 0 ? f / s : 0;
+  const f = 1 - (isle === 2 ? sstep(2600, 4600, dmin) : sstep(BIO_IN, BIO_OUT, dmin)), k = s > 0 ? f / s : 0;   /* (Isla Solana is all tropical: its regions reach right across it) */
   for (let i = 0; i < n; i++) { const v = w[i] * k; w[i] = v; if (v > tw) { tw = v; top = i; } }
-  this.w0 = 1 - f; this.top = top; this.tw = tw; this.n = n; return this;
+  this.w0 = 1 - f; this.top = top; this.tw = tw; this.n = n;
+  /* how much the regions may reshape the land here: on Isla Solana only round the towns (as on the main island) and never at the coast */
+  this.sh = isle === 2 && f > 0 ? (1 - sstep(BIO_IN, BIO_OUT, dmin)) / f * (1 - sstep(ISLE2.C0 - 1300, ISLE2.C0 - 500, Math.hypot(x - ISLE2.X, z - ISLE2.Z))) : 1; return this;
 };
 /* blended palette entry (call Biome.at first); out is a THREE.Color */
 Biome.col = function (name, base, out) {
@@ -1041,12 +1096,19 @@ const SHAPE = {
     const r = sstep(440, 760, d) * v, riv = 1 - sstep(0.02, 0.12, Math.abs(noise2(x * 0.0026 + 70, z * 0.0026 - 30))), t = T.baseH + fbm(x * 0.006, z * 0.006, 3) * 34 + 18 - riv * (T.baseH + 22);
     return lerp(h, t, 0.85 * r);
   },
+  /* Isla Solana */
+  resort(x, z, h, v, d, T) { const r = sstep(520, 860, d) * v, t = T.baseH - 3 + fbm(x * 0.003 + 19, z * 0.003, 2) * 4; return lerp(h, t, 0.8 * r); },
+  reef(x, z, h, v, d, T) { return SHAPE.tropic(x, z, h, v, d, T); },
+  rainforest(x, z, h, v, d, T) { return SHAPE.jungle(x, z, h, v, d, T); },
+  tradeport(x, z, h, v, d, T) { return SHAPE.harbor(x, z, h, v, d, T); },
+  mangrove(x, z, h, v, d, T) { return SHAPE.swamp(x, z, h, v, d, T); },
+  cacao(x, z, h, v, d, T) { const r = sstep(440, 760, d) * v, t = T.baseH + 2 + fbm(x * 0.0032 + 61, z * 0.0032 - 8, 3) * 14; return lerp(h, t, 0.85 * r); },
   metro(x, z, h, v, d, T) { const r = sstep(520, 860, d) * v, t = T.baseH - 4 + fbm(x * 0.003 + 9, z * 0.003, 2) * 5; return lerp(h, t, 0.8 * r); }
 };
 Biome.shape = function (x, z, h) {
-  this.at(x, z); if (this.w0 > 0.999) return h;
+  this.at(x, z); if (this.w0 > 0.999 || this.sh <= 0) return h; const sh = this.sh;
   for (let i = 0; i < this.n; i++) {
-    const v = this.w[i]; if (v < 0.003) continue; const T = towns[i], dx = x - T.cx, dz = z - T.cz;
+    const v = this.w[i] * sh; if (v < 0.003) continue; const T = towns[i], dx = x - T.cx, dz = z - T.cz;
     h = SHAPE[REG[i % REG.length].key](x, z, h, v, Math.sqrt(dx * dx + dz * dz), T);
   }
   return h;
@@ -1065,15 +1127,16 @@ Biome.tint = function (x, z, h, slope, c) {
     } else if (key === 'desert') {
       const band = 0.5 + 0.5 * Math.sin(h * 0.62 + noise2(x * 0.01, z * 0.01) * 3), sl = sstep(0.1, 0.38, slope);
       c.lerp(band > 0.5 ? t.band1 : t.band2, sl * v * 0.75); c.lerp(t.ripple, (noise2(x * 0.05, z * 0.02) * 0.5 + 0.5) * 0.28 * v * flat);
-    } else if (key === 'tropic') { c.lerp(t.beach, (1 - sstep(4.2, 8.5, h)) * v * 0.95 * (1 - sstep(0.25, 0.5, slope))); }
+    } else if (key === 'tropic' || key === 'reef' || key === 'resort' || key === 'tradeport') { c.lerp(t.beach, (1 - sstep(4.2, 8.5, h)) * v * 0.95 * (1 - sstep(0.25, 0.5, slope))); }
     else if (key === 'harbor') { if (ihash(Math.floor(x / 60), Math.floor(z / 60), 33) < 0.3) c.lerp(t.conc, 0.75 * v * flat); }
     else if (key === 'lake') { c.lerp(t.moss, sstep(0.1, 0.5, noise2(x * 0.01, z * 0.01)) * 0.35 * v * flat); }
-    else if (key === 'swamp') { c.lerp(t.mud, (0.5 + 0.5 * noise2(x * 0.02, z * 0.02)) * 0.45 * v * flat); c.lerp(t.moss, sstep(0.1, 0.5, noise2(x * 0.013 + 3, z * 0.013)) * 0.4 * v); }
+    else if (key === 'cacao') { const row = 0.5 + 0.5 * Math.sin((x * 0.6 - z * 0.25) * 1.1), plot = ihash(Math.floor(x / 120), Math.floor(z / 100), 61) < 0.6; if (plot) c.lerp(row > 0.5 ? t.green : t.plow, 0.55 * v * flat * (1 - sstep(60, 90, h))); }
+    else if (key === 'swamp' || key === 'mangrove') { c.lerp(t.mud, (0.5 + 0.5 * noise2(x * 0.02, z * 0.02)) * 0.45 * v * flat); c.lerp(t.moss, sstep(0.1, 0.5, noise2(x * 0.013 + 3, z * 0.013)) * 0.4 * v); }
     else if (key === 'volcano') { c.lerp(t.ash, 0.55 * v); if (noise2(x * 0.012, z * 0.012) > 0.32) c.lerp(t.lava2, 0.6 * v * flat); }
     else if (key === 'savanna') { c.lerp(t.gold, (0.5 + 0.5 * noise2(x * 0.004, z * 0.004)) * 0.5 * v * flat); }
     else if (key === 'vineyard') { const row = 0.5 + 0.5 * Math.sin((x * 0.8 + z * 0.33) * 0.9), plot = ihash(Math.floor(x / 110), Math.floor(z / 90), 57) < 0.55; if (plot) c.lerp(row > 0.55 ? t.vine : t.soil, 0.7 * v * flat * (1 - sstep(70, 95, h))); }
     else if (key === 'tundra') { c.lerp(t.frost, (0.55 + 0.45 * noise2(x * 0.01, z * 0.01)) * 0.6 * v); }
-    else if (key === 'jungle') { c.lerp(t.deep, sstep(0.0, 0.4, noise2(x * 0.008, z * 0.008)) * 0.45 * v); }
+    else if (key === 'jungle' || key === 'rainforest') { c.lerp(t.deep, sstep(0.0, 0.4, noise2(x * 0.008, z * 0.008)) * 0.45 * v); }
   }
 };
 
@@ -1139,14 +1202,20 @@ function volcClear(x, z) {
 /* ================= WORLD DATA ================= */
 /* the island is about 9.5 km across (three times the area it had): the first seven towns sit in its middle, seven more round the outer ring */
 const CHUNK = 160, GRID = 32, WORLD_R = 5200, SEGC = 64, ISLE = { C0: 3450, C1: 4850, IN: 1900, R0: 2350, R1: 3650 };
-const TOWN_NAMES = ['Port Marlow', 'Redstone', 'Eastvale', 'Cape Harlow', 'Summit Ridge', 'Lakeshore', 'Fairhaven', 'Bayou Hollow', 'Ashfall', 'Sundown Plains', 'Vellano', 'Frostholm', 'Verdance', 'Neo Haven'];
+/* Isla Solana, the tropical island 12.8 km east: lower and greener, wide white beaches on a turquoise reef shelf, rainforest climbing
+   to one big peak, six towns of its own. Everything about it is generated after the main island, so nothing there moves. */
+const ISLE2 = { X: 12800, Z: 400, C0: 3700, C1: 5000, PX: 500, PZ: -350, name: 'Isla Solana' };
+const isleOf = (x, z) => ((x - ISLE2.X) ** 2 + (z - ISLE2.Z) ** 2 < (x * x + z * z) ? 2 : 1);
+const TOWN_NAMES = ['Port Marlow', 'Redstone', 'Eastvale', 'Cape Harlow', 'Summit Ridge', 'Lakeshore', 'Fairhaven', 'Bayou Hollow', 'Ashfall', 'Sundown Plains', 'Vellano', 'Frostholm', 'Verdance', 'Neo Haven',
+  'Solana City', 'Coral Bay', 'Selva Alta', 'Puerto Sol', 'Mangrove Point', 'Cacao Valley'];
 const towns = [], roads = [], segs = [], segHash = new Map(), roadsByChunk = new Map(), links = [];
 const NR = { seg: -1, d: 1e9, h: 0, t: 0, halfW: 0, flat: 0, infl: 0 };
 const ckey = (cx, cz) => (cx + 512) * 1024 + (cz + 512);
 const sk = (ix, iz) => (ix + 2048) * 4096 + (iz + 2048);
 
-function rawHeight(x, z) {
-  const rr = Math.sqrt(x * x + z * z);
+function rawHeight(x, z) { const a = rawMain(x, z), b = rawIsle2(x, z); return a > b ? a : b; }
+function rawMain(x, z) {
+  const rr = Math.sqrt(x * x + z * z); if (rr > ISLE.C1 + 1400) return -24;
   const warp = noise2(x * 0.0007 + 5.3, z * 0.0007 - 2.1) * 620 + noise2(x * 0.0045, z * 0.0045) * 70;
   const edge = sstep(ISLE.C0, ISLE.C1, rr + warp);
   const n1 = fbm(x * 0.0009, z * 0.0009, 4);
@@ -1159,24 +1228,38 @@ function rawHeight(x, z) {
   h -= sstep(0.24, 0.42, lk) * 36 * (1 - mm * 0.9);
   return lerp(h, -24, edge);
 }
+function rawIsle2(x, z) {
+  const lx = x - ISLE2.X, lz = z - ISLE2.Z, rr = Math.sqrt(lx * lx + lz * lz); if (rr > ISLE2.C1 + 1400) return -24;
+  const warp = noise2(lx * 0.0008 - 7.1, lz * 0.0008 + 3.3) * 560 + noise2(lx * 0.005 + 2, lz * 0.005) * 60, re = rr + warp;
+  let h = 16 + fbm(lx * 0.001 + 31, lz * 0.001 - 12, 4) * 24;                                     /* rolling green uplands */
+  const pk = Math.exp(-((lx - ISLE2.PX) ** 2 + (lz - ISLE2.PZ) ** 2) / (2 * 1250 * 1250));         /* Monte Verde, the old volcano in the middle */
+  h += pk * (165 + fbm(lx * 0.004, lz * 0.004, 3) * 40) + pk * pk * Math.max(0, 1 - Math.abs(noise2(lx * 0.0032 + 4, lz * 0.0032 - 6)) * 1.4) * 40;
+  h += fbm(x * 0.018, z * 0.018, 3) * 2.4 + noise2(x * 0.08, z * 0.08) * 0.35;
+  h = lerp(h, 4.5 + noise2(lx * 0.01, lz * 0.01) * 1.5, sstep(ISLE2.C0 - 700, ISLE2.C0 - 150, re) * 0.8);   /* the coastal flats behind the beaches */
+  h = lerp(h, 1.4 + noise2(lx * 0.02, lz * 0.02) * 0.5, sstep(ISLE2.C0 - 250, ISLE2.C0 + 120, re));   /* and the beaches: a broad band of white sand all round */
+  const shelf = lerp(-3.6 + noise2(lx * 0.011, lz * 0.011) * 1.2, -24, sstep(ISLE2.C1 - 80, ISLE2.C1 + 520, re));   /* the reef shelf: shallow turquoise water, then the drop */
+  return lerp(h, shelf, sstep(ISLE2.C0, ISLE2.C1, re));
+}
 
 function makeTown(id, cx, cz) {
-  const N = id === 13 ? 8 : 6, cell = 84, half = N * cell / 2;   /* Neo Haven, the megacity, is two blocks bigger each way */
+  const N = id === 13 || id === 14 ? 8 : 6, cell = 84, half = N * cell / 2;   /* Neo Haven, the megacity, is two blocks bigger each way */
   let hs = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) hs += rawHeight(cx + i * half * 0.5, cz + j * half * 0.5);
   const baseH = Math.max(6, hs / 25);
   const R1 = half * 1.42 + 14;
-  return { id, name: TOWN_NAMES[id % TOWN_NAMES.length], cx, cz, N, cell, half, baseH, R1, R2: R1 + 160, x0: cx - half, z0: cz - half };
+  return { id, name: TOWN_NAMES[id % TOWN_NAMES.length], cx, cz, N, cell, half, baseH, R1, R2: R1 + 160, x0: cx - half, z0: cz - half, isle: isleOf(cx, cz) };
 }
 
 function genTowns() {
   genTownRing(mulberry32(20241), 0, ISLE.IN, 7);
   genTownRing(mulberry32(77031), ISLE.R0, ISLE.R1, 14, 7);   /* the outer ring: seven new towns, one in each seventh of the circle */
+  genTownRing(mulberry32(31337), 700, 2800, 20, 6, ISLE2.X, ISLE2.Z, Math.PI - TAU / 12);   /* Isla Solana: six towns, Solana City first, on the side facing home */
 }
-function genTownRing(r, d0, d1, upto, sectors) {
+function genTownRing(r, d0, d1, upto, sectors, ox, oz, a0) {
+  ox = ox || 0; oz = oz || 0; if (a0 == null) a0 = 0.4;
   const first = towns.length;
   for (let tries = 0; tries < 12000 && towns.length < upto; tries++) {
-    const sec = sectors ? (towns.length - first + (tries > 6000 ? r() * sectors : 0)) : 0, a = sectors ? (sec + 0.15 + r() * 0.7) * TAU / sectors + 0.4 : r() * TAU, d = Math.sqrt(d0 * d0 + r() * (d1 * d1 - d0 * d0));
-    const cx = Math.round(Math.cos(a) * d / 10) * 10, cz = Math.round(Math.sin(a) * d / 10) * 10;
+    const sec = sectors ? (towns.length - first + (tries > 6000 ? r() * sectors : 0)) : 0, a = sectors ? (sec + 0.15 + r() * 0.7) * TAU / sectors + a0 : r() * TAU, d = Math.sqrt(d0 * d0 + r() * (d1 * d1 - d0 * d0));
+    const cx = Math.round((ox + Math.cos(a) * d) / 10) * 10, cz = Math.round((oz + Math.sin(a) * d) / 10) * 10;
     const relax = tries > 3500 ? 1 : 0;
     const h = rawHeight(cx, cz);
     if (h < 9 || h > (relax ? 70 : 52)) continue;
@@ -1327,7 +1410,7 @@ function makeHighway(ia, ib, idx) {
   }
   for (let i = 0; i < N; i++) { pts[i].h = Math.max(h[i], 2.4); }
   pts[0].h = A.baseH; pts[N - 1].h = B.baseH;
-  const r = addRoad('hw', pts, 6.5, { a: ia, b: ib, gateA: ga, gateB: gb, name: 'Route ' + (idx + 1) });
+  const r = addRoad('hw', pts, 6.5, { a: ia, b: ib, gateA: ga, gateB: gb, name: 'Route ' + (idx + 1), isle: A.isle });
   return r;
 }
 
@@ -1336,11 +1419,11 @@ function segIntersect(a, b, c, d) {
   return (o(a, b, c) * o(a, b, d) < 0) && (o(c, d, a) * o(c, d, b) < 0);
 }
 
-function genLinks() {
+function genLinks(isle) {   /* the highways of one island (each island's network is its own; 07_bridge.js joins them) */
   const n = towns.length, pairs = [];
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push({ a: i, b: j, d: Math.hypot(towns[i].cx - towns[j].cx, towns[i].cz - towns[j].cz) });
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (towns[i].isle === isle && towns[j].isle === isle) pairs.push({ a: i, b: j, d: Math.hypot(towns[i].cx - towns[j].cx, towns[i].cz - towns[j].cz), isle });
   pairs.sort((p, q) => p.d - q.d);
-  const uf = []; for (let i = 0; i < n; i++) uf.push(i);
+  const uf = []; for (let i = 0; i < n; i++) uf.push(i); const before = links.length;
   const find = (x) => { while (uf[x] !== x) { uf[x] = uf[uf[x]]; x = uf[x]; } return x; };
   const deg = new Array(n).fill(0);
   for (const p of pairs) { if (find(p.a) !== find(p.b)) { uf[find(p.a)] = find(p.b); links.push(p); deg[p.a]++; deg[p.b]++; p.used = true; } }
@@ -1348,7 +1431,7 @@ function genLinks() {
   for (const p of pairs) {
     if (p.used || extra >= 6 || p.d > 2000 || deg[p.a] >= 3 || deg[p.b] >= 3) continue;
     let cross = false;
-    for (const l of links) { if (l.a === p.a || l.a === p.b || l.b === p.a || l.b === p.b) continue; if (segIntersect(towns[p.a], towns[p.b], towns[l.a], towns[l.b])) { cross = true; break; } }
+    for (const l of links.slice(before)) { if (l.a === p.a || l.a === p.b || l.b === p.a || l.b === p.b) continue; if (segIntersect(towns[p.a], towns[p.b], towns[l.a], towns[l.b])) { cross = true; break; } }
     if (!cross) { links.push(p); p.used = true; deg[p.a]++; deg[p.b]++; extra++; }
   }
 }
@@ -1358,10 +1441,10 @@ function makeTownStreets(T) {
   for (let i = 0; i <= T.N; i++) {
     const x = T.x0 + i * T.cell, pts = [];
     for (let k = 0; k <= T.N * 2; k++) pts.push({ x, z: T.z0 + k * step, h: T.baseH });
-    addRoad('st', pts, 7, { town: T.id, axis: 'z' });
+    addRoad('st', pts, 7, { town: T.id, axis: 'z', isle: T.isle });
     const z = T.z0 + i * T.cell, p2 = [];
     for (let k = 0; k <= T.N * 2; k++) p2.push({ x: T.x0 + k * step, z, h: T.baseH });
-    addRoad('st', p2, 7, { town: T.id, axis: 'x' });
+    addRoad('st', p2, 7, { town: T.id, axis: 'x', isle: T.isle });
   }
 }
 
@@ -1380,10 +1463,14 @@ function buildHash() {
 
 function genWorld() {
   genTowns();
-  genLinks();
+  genLinks(1);
   links.forEach((l, i) => { const r = makeHighway(l.a, l.b, i); l.road = r.id; l.len = r.len; });
-  towns.forEach(makeTownStreets);
+  towns.forEach((T) => { if (T.isle === 1) makeTownStreets(T); });
   Air.pick(); Air.spur(); Dock.pick(); Dock.spur(); Track.pick(); Track.spur(); Surf.plan();   /* the named beaches and their roads */
+  /* Isla Solana, all of it after the main island's roads, so their order (and everything numbered from them) is as it always was */
+  const L0 = links.length; genLinks(2);
+  for (let i = L0; i < links.length; i++) { const l = links[i], r = makeHighway(l.a, l.b, i); l.road = r.id; l.len = r.len; }
+  towns.forEach((T) => { if (T.isle === 2) makeTownStreets(T); });
   buildHash();
 }
 
@@ -1767,7 +1854,7 @@ const BV_GLASS = [0x8ab8dc, 0x78c8c4, 0xd0b07e, 0x92c092, 0xa8aed6, 0x6a8cb0, 0x
 const BV_BRICK = [0xb05a42, 0x9a4a38, 0xc07454, 0x84463a, 0xc89a72, 0x8a5a4a].map(lc);
 const BV_NEON = [0xff2a6a, 0x2af0ff, 0xffd02a, 0x7aff4a, 0xb04aff, 0xff7a1a, 0xff4ad8, 0x4a8aff];
 const BV_ADS = ['FIZZ COLA · ICE COLD', 'NOVA MOBILE', 'SUNSET RADIO 98.4', 'ISLAND AIR · FLY DAILY', 'HOTEL AURORA', 'KAIJU NOODLES', 'ZENITH WATCHES', 'TURBO OIL', 'BLUE LAGOON RESORT', 'MOXI ENERGY', 'ORBIT TV', 'PALM BANK · LOANS'];
-const BV_SUN = { desert: 1, tropic: 1, savanna: 1, vineyard: 1, volcano: 1, jungle: 1 };
+const BV_SUN = { desert: 1, tropic: 1, savanna: 1, vineyard: 1, volcano: 1, jungle: 1, resort: 1, reef: 1, rainforest: 1, tradeport: 1, cacao: 1 };
 /* the shops that light up in neon (and their colour), the ones with painted boards, the ones with bright plates */
 const BV_NEONK = { bar: 0xff2a6a, diner: 0xff4ad8, cafe: 0xffb03a, electronics: 0x2af0ff, store: 0x7aff4a, laundry: 0x4a8aff, barber: 0xff3a3a, resto: 0xff7a1a, casino: 0xffd02a, club: 0xb04aff };
 const BV_BOARD = { bakery: 1, books: 1, florist: 1, hardware: 1, barber: 1, cafe: 1, bar: 1, diner: 1 };
@@ -2059,7 +2146,7 @@ function bvBlock(ch, gbB, gbP, o) {
   else if (low) houseRoof(gbB, ox, oz, ox + fw, oz + fd, Y, o.hr, o.rcol, col);
   else {
     if (v() < 0.55) bvCornice(gbP, ox, oz, ox + fw, oz + fd, Y, col);
-    const city = o.key === 'city' || o.key === 'metro', u = v();
+    const city = o.key === 'city' || o.key === 'metro' || o.key === 'resort', u = v();
     if (u < (city ? 0.3 : 0.15) && fw >= 16) bvBillboard(ch, gbP, ox + fw / 2, o.b ? oz + fd - 2.5 : oz + 2.5, Y, n, Math.min(fw - 3, 12), v, o.key === 'metro' || v() < 0.3);
     else if (u < 0.45) bvTank(ch, gbP, ox + 4 + v() * (fw - 8), oz + 4 + v() * (fd - 8), Y);
     else if (u < 0.6 && fw >= 16 && fd >= 16) bvGarden(gbP, ox, oz, ox + fw, oz + fd, Y, v, o.key);
@@ -2067,7 +2154,7 @@ function bvBlock(ch, gbB, gbP, o) {
   }
   if (v() < 0.75) bvShopfront(ch, gbP, ox + 1, ox + fw - 1, zf, n, o.baseY, v);
   if (hgt >= 12 && sty !== 'glass' && sty !== 'ribbon' && v() < 0.45) bvBalconies(gbP, ox, fw, zf, n, o.baseY, hgt, col, v);
-  if (o.key === 'metro' && v() < 0.35) bvNeonEdge(ch, ox, oz, ox + fw, oz + fd, o.baseY + 4, Y, _pk(v, BV_NEON));
+  if ((o.key === 'metro' || o.key === 'resort') && v() < 0.35) bvNeonEdge(ch, ox, oz, ox + fw, oz + fd, o.baseY + 4, Y, _pk(v, BV_NEON));
   return { ox, oz, fw, fd };
 }
 /* a house: its style, and maybe a front porch and a garage */
@@ -2589,12 +2676,13 @@ const Chunks = {
 const Far = { uCam: { value: new THREE.Vector2() }, uR0: { value: 400 }, group: null };
 
 function buildFarWorld() {
-  const N = 256, EXT = 5376, step = EXT * 2 / N, NV = N + 1;
-  const H = new Float32Array(NV * NV), pos = new Float32Array(NV * NV * 3), nor = new Float32Array(NV * NV * 3), col = new Float32Array(NV * NV * 3), uv = new Float32Array(NV * NV * 2), dep = new Float32Array(NV * NV);
-  for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) H[j * NV + i] = terrainNoRoad(-EXT + i * step, -EXT + j * step);
-  for (let j = 0; j < NV; j++) for (let i = 0; i < NV; i++) {
-    const k = j * NV + i, x = -EXT + i * step, z = -EXT + j * step, h = H[k];
-    const hl = H[j * NV + Math.max(i - 1, 0)], hr = H[j * NV + Math.min(i + 1, N)], hd = H[Math.max(j - 1, 0) * NV + i], hu = H[Math.min(j + 1, N) * NV + i];
+  /* one grid over both islands (the main island and Isla Solana to the east), at the main island's old spacing */
+  const N = 256, EXT = 5376, step = EXT * 2 / N, NX = Math.ceil((ISLE2.X + 5576 + EXT) / step), NV = N + 1, NVX = NX + 1, X1 = -EXT + NX * step, NT = NVX * NV;
+  const H = new Float32Array(NT), pos = new Float32Array(NT * 3), nor = new Float32Array(NT * 3), col = new Float32Array(NT * 3), uv = new Float32Array(NT * 2), dep = new Float32Array(NT);
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NVX; i++) H[j * NVX + i] = terrainNoRoad(-EXT + i * step, -EXT + j * step);
+  for (let j = 0; j < NV; j++) for (let i = 0; i < NVX; i++) {
+    const k = j * NVX + i, x = -EXT + i * step, z = -EXT + j * step, h = H[k];
+    const hl = H[j * NVX + Math.max(i - 1, 0)], hr = H[j * NVX + Math.min(i + 1, NX)], hd = H[Math.max(j - 1, 0) * NVX + i], hu = H[Math.min(j + 1, N) * NVX + i];
     const gx = (hr - hl) / (2 * step), gz = (hu - hd) / (2 * step), il = 1 / Math.sqrt(gx * gx + 1 + gz * gz);
     pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; nor[k * 3] = -gx * il; nor[k * 3 + 1] = il; nor[k * 3 + 2] = -gz * il; uv[k * 2] = x / 7; uv[k * 2 + 1] = z / 7;
     terrainColor(x, z, h, 1 - il, 999, 6.5, col, k * 3);
@@ -2605,8 +2693,8 @@ function buildFarWorld() {
     }
     dep[k] = -h;
   }
-  const idx = new Uint32Array(N * N * 6); let q = 0;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * NV + i, b = a + 1, c = a + NV, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; }
+  const idx = new Uint32Array(N * NX * 6); let q = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < NX; i++) { const a = j * NVX + i, b = a + 1, c = a + NVX, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
@@ -2614,18 +2702,18 @@ function buildFarWorld() {
   MAT.terrainFar.polygonOffset = true; MAT.terrainFar.polygonOffsetFactor = 3; MAT.terrainFar.polygonOffsetUnits = 3;
   /* sea: coarse shore-aware grid + four deep-ocean strips out to the horizon (shares the chunk water shader and its uniforms, but is cut away around the camera) */
   const wi = [];
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const a = j * NV + i, b = a + 1, c = a + NV, d = c + 1;
+  for (let j = 0; j < N; j++) for (let i = 0; i < NX; i++) {
+    const a = j * NVX + i, b = a + 1, c = a + NVX, d = c + 1;
     if (Math.max(dep[a], dep[b], dep[c], dep[d]) < -1.5) continue;
     wi.push(a, c, b, b, c, d);
   }
-  const wpos = new Float32Array(pos.length); for (let k = 0; k < NV * NV; k++) { wpos[k * 3] = pos[k * 3]; wpos[k * 3 + 1] = 0; wpos[k * 3 + 2] = pos[k * 3 + 2]; }
-  const OUT = 12000, E = EXT, strips = [[-OUT, -OUT, OUT, -E], [-OUT, E, OUT, OUT], [-OUT, -E, -E, E], [E, -E, OUT, E]], sp = [], sd = [], si = [];
+  const wpos = new Float32Array(pos.length); for (let k = 0; k < NT; k++) { wpos[k * 3] = pos[k * 3]; wpos[k * 3 + 1] = 0; wpos[k * 3 + 2] = pos[k * 3 + 2]; }
+  const OUT = 12000, E = EXT, OX = X1 + OUT, strips = [[-OUT, -OUT, OX, -E], [-OUT, E, OX, OUT], [-OUT, -E, -E, E], [X1, -E, OX, E]], sp = [], sd = [], si = [];
   strips.forEach(([x0, z0, x1, z1], s) => { const o = s * 4; sp.push(x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1); sd.push(24, 24, 24, 24); si.push(o, o + 2, o + 1, o, o + 3, o + 2); });
   const wg = new THREE.BufferGeometry();
   const allP = new Float32Array(wpos.length + sp.length), allD = new Float32Array(dep.length + sd.length);
   allP.set(wpos); allP.set(sp, wpos.length); allD.set(dep); allD.set(sd, dep.length);
-  const base = NV * NV, all = wi.concat(si.map((v) => v + base));
+  const base = NT, all = wi.concat(si.map((v) => v + base));
   wg.setAttribute('position', new THREE.BufferAttribute(allP, 3)); wg.setAttribute('aDepth', new THREE.BufferAttribute(allD, 1)); wg.setIndex(new THREE.BufferAttribute(new Uint32Array(all), 1));
   const sea = new THREE.Mesh(wg, MAT.waterFar); sea.frustumCulled = false; sea.renderOrder = 3;
   Far.group = new THREE.Group(); Far.group.add(land); Far.group.add(sea);
@@ -3602,6 +3690,7 @@ const TCOL_BY = {
   vineyard: [0xf0ede4, 0x8f1f1f, 0x3b6b4a, 0xd8d8d0, 0xe0b020, 0x2f5d9e], tundra: [0xd8d8d0, 0xb4452b, 0x2f5d9e, 0x2a2f36, 0xe0e4ea, 0xe0b020], jungle: [0x2fc4c0, 0xf0d060, 0xf2b0a0, 0x3b6b4a, 0xe0e0e0, 0xd8673a],
   metro: [0x1a1a1e, 0x2a2f36, 0x7a3ff0, 0xc9ccd1, 0x2f5d9e, 0xd05aff]
 };
+regLike(TCOL_BY);
 function trafficColorAt(x, z) {
   Biome.at(x, z); const R = Biome.pick(Math.random());
   if (!R || Math.random() < 0.25) return TRAFFIC_COL[(Math.random() * TRAFFIC_COL.length) | 0];
@@ -8541,7 +8630,7 @@ Beach.init = function () {
 
 /* is this point a stretch of open beach (or, for swimmers, the shallows just off one)? */
 function bchSite(x, z) {
-  if (Math.abs(x) > WORLD_R || Math.abs(z) > WORLD_R) return 0;
+  if ((Math.abs(x) > WORLD_R || Math.abs(z) > WORLD_R) && (Math.abs(x - ISLE2.X) > ISLE2.C1 + 600 || Math.abs(z - ISLE2.Z) > ISLE2.C1 + 600)) return 0;
   const h = terrainHeight(x, z); if (h > 3.4 || h < -1.4) return 0;
   if (NR.seg >= 0 && NR.d < NR.halfW + 14) return 0;
   if (townAt(x, z, 40)) return 0;
@@ -15276,14 +15365,15 @@ Col.where = function (x, z) {
 Col.setup = function () {
   const R = mulberry32(0x5ca7), out = [], cnt = { s: 0, p: 0, k: 0 };
   const add = (k, x, y, z, ex) => { const it = Object.assign({ id: k + (++cnt[k]), k, x, y, z, ox: x, oz: z, ph: R() * 6.28, ok: k !== 's', g: null, hint: '' }, ex); out.push(it); return it; };
-  const townD = (x, z) => { let b = 1e9; for (const T of towns) b = Math.min(b, Math.hypot(x - T.cx, z - T.cz) - T.half); return b; };
+  const T1 = towns.filter((T) => T.isle !== 2);   /* (the main island's, as they always were: Isla Solana has none yet) */
+  const townD = (x, z) => { let b = 1e9; for (const T of T1) b = Math.min(b, Math.hypot(x - T.cx, z - T.cz) - T.half); return b; };
   const far = (x, z, k, m) => out.every((o) => o.k !== k || Math.hypot(o.x - x, o.z - z) > m);
-  const rl = roads.filter((r) => r.len > 80), tot = rl.reduce((a, r) => a + r.len, 0), hw = rl.filter((r) => r.kind === 'hw'), hwTot = hw.reduce((a, r) => a + r.len, 0);
+  const rl = roads.filter((r) => r.len > 80 && r.isle !== 2), tot = rl.reduce((a, r) => a + r.len, 0), hw = rl.filter((r) => r.kind === 'hw'), hwTot = hw.reduce((a, r) => a + r.len, 0);
   const pickRoad = (list, t) => { let q = R() * t; for (const r of list) { q -= r.len; if (q <= 0) return r; } return list[list.length - 1]; };
   const onRoad = (r, u) => { let i = 0; while (i < r.pts.length - 2 && r.cum[i + 1] < u) i++; const a = r.pts[i], b = r.pts[i + 1], l = Math.max(1e-6, r.cum[i + 1] - r.cum[i]), f = clamp((u - r.cum[i]) / l, 0, 1), dx = b.x - a.x, dz = b.z - a.z, q = Math.hypot(dx, dz) || 1; return { x: a.x + dx * f, z: a.z + dz * f, nx: -dz / q, nz: dx / q }; };
   /* two stars at the edge of every town */
-  for (let ti = 0; ti < towns.length && rl.length; ti++) for (let n = 0; n < 2; n++) {
-    const T = towns[ti]; let hit = null;
+  for (let ti = 0; ti < T1.length && rl.length; ti++) for (let n = 0; n < 2; n++) {
+    const T = T1[ti]; let hit = null;
     for (let a = 0; a < 700 && !hit; a++) {
       const r = pickRoad(rl, tot), P = onRoad(r, R() * r.len); if (Math.hypot(P.x - T.cx, P.z - T.cz) > T.half + 90 || !far(P.x, P.z, 's', 110)) continue;
       const sd = R() < 0.5 ? -1 : 1, off = r.halfW + 3.5 + R() * 7, x = P.x + P.nx * sd * off, z = P.z + P.nz * sd * off, h = terrainHeight(x, z); if (h < 0.6) continue; hit = { x, z, h, rx: P.x, rz: P.z };
@@ -15314,7 +15404,7 @@ Col.setup = function () {
   /* ten sparks in the sky: some over towns, some over summits, the rest anywhere */
   for (let n = 0; n < 10; n++) for (let a = 0; a < 4000; a++) {
     let x, z, y;
-    if (n < 3) { const T = towns[(n * 2 + 1) % towns.length]; x = T.cx + (R() - 0.5) * 500; z = T.cz + (R() - 0.5) * 500; y = Math.max(0, terrainNoRoad(x, z)) + 150 + R() * 70; }
+    if (n < 3) { const T = T1[(n * 2 + 1) % T1.length]; x = T.cx + (R() - 0.5) * 500; z = T.cz + (R() - 0.5) * 500; y = Math.max(0, terrainNoRoad(x, z)) + 150 + R() * 70; }
     else if (n < 6) { x = (R() * 2 - 1) * 4400; z = (R() * 2 - 1) * 4400; const h = terrainNoRoad(x, z); if (h < 90) continue; y = h + 32; }
     else { x = (R() * 2 - 1) * 4700; z = (R() * 2 - 1) * 4700; y = Math.max(0, terrainNoRoad(x, z)) + 70 + R() * 160; }
     if (x * x + z * z > 5000 * 5000 || !far(x, z, 'k', 520)) continue; add('k', x, y, z, { hint: (n < 3 ? 'Above the rooftops, ' : n < 6 ? 'Hanging over a summit, ' : 'High in the sky, ') + Col.where(x, z) }); break;
@@ -17024,7 +17114,7 @@ Duty.townAt = function (x, z) { let T = towns[0], bd = 1e18; for (const t of tow
 /* a street corner in a town between dmin and dmax metres away (as the crow flies) */
 Duty.spot = function (dmin, dmax) {
   for (let k = 0; k < 40; k++) {
-    const T = k < 30 ? Duty.townAt(car.x, car.z) : towns[(Math.random() * towns.length) | 0], i = 1 + ((Math.random() * (T.N - 1)) | 0), j = 1 + ((Math.random() * (T.N - 1)) | 0);
+    const T0 = Duty.townAt(car.x, car.z), TS = towns.filter((t) => t.isle === T0.isle), T = k < 30 ? T0 : TS[(Math.random() * TS.length) | 0],   /* (calls come from the island you are on) */ i = 1 + ((Math.random() * (T.N - 1)) | 0), j = 1 + ((Math.random() * (T.N - 1)) | 0);
     const a = { i, j, sx: Math.random() < 0.5 ? -1 : 1, sz: Math.random() < 0.5 ? -1 : 1 }; pedNodePos(T, a, { jx: 0, jz: 0 }, _dyN);
     const d = Math.hypot(_dyN.x - car.x, _dyN.z - car.z); if (d < dmin || d > dmax) continue;
     if (!findNearestRoadPoint(_dyN.x, _dyN.z, _dyP) || _dyP.dist > 14) continue;
@@ -20797,7 +20887,7 @@ function routePos(m, s, out) { const r = m.road; roadPoint(r, m.dir > 0 ? s : r.
 function nearestTownIdx(x, z) { let b = 0, bd = 1e12; towns.forEach((t, i) => { const d = (t.cx - x) ** 2 + (t.cz - z) ** 2; if (d < bd) { bd = d; b = i; } }); return b; }
 
 function genMissions() {
-  const hw = links.slice(); let id = 0;
+  const hw = links.filter((l) => l.isle !== 2); let id = 0;   /* the main island's first: their ids are in players' saves (Isla Solana's come last) */
   const route = (type, link, dir, k) => {
     const r = roads[link.road], A = towns[dir > 0 ? link.a : link.b], B = towns[dir > 0 ? link.b : link.a];
     const m = { id: 'm' + (id++), type, road: r, dir, from: A.name, to: B.name, cps: [], s0: 50 };
@@ -20842,6 +20932,8 @@ function genMissions() {
   }
   missions.forEach((m) => { m.rep = 25; });
   { const v = Volc.mission(); missions.push(v); }   /* Mount Cinder (08_volcano.js) */
+  /* Isla Solana's highways */
+  links.forEach((l, k) => { if (l.isle !== 2) return; const t = ['sprint', 'race', 'radar', 'sprint'][k % 4]; const n0 = missions.length; route(t, l, k % 2 === 0 ? 1 : -1, k); for (let i = n0; i < missions.length; i++) missions[i].rep = 25; });
 }
 
 /* ---------------- world markers & checkpoint visuals ---------------- */
@@ -22047,8 +22139,10 @@ const SHOP_STY = {
   swamp: { wall: 0x7a6a52, trim: 0x8ab04a, roof: 0x4a3a2a, door: 0x6a5a44, glass: 0x142228 }, volcano: { wall: 0x3a3838, trim: 0xff5a2a, roof: 0x2a2828, door: 0x5a5450, glass: 0x101418 },
   savanna: { wall: 0xd8a86a, trim: 0xe8b040, roof: 0x8a5a2a, door: 0xa8703a, glass: 0x1a2630 }, vineyard: { wall: 0xf0e0c0, trim: 0xb04a7a, roof: 0xc0603a, door: 0x6a3a2a, glass: 0x1a2630 },
   tundra: { wall: 0x9a3a2a, trim: 0xa8e8ff, roof: 0x2a2a2a, door: 0xe8e0d0, glass: 0x1a2630 }, jungle: { wall: 0xf2d060, trim: 0x2fbe62, roof: 0x3a6a3a, door: 0xf2a0b0, glass: 0x123a44 },
-  metro: { wall: 0x1e2230, trim: 0xd05aff, roof: 0x14161c, door: 0x2a3040, glass: 0x0a1420 }
+  metro: { wall: 0x1e2230, trim: 0xd05aff, roof: 0x14161c, door: 0x2a3040, glass: 0x0a1420 },
+  resort: { wall: 0xffffff, trim: 0xff4fa8, roof: 0x2ab6c8, door: 0xf8e6f0, glass: 0x123a4a }, tradeport: { wall: 0x3a8ad0, trim: 0xf2c040, roof: 0xc0603a, door: 0xf4f0e6, glass: 0x10283a }
 };
+regLike(SHOP_STY);
 const SHOP_ICO = { wheel: '◎', kit: '▣' };
 const Shop = { sites: [], ready: false, on: false, near: null, S: null, tab: 'paint', drafts: {}, cur: null, rec: null, out: {}, carId: 'rook', az: 0.55, azIdle: 0, zoom: 1, sc: null, carMesh: null, av: null, focus: null, fc: { x: 0, y: 1, D: 8, el: 0.15 }, which: 'car', fx: { speed: 0, damage: 0, chroma: 0, expo: 1 }, expo: 0.95, drag: null, vkey: '', tvis: 0 };
 const _hexCss = (h) => '#' + h.toString(16).padStart(6, '0');
@@ -27075,6 +27169,7 @@ const WILD_AT = {
   swamp: [['croc', 2], ['flamingo', 3]], volcano: [['goat', 3]], savanna: [['zebra', 4], ['elephant', 2], ['giraffe', 2]], vineyard: [['horse', 2], ['rabbit', 3], ['fox', 1]],
   tundra: [['penguin', 3], ['snowfox', 2]], jungle: [['monkey', 4], ['croc', 1]], shore: [['crab', 3], ['gull', 3]]
 };
+regLike(WILD_AT);
 const WILD_DESPAWN = 250, WILD_SHOW = 170, _wnr = {};
 Wild.cap = () => Math.round(10 + (Q && Q.ped ? Q.ped : 30) * 0.45);
 Wild.init = function () { if (Wild.grp) return; Wild.grp = new THREE.Group(); Wild.grp.name = 'wildlife'; scene.add(Wild.grp); };
@@ -28592,22 +28687,23 @@ WK.predict = function (B, r0, v0, ut0, horizon, maxSteps) {
 
 /* ---- js/10_map.js ---- */
 /* ================= MAP: pre-rendered island, minimap, full map ================= */
-const WorldMap = { S: 560, EXT: 10800, base: null, g: null, H: null, row: 0, ready: false, stamp: 0 };
+/* the base map covers both islands: X0..X0+W east-west, Z0..Z0+D north-south, at the old 19 m a pixel */
+const WorldMap = { S: 560, EXT: 10800, X0: -5400, Z0: -5400, W: ISLE2.X + 5600 + 5400, D: 10800, SX: 0, base: null, g: null, H: null, row: 0, ready: false, stamp: 0 };
 WorldMap.init = function () {
-  const S = WorldMap.S; WorldMap.base = mkCanvas(S, S); WorldMap.g = WorldMap.base.getContext('2d'); WorldMap.H = new Float32Array(S * S); WorldMap.row = 0; WorldMap.ready = false;
+  const S = WorldMap.S, SX = WorldMap.SX = Math.round(S * WorldMap.W / WorldMap.D); WorldMap.base = mkCanvas(SX, S); WorldMap.g = WorldMap.base.getContext('2d'); WorldMap.H = new Float32Array(SX * S); WorldMap.row = 0; WorldMap.ready = false;
 };
 /* sample a band of rows; returns true once the whole island is sampled and painted */
 WorldMap.slice = function (ms) {
-  const S = WorldMap.S, H = WorldMap.H, t0 = performance.now();
+  const S = WorldMap.S, SX = WorldMap.SX, H = WorldMap.H, t0 = performance.now();
   while (WorldMap.row < S && performance.now() - t0 < ms) {
-    const j = WorldMap.row++, z = (j / S - 0.5) * WorldMap.EXT;
-    for (let i = 0; i < S; i++) H[j * S + i] = terrainHeight((i / S - 0.5) * WorldMap.EXT, z);
+    const j = WorldMap.row++, z = WorldMap.Z0 + (j + 0.5) / S * WorldMap.D;
+    for (let i = 0; i < SX; i++) { const x = WorldMap.X0 + (i + 0.5) / SX * WorldMap.W; H[j * SX + i] = isleOf(x, z) === 2 ? (Math.abs(x - ISLE2.X) > ISLE2.C1 + 900 ? -24 : terrainHeight(x, z)) : (Math.abs(x) > 5400 ? -24 : terrainHeight(x, z)); }
   }
   if (WorldMap.row < S) return false;
-  const im = WorldMap.g.createImageData(S, S), d = im.data;
-  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-    const k = j * S + i, h = H[k];
-    const hl = H[j * S + Math.max(0, i - 1)], hr = H[j * S + Math.min(S - 1, i + 1)], hu = H[Math.max(0, j - 1) * S + i], hd = H[Math.min(S - 1, j + 1) * S + i];
+  const im = WorldMap.g.createImageData(SX, S), d = im.data;
+  for (let j = 0; j < S; j++) for (let i = 0; i < SX; i++) {
+    const k = j * SX + i, h = H[k];
+    const hl = H[j * SX + Math.max(0, i - 1)], hr = H[j * SX + Math.min(SX - 1, i + 1)], hu = H[Math.max(0, j - 1) * SX + i], hd = H[Math.min(S - 1, j + 1) * SX + i];
     const sh = clamp(1 + ((hl - hr) * 0.7 + (hu - hd) * 0.7) * 0.035, 0.62, 1.45);
     let r, g, b;
     if (h < -0.4) { const t = clamp(-h / 22, 0, 1); r = 32 - 22 * t; g = 118 - 80 * t; b = 142 - 70 * t; }
@@ -28628,7 +28724,7 @@ WorldMap.drawMini = function (cv) {
   const range = Fly.on ? 420 + clamp(Math.abs(c.speed) * 4, 0, 520) : Boat.on ? 260 + clamp(Math.abs(c.speed) * 6, 0, 340) : (Foot.on ? 170 : 250) + clamp(Math.abs(c.speed) * 3.2, 0, 220), sc = R / range;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W); g.fillStyle = '#0a1118'; g.fillRect(0, 0, W, W);
   g.save(); g.translate(R, R); g.rotate(c.yaw - Math.PI); g.scale(sc, sc); g.translate(-c.x, -c.z);
-  if (WorldMap.ready) { g.globalAlpha = 0.92; g.imageSmoothingEnabled = true; g.drawImage(WorldMap.base, -WorldMap.EXT / 2, -WorldMap.EXT / 2, WorldMap.EXT, WorldMap.EXT); g.globalAlpha = 1; }
+  if (WorldMap.ready) { g.globalAlpha = 0.92; g.imageSmoothingEnabled = true; g.drawImage(WorldMap.base, WorldMap.X0, WorldMap.Z0, WorldMap.W, WorldMap.D); g.globalAlpha = 1; }
   g.fillStyle = 'rgba(6,10,16,0.34)'; g.fillRect(c.x - range * 1.6, c.z - range * 1.6, range * 3.2, range * 3.2);
   /* roads */
   const st = ++WorldMap.stamp, cr = Math.ceil(range * 1.45 / SEGC), ix0 = Math.floor(c.x / SEGC), iz0 = Math.floor(c.z / SEGC);
@@ -28694,8 +28790,8 @@ FM.fit = function (cv) {
 WorldMap.drawFull = function (cv) {
   FM.fit(cv); const g = cv.getContext('2d'), W = FM.w, H = FM.h, k = FM.dpr, c = Pl;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0a1d2c'; g.fillRect(0, 0, W, H);
-  const a = FM.toScreen(-WorldMap.EXT / 2, -WorldMap.EXT / 2);
-  if (WorldMap.ready) { g.imageSmoothingEnabled = true; g.drawImage(WorldMap.base, a[0], a[1], WorldMap.EXT * FM.ppm, WorldMap.EXT * FM.ppm); }
+  const a = FM.toScreen(WorldMap.X0, WorldMap.Z0);
+  if (WorldMap.ready) { g.imageSmoothingEnabled = true; g.drawImage(WorldMap.base, a[0], a[1], WorldMap.W * FM.ppm, WorldMap.D * FM.ppm); }
   g.lineCap = 'round'; g.lineJoin = 'round';
   const path = new Path2D();
   for (const r of roads) { if (r.kind !== 'hw') continue; r.pts.forEach((p, i) => { const s = FM.toScreen(p.x, p.z); if (i) path.lineTo(s[0], s[1]); else path.moveTo(s[0], s[1]); }); }
@@ -31139,7 +31235,7 @@ function bindUI() {
     else if (a === 'reset') { b.textContent = 'Click again to confirm'; b.dataset.act = 'reset2'; }
     else if (a === 'reset2') { try { localStorage.removeItem(SAVE_KEY); } catch (er) { /* ignore */ } save.money = 600; save.rep = 0; save.done = {}; save.story = { ch: 0, st: 0, base: {}, fin: 0 }; save.up = { eng: 0, tire: 0, nit: 0, arm: 0 }; save.color = 0; save.car = 'rook'; save.owned = { rook: true }; save.cc = {}; save.tokens = 0; save.stolen = {}; save.jack = null; save.jn = 0; save.cos = { own: {}, car: {}, out: {} }; save.air = { own: { sparrow: true }, hrs: 0, ldg: 0, best: 0, view: 1 }; save.boat = { own: {}, hrs: 0, view: 1 }; save.vm = { done: {}, kills: 0, rings: 0 }; save.ven = { rec: {}, souv: {} }; save.col = { got: {}, n: 0, fish: {}, prize: {} }; if (typeof Col !== 'undefined' && Col.reset) Col.reset(); Fly.tags(); Boat.tags(); Rel.reset(); Object.assign(save.law, { won: 0, part: 0, lost: 0, settled: 0, paid: 0 }); Thumb.cache = Object.create(null); applyCar('rook', true); App.applyPaint(); UI.renderPane(); UI.toast('Progress erased', 'bad'); }
     else if (a === 'zin') { FM.zoom = Math.min(10, FM.zoom * 1.6); UI.mapDraw(); }
-    else if (a === 'zout') { FM.zoom = Math.max(1, FM.zoom / 1.6); UI.mapDraw(); }
+    else if (a === 'zout') { FM.zoom = Math.max(0.42, FM.zoom / 1.6); UI.mapDraw(); }   /* (out far enough to see both islands) */
     else if (a === 'center') { FM.cx = car.x; FM.cz = car.z; UI.mapDraw(); }
     else if (a === 'rtrack') Rel.track(b.dataset.id);
     else if (a === 'clrwp') { Waypoint.on = false; GPS.t = 0; UI.mapDraw(); }
@@ -31170,7 +31266,7 @@ function bindUI() {
     for (const mk of MView.markers) if (Math.hypot(mk.m.x - x, mk.m.z - z) * FM.ppm < 14 * FM.dpr) { x = mk.m.x; z = mk.m.z; break; }
     UI.setWaypoint(x, z); UI.mapDraw();
   });
-  pane.addEventListener('wheel', (e) => { if (e.target.id !== 'fmap') return; e.preventDefault(); FM.zoom = clamp(FM.zoom * (e.deltaY < 0 ? 1.25 : 0.8), 1, 10); UI.mapDraw(); }, { passive: false });
+  pane.addEventListener('wheel', (e) => { if (e.target.id !== 'fmap') return; e.preventDefault(); FM.zoom = clamp(FM.zoom * (e.deltaY < 0 ? 1.25 : 0.8), 0.42, 10); UI.mapDraw(); }, { passive: false });
   window.addEventListener('resize', () => { UI.resize(); if (App.mode === 'pause') UI.mapDraw(); });
 }
 
@@ -34672,7 +34768,7 @@ async function boot() {
     console.error(err); E.loadmsg.textContent = 'Could not start the 3D view: ' + (err && err.message ? err.message : err); window.__bootError = String(err && err.stack || err);
   }
 }
-window.__game = { get scene() { return scene; }, Quake, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
+window.__game = { get scene() { return scene; }, links, ISLE2, FM, Far, bchSite, Quake, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
 boot();
 
 })();

@@ -1,14 +1,20 @@
 /* ================= WORLD DATA ================= */
 /* the island is about 9.5 km across (three times the area it had): the first seven towns sit in its middle, seven more round the outer ring */
 const CHUNK = 160, GRID = 32, WORLD_R = 5200, SEGC = 64, ISLE = { C0: 3450, C1: 4850, IN: 1900, R0: 2350, R1: 3650 };
-const TOWN_NAMES = ['Port Marlow', 'Redstone', 'Eastvale', 'Cape Harlow', 'Summit Ridge', 'Lakeshore', 'Fairhaven', 'Bayou Hollow', 'Ashfall', 'Sundown Plains', 'Vellano', 'Frostholm', 'Verdance', 'Neo Haven'];
+/* Isla Solana, the tropical island 12.8 km east: lower and greener, wide white beaches on a turquoise reef shelf, rainforest climbing
+   to one big peak, six towns of its own. Everything about it is generated after the main island, so nothing there moves. */
+const ISLE2 = { X: 12800, Z: 400, C0: 3700, C1: 5000, PX: 500, PZ: -350, name: 'Isla Solana' };
+const isleOf = (x, z) => ((x - ISLE2.X) ** 2 + (z - ISLE2.Z) ** 2 < (x * x + z * z) ? 2 : 1);
+const TOWN_NAMES = ['Port Marlow', 'Redstone', 'Eastvale', 'Cape Harlow', 'Summit Ridge', 'Lakeshore', 'Fairhaven', 'Bayou Hollow', 'Ashfall', 'Sundown Plains', 'Vellano', 'Frostholm', 'Verdance', 'Neo Haven',
+  'Solana City', 'Coral Bay', 'Selva Alta', 'Puerto Sol', 'Mangrove Point', 'Cacao Valley'];
 const towns = [], roads = [], segs = [], segHash = new Map(), roadsByChunk = new Map(), links = [];
 const NR = { seg: -1, d: 1e9, h: 0, t: 0, halfW: 0, flat: 0, infl: 0 };
 const ckey = (cx, cz) => (cx + 512) * 1024 + (cz + 512);
 const sk = (ix, iz) => (ix + 2048) * 4096 + (iz + 2048);
 
-function rawHeight(x, z) {
-  const rr = Math.sqrt(x * x + z * z);
+function rawHeight(x, z) { const a = rawMain(x, z), b = rawIsle2(x, z); return a > b ? a : b; }
+function rawMain(x, z) {
+  const rr = Math.sqrt(x * x + z * z); if (rr > ISLE.C1 + 1400) return -24;
   const warp = noise2(x * 0.0007 + 5.3, z * 0.0007 - 2.1) * 620 + noise2(x * 0.0045, z * 0.0045) * 70;
   const edge = sstep(ISLE.C0, ISLE.C1, rr + warp);
   const n1 = fbm(x * 0.0009, z * 0.0009, 4);
@@ -21,24 +27,38 @@ function rawHeight(x, z) {
   h -= sstep(0.24, 0.42, lk) * 36 * (1 - mm * 0.9);
   return lerp(h, -24, edge);
 }
+function rawIsle2(x, z) {
+  const lx = x - ISLE2.X, lz = z - ISLE2.Z, rr = Math.sqrt(lx * lx + lz * lz); if (rr > ISLE2.C1 + 1400) return -24;
+  const warp = noise2(lx * 0.0008 - 7.1, lz * 0.0008 + 3.3) * 560 + noise2(lx * 0.005 + 2, lz * 0.005) * 60, re = rr + warp;
+  let h = 16 + fbm(lx * 0.001 + 31, lz * 0.001 - 12, 4) * 24;                                     /* rolling green uplands */
+  const pk = Math.exp(-((lx - ISLE2.PX) ** 2 + (lz - ISLE2.PZ) ** 2) / (2 * 1250 * 1250));         /* Monte Verde, the old volcano in the middle */
+  h += pk * (165 + fbm(lx * 0.004, lz * 0.004, 3) * 40) + pk * pk * Math.max(0, 1 - Math.abs(noise2(lx * 0.0032 + 4, lz * 0.0032 - 6)) * 1.4) * 40;
+  h += fbm(x * 0.018, z * 0.018, 3) * 2.4 + noise2(x * 0.08, z * 0.08) * 0.35;
+  h = lerp(h, 4.5 + noise2(lx * 0.01, lz * 0.01) * 1.5, sstep(ISLE2.C0 - 700, ISLE2.C0 - 150, re) * 0.8);   /* the coastal flats behind the beaches */
+  h = lerp(h, 1.4 + noise2(lx * 0.02, lz * 0.02) * 0.5, sstep(ISLE2.C0 - 250, ISLE2.C0 + 120, re));   /* and the beaches: a broad band of white sand all round */
+  const shelf = lerp(-3.6 + noise2(lx * 0.011, lz * 0.011) * 1.2, -24, sstep(ISLE2.C1 - 80, ISLE2.C1 + 520, re));   /* the reef shelf: shallow turquoise water, then the drop */
+  return lerp(h, shelf, sstep(ISLE2.C0, ISLE2.C1, re));
+}
 
 function makeTown(id, cx, cz) {
-  const N = id === 13 ? 8 : 6, cell = 84, half = N * cell / 2;   /* Neo Haven, the megacity, is two blocks bigger each way */
+  const N = id === 13 || id === 14 ? 8 : 6, cell = 84, half = N * cell / 2;   /* Neo Haven, the megacity, is two blocks bigger each way */
   let hs = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) hs += rawHeight(cx + i * half * 0.5, cz + j * half * 0.5);
   const baseH = Math.max(6, hs / 25);
   const R1 = half * 1.42 + 14;
-  return { id, name: TOWN_NAMES[id % TOWN_NAMES.length], cx, cz, N, cell, half, baseH, R1, R2: R1 + 160, x0: cx - half, z0: cz - half };
+  return { id, name: TOWN_NAMES[id % TOWN_NAMES.length], cx, cz, N, cell, half, baseH, R1, R2: R1 + 160, x0: cx - half, z0: cz - half, isle: isleOf(cx, cz) };
 }
 
 function genTowns() {
   genTownRing(mulberry32(20241), 0, ISLE.IN, 7);
   genTownRing(mulberry32(77031), ISLE.R0, ISLE.R1, 14, 7);   /* the outer ring: seven new towns, one in each seventh of the circle */
+  genTownRing(mulberry32(31337), 700, 2800, 20, 6, ISLE2.X, ISLE2.Z, Math.PI - TAU / 12);   /* Isla Solana: six towns, Solana City first, on the side facing home */
 }
-function genTownRing(r, d0, d1, upto, sectors) {
+function genTownRing(r, d0, d1, upto, sectors, ox, oz, a0) {
+  ox = ox || 0; oz = oz || 0; if (a0 == null) a0 = 0.4;
   const first = towns.length;
   for (let tries = 0; tries < 12000 && towns.length < upto; tries++) {
-    const sec = sectors ? (towns.length - first + (tries > 6000 ? r() * sectors : 0)) : 0, a = sectors ? (sec + 0.15 + r() * 0.7) * TAU / sectors + 0.4 : r() * TAU, d = Math.sqrt(d0 * d0 + r() * (d1 * d1 - d0 * d0));
-    const cx = Math.round(Math.cos(a) * d / 10) * 10, cz = Math.round(Math.sin(a) * d / 10) * 10;
+    const sec = sectors ? (towns.length - first + (tries > 6000 ? r() * sectors : 0)) : 0, a = sectors ? (sec + 0.15 + r() * 0.7) * TAU / sectors + a0 : r() * TAU, d = Math.sqrt(d0 * d0 + r() * (d1 * d1 - d0 * d0));
+    const cx = Math.round((ox + Math.cos(a) * d) / 10) * 10, cz = Math.round((oz + Math.sin(a) * d) / 10) * 10;
     const relax = tries > 3500 ? 1 : 0;
     const h = rawHeight(cx, cz);
     if (h < 9 || h > (relax ? 70 : 52)) continue;
@@ -189,7 +209,7 @@ function makeHighway(ia, ib, idx) {
   }
   for (let i = 0; i < N; i++) { pts[i].h = Math.max(h[i], 2.4); }
   pts[0].h = A.baseH; pts[N - 1].h = B.baseH;
-  const r = addRoad('hw', pts, 6.5, { a: ia, b: ib, gateA: ga, gateB: gb, name: 'Route ' + (idx + 1) });
+  const r = addRoad('hw', pts, 6.5, { a: ia, b: ib, gateA: ga, gateB: gb, name: 'Route ' + (idx + 1), isle: A.isle });
   return r;
 }
 
@@ -198,11 +218,11 @@ function segIntersect(a, b, c, d) {
   return (o(a, b, c) * o(a, b, d) < 0) && (o(c, d, a) * o(c, d, b) < 0);
 }
 
-function genLinks() {
+function genLinks(isle) {   /* the highways of one island (each island's network is its own; 07_bridge.js joins them) */
   const n = towns.length, pairs = [];
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push({ a: i, b: j, d: Math.hypot(towns[i].cx - towns[j].cx, towns[i].cz - towns[j].cz) });
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (towns[i].isle === isle && towns[j].isle === isle) pairs.push({ a: i, b: j, d: Math.hypot(towns[i].cx - towns[j].cx, towns[i].cz - towns[j].cz), isle });
   pairs.sort((p, q) => p.d - q.d);
-  const uf = []; for (let i = 0; i < n; i++) uf.push(i);
+  const uf = []; for (let i = 0; i < n; i++) uf.push(i); const before = links.length;
   const find = (x) => { while (uf[x] !== x) { uf[x] = uf[uf[x]]; x = uf[x]; } return x; };
   const deg = new Array(n).fill(0);
   for (const p of pairs) { if (find(p.a) !== find(p.b)) { uf[find(p.a)] = find(p.b); links.push(p); deg[p.a]++; deg[p.b]++; p.used = true; } }
@@ -210,7 +230,7 @@ function genLinks() {
   for (const p of pairs) {
     if (p.used || extra >= 6 || p.d > 2000 || deg[p.a] >= 3 || deg[p.b] >= 3) continue;
     let cross = false;
-    for (const l of links) { if (l.a === p.a || l.a === p.b || l.b === p.a || l.b === p.b) continue; if (segIntersect(towns[p.a], towns[p.b], towns[l.a], towns[l.b])) { cross = true; break; } }
+    for (const l of links.slice(before)) { if (l.a === p.a || l.a === p.b || l.b === p.a || l.b === p.b) continue; if (segIntersect(towns[p.a], towns[p.b], towns[l.a], towns[l.b])) { cross = true; break; } }
     if (!cross) { links.push(p); p.used = true; deg[p.a]++; deg[p.b]++; extra++; }
   }
 }
@@ -220,10 +240,10 @@ function makeTownStreets(T) {
   for (let i = 0; i <= T.N; i++) {
     const x = T.x0 + i * T.cell, pts = [];
     for (let k = 0; k <= T.N * 2; k++) pts.push({ x, z: T.z0 + k * step, h: T.baseH });
-    addRoad('st', pts, 7, { town: T.id, axis: 'z' });
+    addRoad('st', pts, 7, { town: T.id, axis: 'z', isle: T.isle });
     const z = T.z0 + i * T.cell, p2 = [];
     for (let k = 0; k <= T.N * 2; k++) p2.push({ x: T.x0 + k * step, z, h: T.baseH });
-    addRoad('st', p2, 7, { town: T.id, axis: 'x' });
+    addRoad('st', p2, 7, { town: T.id, axis: 'x', isle: T.isle });
   }
 }
 
@@ -242,10 +262,14 @@ function buildHash() {
 
 function genWorld() {
   genTowns();
-  genLinks();
+  genLinks(1);
   links.forEach((l, i) => { const r = makeHighway(l.a, l.b, i); l.road = r.id; l.len = r.len; });
-  towns.forEach(makeTownStreets);
+  towns.forEach((T) => { if (T.isle === 1) makeTownStreets(T); });
   Air.pick(); Air.spur(); Dock.pick(); Dock.spur(); Track.pick(); Track.spur(); Surf.plan();   /* the named beaches and their roads */
+  /* Isla Solana, all of it after the main island's roads, so their order (and everything numbered from them) is as it always was */
+  const L0 = links.length; genLinks(2);
+  for (let i = L0; i < links.length; i++) { const l = links[i], r = makeHighway(l.a, l.b, i); l.road = r.id; l.len = r.len; }
+  towns.forEach((T) => { if (T.isle === 2) makeTownStreets(T); });
   buildHash();
 }
 

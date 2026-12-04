@@ -40,7 +40,7 @@ Beach.init = function () {
 
 /* is this point a stretch of open beach (or, for swimmers, the shallows just off one)? */
 function bchSite(x, z) {
-  if (Math.abs(x) > WORLD_R || Math.abs(z) > WORLD_R) return 0;
+  if ((Math.abs(x) > WORLD_R || Math.abs(z) > WORLD_R) && (Math.abs(x - ISLE2.X) > ISLE2.C1 + 600 || Math.abs(z - ISLE2.Z) > ISLE2.C1 + 600)) return 0;
   const h = terrainHeight(x, z); if (h > 3.4 || h < -1.4) return 0;
   if (NR.seg >= 0 && NR.d < NR.halfW + 14) return 0;
   if (townAt(x, z, 40)) return 0;

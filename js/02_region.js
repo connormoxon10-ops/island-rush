@@ -114,9 +114,61 @@ const REG = [
     sky: { grey: 0.15, mist: 0.15, warm: 0, dust: 0, smog: 0.55 }, wx: { rain: 0.15 },
     arch: { bc: [0x2a3040, 0x3a3a5a, 0x1e2230, 0x4a3a6a, 0x2a4a5a, 0x5a6a80], mc: [0x3a4050, 0x4a4a6a, 0x2a3040, 0x5a5070], hc: [0xa8a8b8, 0x8a8aa0, 0xc8c8d4], rc: [0x2a2a30, 0x3a3a44, 0x1a1a20],
       roof: 'flat', hr: 0, dtH: [90, 240], midH: [36, 72], extra: 'glass' },
-    mod: { grip: 1.0, gripOff: 0.95, traffic: 1.6, peds: 1.4, heat: 1.5, fine: 1.6 }, look: 'suit' }
+    mod: { grip: 1.0, gripOff: 0.95, traffic: 1.6, peds: 1.4, heat: 1.5, fine: 1.6 }, look: 'suit' },
+  /* ---- Isla Solana ---- */
+  { key: 'resort', name: 'Solana City', tag: 'Casino resort on the beach', traits: ['Neon towers on the sand', 'Busy boulevards', 'Never sleeps'], col: 0xff4fa8,
+    pal: { grassA: 0x488230, grassB: 0x639139, dry: 0xc8b870, forest: 0x256030, mead: 0x568833, sand: 0xf6ead0, dirt: 0xd0b080, rock: 0x928a7e, rockD: 0x625e56, gravel: 0xdcd0a8 },
+    pave: 0xf0e8d8, paveAmt: 0.98, snowLine: 400,
+    tree: { dens: 0.9, mix: [['palm', 0.86], ['scrub', 0.14]], rocks: [0, 1], bush: 0.35 },
+    sky: { grey: 0, mist: 0.05, warm: 0.22, dust: 0 }, wx: {},
+    arch: { bc: [0xffffff, 0xf8e6f0, 0xd6f4f2, 0xfff0c8, 0xf6d6c6, 0xbfe0ff], mc: [0xfff6ea, 0xf9d8e6, 0xcff2ee, 0xfde8b0], hc: [0xfaf2e6, 0xf8d4e2, 0xc6eee8, 0xfbe6a8, 0xf6bca8], rc: [0x2ab6c8, 0xf0ede4, 0xe0607a, 0xf2c040],
+      roof: 'flat', hr: 2.0, dtH: [44, 120], midH: [18, 40], extra: 'glass' },
+    mod: { grip: 1.0, gripOff: 0.86, traffic: 1.4, peds: 1.7, heat: 1.2, fine: 1.4 }, look: 'beach' },
+  { key: 'reef', name: 'Coral Bay', tag: 'Beach village on the reef', traits: ['White sand and turquoise shallows', 'Beach bars and surf shacks', 'Sand on every road'], col: 0x22d8c8,
+    pal: { grassA: 0x4e8533, grassB: 0x6b963c, dry: 0xd2c47c, forest: 0x246333, mead: 0x5b8b36, sand: 0xfbf0d4, dirt: 0xd8bc86, rock: 0x9a9284, rockD: 0x6a645a, gravel: 0xe2d6b0 },
+    pave: 0xf2e8d0, paveAmt: 0.85, snowLine: 400,
+    tree: { dens: 1.3, mix: [['palm', 0.9], ['scrub', 0.1]], rocks: [0, 1, 5], bush: 0.45 },
+    sky: { grey: 0, mist: 0.06, warm: 0.18, dust: 0 }, wx: {},
+    arch: { bc: [0xf6f2e8, 0xbfe6e2, 0xf7ecb0, 0xf2c9d6, 0x9ad8e8], mc: [0xf9efe0, 0xcdeeea, 0xf5e2a8], hc: [0xfaf2e6, 0xc9ece6, 0xf8e3a6, 0xf3b8a8, 0xa8dcef], rc: [0xc9a46a, 0x3aa6b8, 0xd8673a, 0xb08a5a],
+      roof: 'low', hr: 2.3, dtH: [12, 26], midH: [8, 14], extra: 'palms' },
+    mod: { grip: 0.98, gripOff: 0.84, traffic: 0.8, peds: 1.5, heat: 0.8, fine: 0.9 }, look: 'beach' },
+  { key: 'rainforest', name: 'Selva Alta', tag: 'Hill town in the rainforest', traits: ['Cloud forest on Monte Verde', 'Warm rain most afternoons', 'Switchbacks and waterfalls'], col: 0x38c060,
+    pal: { grassA: 0x2e6326, grassB: 0x3c7229, dry: 0x6e8e40, forest: 0x13391c, mead: 0x366f26, sand: 0xc8b48a, dirt: 0x6e4c2c, rock: 0x5c6c5c, rockD: 0x3a463a, gravel: 0x7c7c5c },
+    pave: 0x8c8c7c, paveAmt: 0.6, snowLine: 400,
+    tree: { dens: 2.3, mix: [['palm', 0.5], ['oak', 0.42], ['scrub', 0.08]], rocks: [4, 7, 0], bush: 0.8 },
+    sky: { grey: 0.2, mist: 0.65, warm: 0.2, dust: 0 }, wx: { rain: 0.5 },
+    arch: { bc: [0xf2a0b0, 0xf2d060, 0x60c8c0, 0xf2f0e8, 0xe08050, 0x8ad070], mc: [0xf0b8a0, 0x80d0c8, 0xf0e090], hc: [0xf4c0c8, 0xf4dc80, 0x80d8d0, 0xf8f4ec, 0xe89a70], rc: [0x5a3a2a, 0x3a6a3a, 0xc0603a],
+      roof: 'low', hr: 2.4, dtH: [12, 24], midH: [8, 14], extra: 'palms' },
+    mod: { grip: 0.94, gripOff: 0.74, traffic: 0.6, peds: 0.8, heat: 0.7, fine: 0.8 }, look: 'beach' },
+  { key: 'tradeport', name: 'Puerto Sol', tag: 'Fishing and ferry harbour', traits: ['Painted fishing boats', 'Fish market on the quay', 'Sea breeze'], col: 0xff9a2a,
+    pal: { grassA: 0x497d30, grassB: 0x618d3b, dry: 0xc6b474, forest: 0x245d2e, mead: 0x548534, sand: 0xf2e2bc, dirt: 0xc6a678, rock: 0x8e887c, rockD: 0x5e5a52, gravel: 0xd6caa4 },
+    pave: 0xd8d0c0, paveAmt: 0.92, snowLine: 400,
+    tree: { dens: 0.9, mix: [['palm', 0.75], ['oak', 0.1], ['scrub', 0.15]], rocks: [0, 2, 3], bush: 0.3 },
+    sky: { grey: 0.05, mist: 0.12, warm: 0.15, dust: 0 }, wx: { rain: 0.15 },
+    arch: { bc: [0x3a8ad0, 0xf2c040, 0xe0603a, 0xf4f0e6, 0x5ac0a0, 0xf28aa0], mc: [0x4a9ad8, 0xf6cc50, 0xe8704a, 0xf6f2ea], hc: [0x58a8e0, 0xf8d460, 0xec7c58, 0xfaf6ee, 0x6ccab0], rc: [0xc0603a, 0x3a5a7a, 0xd8a040],
+      roof: 'low', hr: 2.1, dtH: [16, 34], midH: [9, 16], extra: 'stacks' },
+    mod: { grip: 0.96, gripOff: 0.88, traffic: 1.1, peds: 1.2, heat: 1.0, fine: 1.0 }, look: 'worker' },
+  { key: 'mangrove', name: 'Mangrove Point', tag: 'Stilt village in the mangroves', traits: ['Houses on stilts over the water', 'Mud flats at low tide', 'Airboats and egrets'], col: 0x8ab84a,
+    pal: { grassA: 0x3e6b2e, grassB: 0x4e7531, dry: 0x8a9a54, forest: 0x1c3e23, mead: 0x486e2c, sand: 0xc8bc94, dirt: 0x5e4a30, rock: 0x60665a, rockD: 0x3c4038, gravel: 0x7e7a60 },
+    pave: 0x8a8678, paveAmt: 0.55, snowLine: 400,
+    tree: { dens: 1.6, mix: [['cypress', 0.4], ['palm', 0.4], ['scrub', 0.2]], rocks: [4, 0], bush: 0.7 },
+    sky: { grey: 0.15, mist: 0.45, warm: 0.2, dust: 0 }, wx: { rain: 0.35 },
+    arch: { bc: [0xa88a68, 0x8aa070, 0xd8c8a0, 0x7aa8a0, 0xc09070], mc: [0xb09470, 0x90a878, 0xdcccaa], hc: [0xb8a07c, 0x9cb486, 0xe0d2b0, 0x88b4ac], rc: [0x6a5a40, 0x4a6a4a, 0x8a6a40],
+      roof: 'pitch', hr: 2.2, dtH: [8, 14], midH: [6, 10], extra: 'stilts' },
+    mod: { grip: 0.9, gripOff: 0.7, traffic: 0.5, peds: 0.7, heat: 0.6, fine: 0.7 }, look: 'lake' },
+  { key: 'cacao', name: 'Cacao Valley', tag: 'Plantation valley', traits: ['Cacao and banana groves', 'Red earth farm tracks', 'Hacienda estates'], col: 0xc8743a,
+    pal: { grassA: 0x48772c, grassB: 0x5b8534, dry: 0xb2a062, forest: 0x215226, mead: 0x517f30, sand: 0xd8c49a, dirt: 0xa0583a, rock: 0x86786a, rockD: 0x5a5048, gravel: 0xb89a7a },
+    pave: 0xc8b8a0, paveAmt: 0.7, snowLine: 400,
+    tree: { dens: 1.5, mix: [['oak', 0.5], ['palm', 0.4], ['scrub', 0.1]], rocks: [0, 3], bush: 0.5 },
+    sky: { grey: 0.05, mist: 0.2, warm: 0.25, dust: 0.05 }, wx: { rain: 0.25 },
+    arch: { bc: [0xf2e6d0, 0xe8c8a0, 0xd89070, 0xf6eee0, 0xc8a070], mc: [0xf4ead6, 0xeccca8, 0xdc9878], hc: [0xf6ecda, 0xeed0ac, 0xe0a080, 0xfaf2e6], rc: [0xb0502e, 0xa04428, 0xc0603a],
+      roof: 'pitch', hr: 2.2, dtH: [10, 20], midH: [7, 12], extra: 'barn' },
+    mod: { grip: 0.95, gripOff: 0.8, traffic: 0.7, peds: 0.8, heat: 0.8, fine: 0.9 }, look: 'farm' }
 ];
-const Biome = { w: new Float32Array(16), w0: 1, top: -1, tw: 0, n: 0, ready: false, atm: { grey: 0, mist: 0, warm: 0, dust: 0, cold: 0, smog: 0, rain: 0, snow: 0, wdust: 0 } };
+/* Isla Solana's regions take what they have not been given (shop styles, traffic colours, wildlife, sunshades) from the nearest kind on the main island */
+const REG_LIKE = { resort: 'tropic', reef: 'tropic', rainforest: 'jungle', tradeport: 'harbor', mangrove: 'swamp', cacao: 'farm' };
+const regLike = (tbl) => { for (const k in REG_LIKE) if (tbl[k] === undefined && tbl[REG_LIKE[k]] !== undefined) tbl[k] = tbl[REG_LIKE[k]]; return tbl; };
+const Biome = { w: new Float32Array(32), w0: 1, top: -1, tw: 0, n: 0, ready: false, atm: { grey: 0, mist: 0, warm: 0, dust: 0, cold: 0, smog: 0, rain: 0, snow: 0, wdust: 0 } };
 const BIO_IN = 1000, BIO_OUT = 1900;
 const _bcA = new THREE.Color(), _bcB = new THREE.Color();
 Biome.prep = function () {
@@ -130,14 +182,17 @@ Biome.reg = (i) => REG[i % REG.length];
 /* weights of every region at a point; w0 is what is left for the default island */
 Biome.at = function (x, z) {
   if (!this.ready) this.prep();
-  const w = this.w, n = Math.min(towns.length, 16); let s = 0, top = -1, tw = 0, dmin = 1e9;
+  const w = this.w, n = Math.min(towns.length, 32), isle = isleOf(x, z); let s = 0, top = -1, tw = 0, dmin = 1e9;
   for (let i = 0; i < n; i++) {
-    const T = towns[i], dx = x - T.cx, dz = z - T.cz, d = Math.sqrt(dx * dx + dz * dz), q = 1 / (d + 150), v = q * q * q;   /* nearest town dominates, borders blend smoothly */
+    const T = towns[i]; if (T.isle !== isle) { w[i] = 0; continue; }   /* each island's regions blend only with each other */
+    const dx = x - T.cx, dz = z - T.cz, d = Math.sqrt(dx * dx + dz * dz), q = 1 / (d + 150), v = q * q * q;   /* nearest town dominates, borders blend smoothly */
     w[i] = v; s += v; if (d < dmin) dmin = d;
   }
-  const f = 1 - sstep(BIO_IN, BIO_OUT, dmin), k = s > 0 ? f / s : 0;
+  const f = 1 - (isle === 2 ? sstep(2600, 4600, dmin) : sstep(BIO_IN, BIO_OUT, dmin)), k = s > 0 ? f / s : 0;   /* (Isla Solana is all tropical: its regions reach right across it) */
   for (let i = 0; i < n; i++) { const v = w[i] * k; w[i] = v; if (v > tw) { tw = v; top = i; } }
-  this.w0 = 1 - f; this.top = top; this.tw = tw; this.n = n; return this;
+  this.w0 = 1 - f; this.top = top; this.tw = tw; this.n = n;
+  /* how much the regions may reshape the land here: on Isla Solana only round the towns (as on the main island) and never at the coast */
+  this.sh = isle === 2 && f > 0 ? (1 - sstep(BIO_IN, BIO_OUT, dmin)) / f * (1 - sstep(ISLE2.C0 - 1300, ISLE2.C0 - 500, Math.hypot(x - ISLE2.X, z - ISLE2.Z))) : 1; return this;
 };
 /* blended palette entry (call Biome.at first); out is a THREE.Color */
 Biome.col = function (name, base, out) {
@@ -193,12 +248,19 @@ const SHAPE = {
     const r = sstep(440, 760, d) * v, riv = 1 - sstep(0.02, 0.12, Math.abs(noise2(x * 0.0026 + 70, z * 0.0026 - 30))), t = T.baseH + fbm(x * 0.006, z * 0.006, 3) * 34 + 18 - riv * (T.baseH + 22);
     return lerp(h, t, 0.85 * r);
   },
+  /* Isla Solana */
+  resort(x, z, h, v, d, T) { const r = sstep(520, 860, d) * v, t = T.baseH - 3 + fbm(x * 0.003 + 19, z * 0.003, 2) * 4; return lerp(h, t, 0.8 * r); },
+  reef(x, z, h, v, d, T) { return SHAPE.tropic(x, z, h, v, d, T); },
+  rainforest(x, z, h, v, d, T) { return SHAPE.jungle(x, z, h, v, d, T); },
+  tradeport(x, z, h, v, d, T) { return SHAPE.harbor(x, z, h, v, d, T); },
+  mangrove(x, z, h, v, d, T) { return SHAPE.swamp(x, z, h, v, d, T); },
+  cacao(x, z, h, v, d, T) { const r = sstep(440, 760, d) * v, t = T.baseH + 2 + fbm(x * 0.0032 + 61, z * 0.0032 - 8, 3) * 14; return lerp(h, t, 0.85 * r); },
   metro(x, z, h, v, d, T) { const r = sstep(520, 860, d) * v, t = T.baseH - 4 + fbm(x * 0.003 + 9, z * 0.003, 2) * 5; return lerp(h, t, 0.8 * r); }
 };
 Biome.shape = function (x, z, h) {
-  this.at(x, z); if (this.w0 > 0.999) return h;
+  this.at(x, z); if (this.w0 > 0.999 || this.sh <= 0) return h; const sh = this.sh;
   for (let i = 0; i < this.n; i++) {
-    const v = this.w[i]; if (v < 0.003) continue; const T = towns[i], dx = x - T.cx, dz = z - T.cz;
+    const v = this.w[i] * sh; if (v < 0.003) continue; const T = towns[i], dx = x - T.cx, dz = z - T.cz;
     h = SHAPE[REG[i % REG.length].key](x, z, h, v, Math.sqrt(dx * dx + dz * dz), T);
   }
   return h;
@@ -217,14 +279,15 @@ Biome.tint = function (x, z, h, slope, c) {
     } else if (key === 'desert') {
       const band = 0.5 + 0.5 * Math.sin(h * 0.62 + noise2(x * 0.01, z * 0.01) * 3), sl = sstep(0.1, 0.38, slope);
       c.lerp(band > 0.5 ? t.band1 : t.band2, sl * v * 0.75); c.lerp(t.ripple, (noise2(x * 0.05, z * 0.02) * 0.5 + 0.5) * 0.28 * v * flat);
-    } else if (key === 'tropic') { c.lerp(t.beach, (1 - sstep(4.2, 8.5, h)) * v * 0.95 * (1 - sstep(0.25, 0.5, slope))); }
+    } else if (key === 'tropic' || key === 'reef' || key === 'resort' || key === 'tradeport') { c.lerp(t.beach, (1 - sstep(4.2, 8.5, h)) * v * 0.95 * (1 - sstep(0.25, 0.5, slope))); }
     else if (key === 'harbor') { if (ihash(Math.floor(x / 60), Math.floor(z / 60), 33) < 0.3) c.lerp(t.conc, 0.75 * v * flat); }
     else if (key === 'lake') { c.lerp(t.moss, sstep(0.1, 0.5, noise2(x * 0.01, z * 0.01)) * 0.35 * v * flat); }
-    else if (key === 'swamp') { c.lerp(t.mud, (0.5 + 0.5 * noise2(x * 0.02, z * 0.02)) * 0.45 * v * flat); c.lerp(t.moss, sstep(0.1, 0.5, noise2(x * 0.013 + 3, z * 0.013)) * 0.4 * v); }
+    else if (key === 'cacao') { const row = 0.5 + 0.5 * Math.sin((x * 0.6 - z * 0.25) * 1.1), plot = ihash(Math.floor(x / 120), Math.floor(z / 100), 61) < 0.6; if (plot) c.lerp(row > 0.5 ? t.green : t.plow, 0.55 * v * flat * (1 - sstep(60, 90, h))); }
+    else if (key === 'swamp' || key === 'mangrove') { c.lerp(t.mud, (0.5 + 0.5 * noise2(x * 0.02, z * 0.02)) * 0.45 * v * flat); c.lerp(t.moss, sstep(0.1, 0.5, noise2(x * 0.013 + 3, z * 0.013)) * 0.4 * v); }
     else if (key === 'volcano') { c.lerp(t.ash, 0.55 * v); if (noise2(x * 0.012, z * 0.012) > 0.32) c.lerp(t.lava2, 0.6 * v * flat); }
     else if (key === 'savanna') { c.lerp(t.gold, (0.5 + 0.5 * noise2(x * 0.004, z * 0.004)) * 0.5 * v * flat); }
     else if (key === 'vineyard') { const row = 0.5 + 0.5 * Math.sin((x * 0.8 + z * 0.33) * 0.9), plot = ihash(Math.floor(x / 110), Math.floor(z / 90), 57) < 0.55; if (plot) c.lerp(row > 0.55 ? t.vine : t.soil, 0.7 * v * flat * (1 - sstep(70, 95, h))); }
     else if (key === 'tundra') { c.lerp(t.frost, (0.55 + 0.45 * noise2(x * 0.01, z * 0.01)) * 0.6 * v); }
-    else if (key === 'jungle') { c.lerp(t.deep, sstep(0.0, 0.4, noise2(x * 0.008, z * 0.008)) * 0.45 * v); }
+    else if (key === 'jungle' || key === 'rainforest') { c.lerp(t.deep, sstep(0.0, 0.4, noise2(x * 0.008, z * 0.008)) * 0.45 * v); }
   }
 };
