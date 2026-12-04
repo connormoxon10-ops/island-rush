@@ -107,7 +107,7 @@ function terrainHeight(x, z) {
   if (Derby.on) return DD.Y;   /* the rally stage replaces the island while it is running */
   let h = terrainNoRoad(x, z);
   nearestRoad(x, z);
-  if (NR.seg >= 0 && NR.d < NR.infl) { const w = 1 - sstep(NR.flat, NR.infl, NR.d); h += (NR.h - h) * w; }
+  if (NR.seg >= 0 && NR.d < NR.infl && !segs[NR.seg].deck) { const w = 1 - sstep(NR.flat, NR.infl, NR.d); h += (NR.h - h) * w; }   /* (the sea stays under the bridge deck) */
   return h;
 }
 
@@ -125,6 +125,7 @@ function groundAt(x, z, o) {
     const pv = Track.paved(x, z); o.h = Track.s.H0 + (pv ? 0.07 : 0); o.mu = pv ? 1.0 : 0.74; o.rr = pv ? 0.014 : 0.05; o.rough = pv ? 0.012 : 0.22; o.road = pv; o.water = false; return;
   }
   let h = terrainHeight(x, z);
+  if (NR.seg >= 0 && segs[NR.seg].deck && NR.d <= NR.halfW + 1.2 && !Boat.on) { Bridge.ground(o); return; }   /* on the bridge deck (07_bridge.js) */
   let mu = 0.72, rr = 0.045, rough = 0.35, road = false;
   if (NR.seg >= 0) {
     if (NR.d <= NR.halfW + 0.3) { road = true; h += 0.12 * (1 - sstep(NR.halfW - 0.3, NR.halfW + 0.3, NR.d)); mu = 1.0; rr = 0.015; rough = 0.02; }
@@ -270,6 +271,7 @@ function genWorld() {
   const L0 = links.length; genLinks(2);
   for (let i = L0; i < links.length; i++) { const l = links[i], r = makeHighway(l.a, l.b, i); l.road = r.id; l.len = r.len; }
   towns.forEach((T) => { if (T.isle === 2) makeTownStreets(T); });
+  Bridge.plan();   /* the Solana Gateway between them (07_bridge.js) */
   buildHash();
 }
 

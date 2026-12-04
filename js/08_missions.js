@@ -19,7 +19,7 @@ function routePos(m, s, out) { const r = m.road; roadPoint(r, m.dir > 0 ? s : r.
 function nearestTownIdx(x, z) { let b = 0, bd = 1e12; towns.forEach((t, i) => { const d = (t.cx - x) ** 2 + (t.cz - z) ** 2; if (d < bd) { bd = d; b = i; } }); return b; }
 
 function genMissions() {
-  const hw = links.filter((l) => l.isle !== 2); let id = 0;   /* the main island's first: their ids are in players' saves (Isla Solana's come last) */
+  const hw = links.filter((l) => l.isle === 1); let id = 0;   /* the main island's first: their ids are in players' saves (Isla Solana's come last) */
   const route = (type, link, dir, k) => {
     const r = roads[link.road], A = towns[dir > 0 ? link.a : link.b], B = towns[dir > 0 ? link.b : link.a];
     const m = { id: 'm' + (id++), type, road: r, dir, from: A.name, to: B.name, cps: [], s0: 50 };

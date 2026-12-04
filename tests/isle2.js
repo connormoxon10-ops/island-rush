@@ -15,7 +15,7 @@ const { chromium } = require('playwright'); const path = require('path');
   let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
   const w = await page.evaluate(() => { const g = window.__game, I = g.ISLE2, R = (v) => Math.round(v);
     const t2 = g.towns.filter((t) => t.isle === 2), t1 = g.towns.filter((t) => t.isle !== 2);
-    const cross = g.links.filter((l) => g.towns[l.a].isle !== g.towns[l.b].isle).length;
+    const cross = g.links.filter((l) => !l.bridge && g.towns[l.a].isle !== g.towns[l.b].isle).length;
     /* every Isla Solana town reachable from Solana City by its own highways */
     const seen = new Set([14]); let grew = true; while (grew) { grew = false; for (const l of g.links) { if (seen.has(l.a) !== seen.has(l.b)) { seen.add(l.a); seen.add(l.b); grew = true; } } }
     let land = 0, n = 0, sea = 0; for (let a = 0; a < 64; a++) { const t = a * Math.PI / 32; for (let d = 0; d < 3000; d += 250) { n++; if (g.terrainHeight(I.X + Math.cos(t) * d, I.Z + Math.sin(t) * d) > 0) land++; } }
@@ -25,7 +25,7 @@ const { chromium } = require('playwright'); const path = require('path');
     g.Biome.at(g.towns[16].cx + 300, g.towns[16].cz); const top2 = g.Biome.top; g.Biome.at(g.towns[13].cx + 300, g.towns[13].cz); const top1 = g.Biome.top;
     const far = g.Far.group.children[0].geometry; far.computeBoundingBox();
     return { n2: t2.length, names: t2.map((t) => t.name), big: g.towns[14].N, cross, reach: t2.every((t) => seen.has(t.id)), hw2: g.links.filter((l) => l.isle === 2).length, landPct: Math.round(land / n * 100), coast: [Math.min(...coast), Math.max(...coast)].map(R), sea,
-      beach, top2, top1, regs: t2.map((t) => g.REG[t.id].key), n1: t1.length, first: t1.slice(0, 3).map((t) => [t.name, t.cx, t.cz]), roads1: g.roads.filter((r) => r.isle !== 2).length,
+      beach, top2, top1, regs: t2.map((t) => g.REG[t.id].key), n1: t1.length, first: t1.slice(0, 3).map((t) => [t.name, t.cx, t.cz]), roads1: g.roads.filter((r) => r.isle !== 2 && !r.bridge).length,
       ids: g.missions.slice(0, 23).every((m, i) => m.id === 'm' + i), m2: g.missions.filter((m) => m.x > 8000).length, farX: R(far.boundingBox.max.x), mapW: g.WorldMap.W }; });
   console.log(JSON.stringify(w));
   ok(w.n2 === 6 && w.big === 8 && w.names[0] === 'Solana City', 'six towns on Isla Solana, Solana City the big one (' + w.names.join(', ') + ')');

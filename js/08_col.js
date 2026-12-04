@@ -27,7 +27,7 @@ Col.setup = function () {
   const T1 = towns.filter((T) => T.isle !== 2);   /* (the main island's, as they always were: Isla Solana has none yet) */
   const townD = (x, z) => { let b = 1e9; for (const T of T1) b = Math.min(b, Math.hypot(x - T.cx, z - T.cz) - T.half); return b; };
   const far = (x, z, k, m) => out.every((o) => o.k !== k || Math.hypot(o.x - x, o.z - z) > m);
-  const rl = roads.filter((r) => r.len > 80 && r.isle !== 2), tot = rl.reduce((a, r) => a + r.len, 0), hw = rl.filter((r) => r.kind === 'hw'), hwTot = hw.reduce((a, r) => a + r.len, 0);
+  const rl = roads.filter((r) => r.len > 80 && r.isle !== 2 && !r.bridge), tot = rl.reduce((a, r) => a + r.len, 0), hw = rl.filter((r) => r.kind === 'hw'), hwTot = hw.reduce((a, r) => a + r.len, 0);
   const pickRoad = (list, t) => { let q = R() * t; for (const r of list) { q -= r.len; if (q <= 0) return r; } return list[list.length - 1]; };
   const onRoad = (r, u) => { let i = 0; while (i < r.pts.length - 2 && r.cum[i + 1] < u) i++; const a = r.pts[i], b = r.pts[i + 1], l = Math.max(1e-6, r.cum[i + 1] - r.cum[i]), f = clamp((u - r.cum[i]) / l, 0, 1), dx = b.x - a.x, dz = b.z - a.z, q = Math.hypot(dx, dz) || 1; return { x: a.x + dx * f, z: a.z + dz * f, nx: -dz / q, nz: dx / q }; };
   /* two stars at the edge of every town */

@@ -260,7 +260,7 @@ function buildChunk(cx, cz) {
       if (r.kind === 'hw') {
         quad(gbHw, hw, 0.13, 0, 1);
         const c0 = r.cum[i], c1 = r.cum[i + 1];
-        for (let s = Math.ceil(c0 / 30) * 30; s < c1; s += 30) {
+        if (!(r.bridge && i >= r.i0 && i < r.i1)) for (let s = Math.ceil(c0 / 30) * 30; s < c1; s += 30) {   /* (the bridge has parapets instead: 07_bridge.js) */
           const t = (s - c0) / (c1 - c0), px = p0.x + (p1.x - p0.x) * t, pz = p0.z + (p1.z - p0.z) * t, ph = p0.h + (p1.h - p0.h) * t;
           for (let side = -1; side <= 1; side += 2) {
             const qx = px + s0x * (hw + 1.3) * side, qz = pz + s0z * (hw + 1.3) * side;
@@ -392,7 +392,7 @@ function buildChunk(cx, cz) {
   ch.gbF = null;
   ch.group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
   ch.group.matrixAutoUpdate = false; ch.group.updateMatrix();
-  Home.cols(ch); Air.cols(ch); Dock.cols(ch); Track.cols(ch); Ruin.chunk(ch);
+  Home.cols(ch); Air.cols(ch); Dock.cols(ch); Track.cols(ch); Ruin.chunk(ch); Bridge.cols(ch);
   return ch;
 }
 
