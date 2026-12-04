@@ -22,7 +22,7 @@ const GOpen = { el: null, cv: null, cx: null, P: [], fw: [], t: 0, open: false, 
 })();
 /* the paint job, into the body's vertex colours (the paint itself is white, so these are the colours you see) */
 const GO_STOPS = [[0, 0x0a8fb0], [0.24, 0x22d6c4], [0.48, 0xffd23a], [0.72, 0xff7a2f], [1, 0xff2d87]].map(([u, h]) => [u, lc(h)]);
-const _goC = new THREE.Color(), _goL = new THREE.Color(0x0e6a3c), _goF = new THREE.Color(0xff1f5a), _goY = new THREE.Color(0xffe14a);
+const _goC = new THREE.Color(), _goL = new THREE.Color(0x0e6a3c), _goF = new THREE.Color(0xff1f5a), _goY = new THREE.Color(0xffe14a), _goW = new THREE.Color(0xfff2f6);
 GOpen.paintGeo = function (geo, hl, hw, y0, y1) {
   const P = geo.attributes.position, C = geo.attributes.color; if (!P || !C) return; const H = Math.max(0.3, y1 - y0);
   const flower = (a, b, R) => { const r = Math.hypot(a, b), th = Math.atan2(b, a), edge = R * (0.62 + 0.38 * Math.abs(Math.cos(2.5 * th))); return r < R * 0.2 ? 2 : r < edge ? 1 : 0; };
@@ -34,7 +34,7 @@ GOpen.paintGeo = function (geo, hl, hw, y0, y1) {
     if (side && yy < 0.52) { const sp = 0.26 + 0.07 * Math.sin(z * 1.4), d = Math.abs(yy - sp), leaf = 0.5 + 0.5 * Math.sin(z * 15 + (yy > sp ? 1 : -1) * yy * 9); if (d < 0.045 || (d < 0.2 && leaf > 0.55 && d < 0.2 * leaf)) _goC.lerp(_goL, 0.85); }
     /* hibiscus: one on each door, a pair on the hood */
     let f = 0; if (side && yy > 0.3) f = flower(z - (-hl * 0.05), (yy - 0.62) * H * 1.6, 0.42); else if (!side && yy > 0.62 && z > hl * 0.25) f = Math.max(flower(x - hw * 0.38, z - hl * 0.62, 0.36), flower(x + hw * 0.38, z - hl * 0.5, 0.28));
-    if (f === 1) _goC.lerp(_goF, 0.92); else if (f === 2) _goC.copy(_goY);
+    if (f === 1) _goC.lerp(u > 0.6 ? _goW : _goF, 0.92);   /* (white blooms where the paint is already pink) */ else if (f === 2) _goC.copy(_goY);
     C.setXYZ(i, C.getX(i) * _goC.r, C.getY(i) * _goC.g, C.getZ(i) * _goC.b);
   }
   C.needsUpdate = true;
@@ -165,17 +165,17 @@ GOpen.fireworks = function (dt) {
 /* ---------- styles ---------- */
 GOpen.css = function () {
   if (GOpen.cssOn) return; GOpen.cssOn = true; const st = document.createElement('style');
-  st.textContent = '#goBan{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;overflow:auto;background:linear-gradient(135deg,rgba(255,45,135,.88),rgba(255,122,47,.85) 35%,rgba(255,210,58,.82) 60%,rgba(34,214,196,.88));background-size:300% 300%;animation:goBg 6s ease infinite;transition:opacity .6s}#goBan.out{opacity:0}' +
+  st.textContent = '#goBan{position:fixed;inset:0;z-index:60;display:flex;overflow:auto;background:linear-gradient(135deg,rgba(255,45,135,.88),rgba(255,122,47,.85) 35%,rgba(255,210,58,.82) 60%,rgba(34,214,196,.88));background-size:300% 300%;animation:goBg 6s ease infinite;transition:opacity .6s}#goBan.out{opacity:0}' +
     '@keyframes goBg{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}#goFx{position:fixed;inset:0;pointer-events:none}' +
-    '#goBan .goIn{position:relative;text-align:center;color:#fff;padding:24px 16px;max-width:900px;animation:goPop .8s cubic-bezier(.2,1.6,.4,1)}@keyframes goPop{0%{transform:scale(.4);opacity:0}100%{transform:none;opacity:1}}' +
+    '#goBan .goIn{position:relative;margin:auto;text-align:center;color:#fff;padding:20px 16px;max-width:900px;animation:goPop .8s cubic-bezier(.2,1.6,.4,1)}@keyframes goPop{0%{transform:scale(.4);opacity:0}100%{transform:none;opacity:1}}' +
     '#goBan .goKick{font-weight:900;letter-spacing:.3em;font-size:clamp(12px,2vw,18px);text-shadow:0 2px 10px rgba(0,0,0,.35);animation:goPulse 1s ease-in-out infinite}@keyframes goPulse{50%{transform:scale(1.08)}}' +
-    '#goBan h1{margin:10px 0 16px;font:900 clamp(38px,9vw,104px)/1 Georgia,serif;letter-spacing:.03em;text-shadow:0 6px 0 #c4155e,0 10px 30px rgba(0,0,0,.35)}#goBan h1 span{display:inline-block;animation:goDrop .7s cubic-bezier(.2,1.8,.4,1) both,goWave 1.6s ease-in-out infinite}' +
+    '#goBan h1{margin:10px 0 16px;font:900 clamp(34px,min(9vw,12vh),104px)/1 Georgia,serif;letter-spacing:.03em;text-shadow:0 6px 0 #c4155e,0 10px 30px rgba(0,0,0,.35)}#goBan h1 span{display:inline-block;animation:goDrop .7s cubic-bezier(.2,1.8,.4,1) both,goWave 1.6s ease-in-out infinite}' +
     '@keyframes goDrop{0%{transform:translateY(-120px) rotate(-20deg);opacity:0}100%{transform:none;opacity:1}}@keyframes goWave{0%,100%{translate:0 0}50%{translate:0 -8px}}' +
     '#goBan .goChips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}#goBan .goChips span{background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.6);border-radius:30px;padding:6px 14px;font-weight:800;font-size:clamp(12px,1.7vw,16px);backdrop-filter:blur(4px)}' +
-    '#goBan .goGift{display:flex;gap:16px;align-items:center;text-align:left;margin:22px auto 0;max-width:640px;background:rgba(20,10,40,.55);border:3px solid #ffd23a;border-radius:16px;padding:14px;box-shadow:0 0 40px rgba(255,210,58,.6);animation:goGlow 1.4s ease-in-out infinite}' +
+    '#goBan .goGift{display:flex;gap:16px;align-items:center;text-align:left;margin:min(22px,3vh) auto 0;max-width:640px;background:rgba(20,10,40,.55);border:3px solid #ffd23a;border-radius:16px;padding:14px;box-shadow:0 0 40px rgba(255,210,58,.6);animation:goGlow 1.4s ease-in-out infinite}' +
     '@keyframes goGlow{50%{box-shadow:0 0 70px rgba(255,45,135,.8)}}#goBan .goGift b{color:#ffd23a;letter-spacing:.18em;font-size:13px}#goBan .goGift h2{margin:4px 0;font:900 clamp(22px,3.6vw,34px) Georgia,serif}#goBan .goGift p{margin:0;font-size:14px;opacity:.92}' +
     '#goBan .goCar{flex:0 0 auto;width:min(36vw,220px);font-size:70px;text-align:center}#goBan .goCar img{width:100%;border-radius:10px;animation:goSpin 3s ease-in-out infinite}@keyframes goSpin{50%{transform:scale(1.06) rotate(-2deg)}}' +
-    '#goBan .goBtns{margin-top:22px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}#goBan button{border:0;border-radius:40px;font-weight:900;cursor:pointer}#goBan .go1{font-size:clamp(18px,3vw,28px);padding:16px 34px;background:#fff;color:#e0105a;box-shadow:0 6px 0 #b80c4a,0 10px 30px rgba(0,0,0,.3);animation:goPulse .9s ease-in-out infinite}' +
+    '#goBan .goBtns{margin-top:min(22px,3vh);display:flex;gap:12px;justify-content:center;flex-wrap:wrap}#goBan button{border:0;border-radius:40px;font-weight:900;cursor:pointer}#goBan .go1{font-size:clamp(18px,3vw,28px);padding:16px 34px;background:#fff;color:#e0105a;box-shadow:0 6px 0 #b80c4a,0 10px 30px rgba(0,0,0,.3);animation:goPulse .9s ease-in-out infinite}' +
     '#goBan .go2{font-size:16px;padding:12px 22px;background:rgba(0,0,0,.25);color:#fff}#goBan .goWeek{margin-top:16px;font-weight:800;font-size:14px;text-shadow:0 1px 6px rgba(0,0,0,.4)}' +
     'body.goOn #hud,body.goOn #phBtn{visibility:hidden}@media (max-width:600px){#goBan .goGift{flex-direction:column;text-align:center}}' +
     '#goChip{position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:12;background:linear-gradient(90deg,#ff2d87,#ff7a2f,#ffd23a,#22d6c4);color:#fff;font-size:12px;padding:5px 14px;border-radius:14px;white-space:nowrap;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.4);max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}';

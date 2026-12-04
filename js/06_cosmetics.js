@@ -173,7 +173,8 @@ const Cosm = {
     const m = MAT.paintPlayer; if (!m) return; const V = cosView(cosSave().car[save.car]);
     m.color.copy(lc(curColor())); m.roughness = 0.45; m.metalness = 0.25; m.clearcoat = 0.9; m.clearcoatRoughness = 0.16; m.envMapIntensity = 0.45;
     if (V.fin && V.fin.val.fin !== 'gloss') applyFinish(m, V.fin.val.fin);
-    if (CUR && CUR.prize != null) heistGild(m, CUR.prize);   /* the train prize cars wear their own finish all over */
+    if (CUR && CUR.prize != null) heistGild(m, CUR.prize);
+    if (CUR && CUR.sunburst) m.color.copy(lc(0xff4f8f));   /* the Sunburst's hood, from the driver's seat: the hot pink of its nose */   /* the train prize cars wear their own finish all over */
   },
   tick() {
     const g = car.ext; if (!g || !L.head) return;
