@@ -41,7 +41,7 @@ WxEv.res = function () {
 /* the low points of the roads near you: dips (lower than the road either side) and stretches close to sea level */
 WxEv.floodSites = function () {
   WxEv.res(); const cand = [], px = Pl.x, pz = Pl.z;
-  for (const r of roads) { const P = r.pts; for (let i = 2; i < P.length - 2; i += 2) { const p = P[i]; if (Math.abs(p.x - px) > 1300 || Math.abs(p.z - pz) > 1300) continue;
+  for (const r of roads) { if (r.bridge) continue; const P = r.pts; for (let i = 2; i < P.length - 2; i += 2) { const p = P[i]; if (Math.abs(p.x - px) > 1300 || Math.abs(p.z - pz) > 1300) continue;
     const dip = Math.min(P[i - 2].h, P[i + 2].h) - p.h; cand.push({ x: p.x, z: p.z, h: p.h, s: -p.h * 0.15 + Math.max(0, dip) * 3 + Math.random() * 0.4, w: r.halfW || 4 }); } }   /* the lowest stretches and the dips */
   cand.sort((a, b) => b.s - a.s); const out = [];
   for (const c of cand) { if (out.length >= 10) break; if (out.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 45)) continue; out.push(c); }
@@ -51,7 +51,7 @@ WxEv.floodSites = function () {
 /* lava across the roads within reach of the mountain */
 WxEv.lavaSites = function () {
   WxEv.res(); const V = VOLC, cand = [];
-  for (const r of roads) { const P = r.pts; for (let i = 0; i < P.length; i += 3) { const p = P[i], d = Math.hypot(p.x - V.x, p.z - V.z); if (d > V.R * 0.9 && d < V.R + 900) cand.push({ x: p.x, z: p.z, h: p.h, d }); } }
+  for (const r of roads) { if (r.bridge) continue; const P = r.pts; for (let i = 0; i < P.length; i += 3) { const p = P[i], d = Math.hypot(p.x - V.x, p.z - V.z); if (d > V.R * 0.9 && d < V.R + 900) cand.push({ x: p.x, z: p.z, h: p.h, d }); } }
   cand.sort((a, b) => a.d - b.d); const out = [];
   for (const c of cand) { if (out.length >= 5) break; if (out.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < 220)) continue; out.push(c); }
   for (const c of out) { const R = 9 + Math.random() * 5, m = new THREE.Mesh(WxEv.geo, WxEv.lavaMat), h = new THREE.Mesh(WxEv.geo, WxEv.crustMat);
