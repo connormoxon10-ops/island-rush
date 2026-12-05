@@ -8,7 +8,8 @@ const Foot = { on: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 
 const FOOT_ACC = 11, FOOT_DEC = 20;   /* m/s² building speed, and braking or turning */
 const FR = 0.36, _fg = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 function syncPl() {
-  if (Para.on && Para.p) { const P = Para.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yaw; Pl.speed = P.speed || 0; }
+  if (Park.ride) syncPlRide();
+  else if (Para.on && Para.p) { const P = Para.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yaw; Pl.speed = P.speed || 0; }
   else if (Foot.on) { Pl.x = Foot.x; Pl.y = Foot.y; Pl.z = Foot.z; Pl.yaw = Foot.yaw; Pl.speed = Foot.speed; }
   else if (Boat.on && Boat.p) { const P = Boat.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yaw; Pl.speed = P.speed || 0; }
   else if (Fly.on && Fly.p) { const P = Fly.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yawH || 0; Pl.speed = P.speed || 0; }
@@ -206,7 +207,7 @@ Foot.step = function (dt) {
     else if (F.vy <= 0 && F.y <= gh) { F.y = gh; F.air = false; const imp = -F.vy; F.dip = Math.min(0.22, 0.04 + imp * 0.02); F.vy = 0; if (imp > 2.5) Snd.foot(onRoad, 1.5 + imp * 0.1, true); if (imp > 9) Vit.hurt((imp - 9) * 7, 'A bad fall'); }
   }
   F.dip *= Math.max(0, 1 - dt * 7);
-  /* falling off something high: a base jump, with the parachute on your back (08_sky.js) */
+  /* falling off something high: a base jump, with the parachute on your back (08_para.js) */
   if (F.air && F.vy < -3 && F.y - gh > PARA.BASE && !frozen) { Para.fromFoot(); return; }
   F.speed = sp;
   /* knocked over by traffic */
