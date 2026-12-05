@@ -36,6 +36,7 @@ function footInput() {
     if (Pad.menu) break;   /* a panel or the phone is up: 11_pad.js has the buttons */
     const up = bv(12) > 0.5; if (up && !padPrev[12]) onKey('KeyF'); padPrev[12] = up;
     const pu = bv(2) > 0.5; if (pu && !padPrev[2]) Fight.punch(); padPrev[2] = pu;
+    const rt = bv(7) > 0.5; if (rt && !padPrev[7]) onKey('KeyB'); padPrev[7] = rt; Grap.padHeld = rt;   /* RT: the grappling hook, held to reel */
     for (const [i, code] of [[3, 'KeyE'], [9, 'Escape'], [8, 'KeyM'], [13, 'KeyC'], [14, 'KeyO'], [15, 'KeyX'], [4, 'KeyZ']]) { const on = bv(i) > 0.5; if (on && !padPrev[i]) onKey(code); padPrev[i] = on; }   /* Y talk / use / go in, Start menu, Back map, D-pad down camera, left phone, right kick, LB heavy punch */
     break;
   }
@@ -100,10 +101,10 @@ Foot.exit = function () {
   Foot.on = true; Foot.x = pos.x; Foot.z = pos.z; groundAt(pos.x, pos.z, _fg); Foot.y = _fg.h; Foot.vx = Foot.vz = Foot.vy = 0; Foot.air = false; Foot.state = 'walk'; Foot.speed = 0; Foot.dip = 0; Foot.hitCool = 1;
   Foot.prevView = Cam.view; Foot.tp = Cam.view === 2; Foot.yaw = Foot.tp && pos.side !== 0 ? c.yaw : c.yaw + (pos.side < 0 ? -1.05 : 1.05); Foot.body = Foot.yaw; Foot.dir = Foot.body; Foot.mv = 0; Foot.pitch = 0; Foot.camD = 3.4;
   c.thr = c.brk = 0; c.hand = 1; c.nit = false; c.steerIn = 0; Cam.lookYaw = Cam.lookPitch = 0;
-  Snd.door(); syncPl(); UI.footMode(true); UI.toast(TouchIn.on ? 'On foot · CAR to get back in · PUNCH to fight' : 'On foot · F car · Q punch', 'info');
+  Snd.door(); syncPl(); UI.footMode(true); UI.toast(TouchIn.on ? 'On foot · CAR to get back in · PUNCH to fight' : 'On foot · F car · Q punch · B grappling hook', 'info');
 };
 Foot.board = function (silent) {
-  if (!Foot.on) return; if (!silent && Foot.state !== 'walk') return;   /* not while you are still rolling on the ground */
+  if (!Foot.on) return; Grap.cut(); if (!silent && Foot.state !== 'walk') return;   /* not while you are still rolling on the ground */
   Moto.fallen = 0; Vit.bailT = 0; Foot.tpWas = null; if (Talk.on) Talk.close(true);
   Fight.reset(); Foot.on = false; Foot.state = 'walk'; try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* ignore */ }
   Cam.chaseYaw = car.yaw; Cam.ch = car.y + 2; Cam.lookYaw = Cam.lookPitch = 0; Cam.fov = save.set.fov; Foot.fovAdd = 0;
@@ -139,7 +140,7 @@ function footRag(R) {
 }
 Foot.rag = function () { const P = Foot.ped, h = P && P.hu; return h && h.rag && !h.dead ? h.rag : null; };
 Foot.knock = function (d, why) {
-  const F = Foot, P = F.ped; F.state = 'down'; F.downT = 0; F.air = true; F.vy = 3.4; F.vx = (d.vx || 0) * 0.8 + (Math.random() - 0.5); F.vz = (d.vz || 0) * 0.8 + (Math.random() - 0.5);
+  const F = Foot, P = F.ped; Grap.cut(); F.state = 'down'; F.downT = 0; F.air = true; F.vy = 3.4; F.vx = (d.vx || 0) * 0.8 + (Math.random() - 0.5); F.vz = (d.vz || 0) * 0.8 + (Math.random() - 0.5);
   P.air = true; P.t = 0; P.tilt = 0; P.spin = (Math.random() < 0.5 ? -1 : 1) * 5.5; F.hitCool = 4;
   Snd.crash(9); Cam.shake = Math.max(Cam.shake, 1.2);
   Vit.hurt(why ? 14 : 22 + Math.hypot(d.vx || 0, d.vz || 0) * 1.3, why || 'Hit by a car');
@@ -171,6 +172,8 @@ Foot.step = function (dt) {
     }
     F.speed = 0; Foot.sync(dt, 0); return;
   }
+  /* on the grappling hook's rope: a pendulum with a winch (07_grap.js) */
+  if (Grap.on) { Grap.step(dt, I, frozen); Foot.sync(dt, F.speed); return; }
   /* walking */
   const s = Math.sin(F.yaw), c = Math.cos(F.yaw);
   let mx = s * I.f - c * I.r, mz = c * I.f + s * I.r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
@@ -226,7 +229,7 @@ Foot.sync = function (dt, sp) {
     else if (F.tp && Talk.on) F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 6);
     P.yaw = F.body; P.v += (sp - P.v) * Math.min(1, dt * 10);
     P.ph += TAU * P.v / pedCyc(P.v, P.app) * dt;
-    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.state = sp > 0.25 ? 'walk' : 'stand'; if (P.wave > 0) P.wave -= dt;
+    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.hook = Grap.on || Grap.fly ? Grap.armAim(P) : null; P.state = sp > 0.25 ? 'walk' : 'stand'; if (P.wave > 0) P.wave -= dt;
   } else { P.yaw = F.body; P.state = F.state; P.jump = false; }
   if (P.state === 'stand' && !P.wave) P.phone = false;
 };

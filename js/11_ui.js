@@ -492,6 +492,7 @@ function onKey(code) {
   if (Drag.on) { if (code === 'KeyR') { Drag.again(); return; } if (/^(KeyE|Enter|KeyF|KeyG|KeyM|KeyQ|KeyH)$/.test(code)) return; }
   if (Rally.on) { if (code === 'KeyR') { Rally.reset(); return; } if (/^(KeyE|Enter|KeyF|KeyG|KeyM|KeyQ|KeyH)$/.test(code)) return; }
   if (Heist.key(code)) return;
+  if (Grap.key(code)) return;   /* the grappling hook (07_grap.js) */
   if (Para.key(code)) return;   /* skydiving, the drop zone (08_sky.js) */
   if (Surf.key(code)) return;
   if (Dunes.key(code)) return;
