@@ -188,7 +188,7 @@ function updatePeds(dt) {
   if (!Peds.ready) return;
   const c = car, f = pedFocus(), setting = save.set.peds || 'high';
   Peds.hitCool -= dt; Peds.dt = dt;
-  const want = Math.min(Peds.cap - 4, Math.round((Q.ped || 50) * (setting === 'off' ? 0 : setting === 'low' ? 0.4 : 1) * Biome.atm.peds));
+  const want = Zom.on ? 0 : Math.min(Peds.cap - 4, Math.round((Q.ped || 50) * (setting === 'off' ? 0 : setting === 'low' ? 0.4 : 1) * Biome.atm.peds));
   Peds.spawnT -= dt;
   if (Peds.list.length < want && Peds.spawnT <= 0) { for (let k = 0; k < 2 && Peds.list.length < want; k++) pedSpawn(false); Peds.spawnT = 0.12; }
   if (Peds.list.length > want) pedTrim(want);
@@ -331,6 +331,7 @@ function writePeds(time) {
   }
   if (av) pedPose(Foot.ped, time, dt, !Foot.tp, false);
   Beach.pose(time, dt);   /* the people on the beaches */
+  Zom.pose(time, dt);   /* and on a zombie night, the dead (14_zom.js) */
   for (const h of HU.live) if (h.seen !== HU.frame) { Human.dispose(h); h.dead = true; HU.live.delete(h); }   /* whoever was not drawn this frame has left */
 }
 /* one leg of the walk at phase f (0 = heel strike): the ankle is carried back along the ground through stance (so the foot is planted, not sliding), peels off heel first,
@@ -457,6 +458,9 @@ function pedPose(p, time, dt, hideHead, far) {
   }
   /* on a grappling rope: the hooking arm reaches up along it; reeling, both hands are on it; swinging, the other arm balances */
   if (p.hook) { const H = p.hook; aR = clamp(Math.PI / 2 + H.ang, 0.2, 3.4); eR = 0.1; spread = clamp(0.12 + Math.abs(H.lat) * 0.8, 0.1, 0.9); if (H.reel) { aL = aR - 0.18; eL = 0.4; } else { aL = 0.95; eL = 1.05; } eyL = eyR = 0; }
+  /* a zombie: arms out, head lolling, lurching (14_zom.js) */
+  if (p.zom) { const o = _zo; o.aL = aL; o.aR = aR; o.eL = eL; o.eR = eR; o.spread = spread; o.wrL = wrL; o.wrR = wrR; o.lean = lean; o.hroll = hroll; o.nod = nod; o.gyaw = gyaw; zomPose(p, time, sd, sp1, o);
+    aL = o.aL; aR = o.aR; eL = o.eL; eR = o.eR; spread = o.spread; wrL = o.wrL; wrR = o.wrR; lean = o.lean; hroll = o.hroll; nod = o.nod; gyaw = o.gyaw; eyL = eyR = 0; if (p.kind === 'walker') { thR *= 0.55; toR -= 0.25; } }
   /* landing: the knees and hips give under the impact and straighten again */
   if (p.land > 0.01 && !p.jump) { const c = clamp(p.land * 3.2, 0, 0.75); thL += c * 0.55; thR += c * 0.55; bnL += c * 1.1; bnR += c * 1.1; lean += c * 0.35; if (yHipG > 0) yHipG -= c * 0.17; }
   if (p.wave > 0) { aR = 2.75; eR = 0.35 + 0.5 * Math.sin(time * 10); eyR = 0; spread = 0.2; }
