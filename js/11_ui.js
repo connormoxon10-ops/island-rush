@@ -521,6 +521,7 @@ function bindInput() {
   const game = (c) => /^(Arrow|Space|Tab|Key[WASDCEMRTBPFVGQXZHKU]|Shift|Digit[1-9]|Escape|Enter)/.test(c);
   window.addEventListener('keydown', (e) => {
     const tg = e.target && e.target.tagName; if ((tg === 'INPUT' || tg === 'TEXTAREA') && e.code !== 'Escape') return;
+    if (Gate.lock) { if (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Shift|Control|Alt|Meta|CapsLock|Tab)/.test(e.code)) return; e.preventDefault(); if (!e.repeat) Gate.key(e.code); return; }   /* the password lock takes every key (11_gate.js) */
     if (Bust.on) { e.preventDefault(); if (!e.repeat) Bust.key(e.code); return; }
     if (App.mode === 'wk') { if (/^(Arrow|Space|Tab|Key|Digit|Backspace|Delete|Comma|Period|Shift)/.test(e.code) && (!(e.ctrlKey || e.metaKey) || /^Key[ZY]$/.test(e.code))) e.preventDefault(); } else if (game(e.code)) e.preventDefault(); if (e.repeat) return; Keys[e.code] = true; onKey(e.code);
   });
