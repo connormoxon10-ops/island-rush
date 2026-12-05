@@ -82,7 +82,7 @@ Fly.dropFoot = function (P, side) {
 };
 Fly.exit = function () {
   const P = Fly.p; if (!Fly.on || !P || P.st !== 'flying') return;
-  if (!P.gnd && (P.agl || 0) > PARA.BAIL) { Para.bail(P); return; }   /* high enough: jump, with a parachute (08_sky.js) */
+  if (!P.gnd && (P.agl || 0) > PARA.BAIL) { Para.bail(P); return; }   /* high enough: jump, with a parachute (08_para.js) */
   if (!P.gnd || P.speed > 3.5) { UI.toast(P.gnd ? 'Land and stop before getting out' : 'Too low to jump · climb above ' + PARA.BAIL + ' m or land', 'bad'); return; }
   Fly.leave(P); Fly.dropFoot(P); syncPl(); UI.flyMode(false); UI.footMode(true); Snd.door(); UI.toast('On foot · F to climb back in', 'info');
 };

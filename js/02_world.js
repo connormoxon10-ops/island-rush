@@ -82,6 +82,7 @@ function terrainNoRoad(x, z) {
   if (Air.s) h = Air.flat(x, z, h);
   if (Track.s) h = Track.flat(x, z, h);
   if (Dock.s) h = Dock.flat(x, z, h);
+  if (Park.s) h = Park.flat(x, z, h);
   return Dunes.s ? Dunes.shape(x, z, h) : h;   /* the Dune Dash dunes */
 }
 
@@ -272,6 +273,7 @@ function genWorld() {
   for (let i = L0; i < links.length; i++) { const l = links[i], r = makeHighway(l.a, l.b, i); l.road = r.id; l.len = r.len; }
   towns.forEach((T) => { if (T.isle === 2) makeTownStreets(T); });
   Bridge.plan();   /* the Solana Gateway between them (07_bridge.js) */
+  Park.pick(); Park.spur();   /* the Solana Fun Park and its road (08_park.js) */
   buildHash();
 }
 
