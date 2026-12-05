@@ -5,9 +5,11 @@
    Pl is the "player anchor": the car while driving, the walker on foot. Streaming, the minimap, GPS and pedestrians follow Pl. */
 const Pl = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
 const Foot = { on: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, body: 0, speed: 0, air: false, ph: 0, fovAdd: 0, bobPh: 0, stepD: 0, dip: 0, state: 'walk', downT: 0, hitCool: 0, tp: false, prevView: 0, target: null, carNear: false, ped: null, t: 0, idleT: 0, locked: false, camD: 3.4 };
+const FOOT_ACC = 11, FOOT_DEC = 20;   /* m/s² building speed, and braking or turning */
 const FR = 0.36, _fg = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 function syncPl() {
-  if (Foot.on) { Pl.x = Foot.x; Pl.y = Foot.y; Pl.z = Foot.z; Pl.yaw = Foot.yaw; Pl.speed = Foot.speed; }
+  if (Para.on && Para.p) { const P = Para.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yaw; Pl.speed = P.speed || 0; }
+  else if (Foot.on) { Pl.x = Foot.x; Pl.y = Foot.y; Pl.z = Foot.z; Pl.yaw = Foot.yaw; Pl.speed = Foot.speed; }
   else if (Boat.on && Boat.p) { const P = Boat.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yaw; Pl.speed = P.speed || 0; }
   else if (Fly.on && Fly.p) { const P = Fly.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yawH || 0; Pl.speed = P.speed || 0; }
   else { Pl.x = car.x; Pl.y = car.y; Pl.z = car.z; Pl.yaw = car.yaw; Pl.speed = car.speed; }
@@ -34,6 +36,7 @@ function footInput() {
     if (Pad.menu) break;   /* a panel or the phone is up: 11_pad.js has the buttons */
     const up = bv(12) > 0.5; if (up && !padPrev[12]) onKey('KeyF'); padPrev[12] = up;
     const pu = bv(2) > 0.5; if (pu && !padPrev[2]) Fight.punch(); padPrev[2] = pu;
+    const rt = bv(7) > 0.5; if (rt && !padPrev[7]) onKey('KeyB'); padPrev[7] = rt; Grap.padHeld = rt;   /* RT: the grappling hook, held to reel */
     for (const [i, code] of [[3, 'KeyE'], [9, 'Escape'], [8, 'KeyM'], [13, 'KeyC'], [14, 'KeyO'], [15, 'KeyX'], [4, 'KeyZ']]) { const on = bv(i) > 0.5; if (on && !padPrev[i]) onKey(code); padPrev[i] = on; }   /* Y talk / use / go in, Start menu, Back map, D-pad down camera, left phone, right kick, LB heavy punch */
     break;
   }
@@ -96,12 +99,12 @@ Foot.exit = function () {
   if (!pos) { UI.toast('No room to get out here', 'bad'); return; }
   if (!Foot.ped) Foot.ped = footNewPed(); Foot.ped.app = footApp();
   Foot.on = true; Foot.x = pos.x; Foot.z = pos.z; groundAt(pos.x, pos.z, _fg); Foot.y = _fg.h; Foot.vx = Foot.vz = Foot.vy = 0; Foot.air = false; Foot.state = 'walk'; Foot.speed = 0; Foot.dip = 0; Foot.hitCool = 1;
-  Foot.prevView = Cam.view; Foot.tp = Cam.view === 2; Foot.yaw = Foot.tp && pos.side !== 0 ? c.yaw : c.yaw + (pos.side < 0 ? -1.05 : 1.05); Foot.body = Foot.yaw; Foot.pitch = 0; Foot.camD = 3.4;
+  Foot.prevView = Cam.view; Foot.tp = Cam.view === 2; Foot.yaw = Foot.tp && pos.side !== 0 ? c.yaw : c.yaw + (pos.side < 0 ? -1.05 : 1.05); Foot.body = Foot.yaw; Foot.dir = Foot.body; Foot.mv = 0; Foot.pitch = 0; Foot.camD = 3.4;
   c.thr = c.brk = 0; c.hand = 1; c.nit = false; c.steerIn = 0; Cam.lookYaw = Cam.lookPitch = 0;
-  Snd.door(); syncPl(); UI.footMode(true); UI.toast(TouchIn.on ? 'On foot · CAR to get back in · PUNCH to fight' : 'On foot · F car · Q punch', 'info');
+  Snd.door(); syncPl(); UI.footMode(true); UI.toast(TouchIn.on ? 'On foot · CAR to get back in · PUNCH to fight' : 'On foot · F car · Q punch · B grappling hook', 'info');
 };
 Foot.board = function (silent) {
-  if (!Foot.on) return; if (!silent && Foot.state !== 'walk') return;   /* not while you are still rolling on the ground */
+  if (!Foot.on) return; Grap.cut(); if (!silent && Foot.state !== 'walk') return;   /* not while you are still rolling on the ground */
   Moto.fallen = 0; Vit.bailT = 0; Foot.tpWas = null; if (Talk.on) Talk.close(true);
   Fight.reset(); Foot.on = false; Foot.state = 'walk'; try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* ignore */ }
   Cam.chaseYaw = car.yaw; Cam.ch = car.y + 2; Cam.lookYaw = Cam.lookPitch = 0; Cam.fov = save.set.fov; Foot.fovAdd = 0;
@@ -137,7 +140,7 @@ function footRag(R) {
 }
 Foot.rag = function () { const P = Foot.ped, h = P && P.hu; return h && h.rag && !h.dead ? h.rag : null; };
 Foot.knock = function (d, why) {
-  const F = Foot, P = F.ped; F.state = 'down'; F.downT = 0; F.air = true; F.vy = 3.4; F.vx = (d.vx || 0) * 0.8 + (Math.random() - 0.5); F.vz = (d.vz || 0) * 0.8 + (Math.random() - 0.5);
+  const F = Foot, P = F.ped; Grap.cut(); F.state = 'down'; F.downT = 0; F.air = true; F.vy = 3.4; F.vx = (d.vx || 0) * 0.8 + (Math.random() - 0.5); F.vz = (d.vz || 0) * 0.8 + (Math.random() - 0.5);
   P.air = true; P.t = 0; P.tilt = 0; P.spin = (Math.random() < 0.5 ? -1 : 1) * 5.5; F.hitCool = 4;
   Snd.crash(9); Cam.shake = Math.max(Cam.shake, 1.2);
   Vit.hurt(why ? 14 : 22 + Math.hypot(d.vx || 0, d.vz || 0) * 1.3, why || 'Hit by a car');
@@ -169,15 +172,25 @@ Foot.step = function (dt) {
     }
     F.speed = 0; Foot.sync(dt, 0); return;
   }
+  /* on the grappling hook's rope: a pendulum with a winch (07_grap.js) */
+  if (Grap.on) { Grap.step(dt, I, frozen); Foot.sync(dt, F.speed); return; }
   /* walking */
   const s = Math.sin(F.yaw), c = Math.cos(F.yaw);
   let mx = s * I.f - c * I.r, mz = c * I.f + s * I.r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   const run = I.run && I.f > -0.2 && ml > 0.1, vmax = (run ? 5.6 * intRunK() : 2.4) * (I.f < -0.3 && !I.r ? 0.6 : 1);
-  const acc = F.air ? 1.6 : 10; F.vx += (mx * vmax - F.vx) * Math.min(1, dt * acc); F.vz += (mz * vmax - F.vz) * Math.min(1, dt * acc);
+  /* velocity moves toward where you are steering at a steady rate (as in GDQuest's 3D platformer controller): quicker to brake and turn than to
+     build speed, barely steerable in the air, and below a walking pace with nothing held you simply stop. A start, a stop or a cut takes a
+     believable moment instead of snapping. The body faces where you are heading (Foot.sync) */
+  { const tx = mx * vmax, tz = mz * vmax, dvx = tx - F.vx, dvz = tz - F.vz, dl = Math.hypot(dvx, dvz), up = Math.hypot(tx, tz) > Math.hypot(F.vx, F.vz) + 0.05 && tx * F.vx + tz * F.vz >= 0;
+    const acc = F.air ? 2.2 : up ? FOOT_ACC : FOOT_DEC, st = acc * dt;
+    if (dl <= st) { F.vx = tx; F.vz = tz; } else { F.vx += dvx / dl * st; F.vz += dvz / dl * st; }
+    if (!F.air && ml < 0.05 && Math.hypot(F.vx, F.vz) < 0.6) F.vx = F.vz = 0;
+    F.mv = ml; if (ml > 0.2) F.dir = Math.atan2(mx, mz); }
   const sp = Math.hypot(F.vx, F.vz), dist = sp * dt, n = Math.max(1, Math.ceil(dist / 0.22)), hx = F.vx * dt / n, hz = F.vz * dt / n;
   for (let i = 0; i < n; i++) {
-    let nx = F.x + hx; groundAt(nx, F.z, _fg); if (!_fg.water && (F.air || _fg.h - F.y < 0.7)) F.x = nx; else F.vx *= 0.3;
-    let nz = F.z + hz; groundAt(F.x, nz, _fg); if (!_fg.water && (F.air || _fg.h - F.y < 0.7)) F.z = nz; else F.vz *= 0.3;
+    /* (you can't wade into the sea, but you can step off something high above it) */
+    let nx = F.x + hx; groundAt(nx, F.z, _fg); if ((!_fg.water || F.y - _fg.h > 3) && (F.air || _fg.h - F.y < 0.7)) F.x = nx; else F.vx *= 0.3;
+    let nz = F.z + hz; groundAt(F.x, nz, _fg); if ((!_fg.water || F.y - _fg.h > 3) && (F.air || _fg.h - F.y < 0.7)) F.z = nz; else F.vz *= 0.3;
     footResolve();
   }
   /* vertical */
@@ -189,12 +202,13 @@ Foot.step = function (dt) {
   }
   if (F.air) {
     F.vy -= 15 * dt; F.y += F.vy * dt;
-    if (F.vy <= 0 && F.y <= gh) { F.y = gh; F.air = false; const imp = -F.vy; F.dip = Math.min(0.22, 0.04 + imp * 0.02); F.vy = 0; if (imp > 2.5) Snd.foot(onRoad, 1.5 + imp * 0.1, true); if (imp > 9) Vit.hurt((imp - 9) * 7, 'A bad fall'); }
+    if (F.vy <= 0 && F.y <= gh && _fg.water) { const L = Para.shore(F.x, F.z); F.x = L.x; F.z = L.z; F.y = L.h; F.air = false; F.vy = F.vx = F.vz = 0; Snd.splash && Snd.splash(); UI.toast('Splash! You swim ashore', 'info'); }   /* a drop into the sea: you swim to the nearest shore */
+    else if (F.vy <= 0 && F.y <= gh) { F.y = gh; F.air = false; const imp = -F.vy; F.dip = Math.min(0.22, 0.04 + imp * 0.02); F.vy = 0; if (imp > 2.5) Snd.foot(onRoad, 1.5 + imp * 0.1, true); if (imp > 9) Vit.hurt((imp - 9) * 7, 'A bad fall'); }
   }
   F.dip *= Math.max(0, 1 - dt * 7);
+  /* falling off something high: a base jump, with the parachute on your back (08_sky.js) */
+  if (F.air && F.vy < -3 && F.y - gh > PARA.BASE && !frozen) { Para.fromFoot(); return; }
   F.speed = sp;
-  /* footsteps + gait */
-  if (!F.air && sp > 0.5) { F.stepD += sp * dt; const L = run ? 1.55 : 1.05; if (F.stepD > L) { F.stepD -= L; Snd.foot(onRoad, run ? 1.25 : 0.85, false, gh); } }
   /* knocked over by traffic */
   if (F.hitCool <= 0 && !Talk.on) for (const d of Dyn.list) {
     const dx = F.x - d.x, dz = F.z - d.z; if (dx * dx + dz * dz > 22 || d.v < 2.5) continue; const ds = Math.sin(d.yaw), dc = Math.cos(d.yaw);
@@ -202,6 +216,8 @@ Foot.step = function (dt) {
     if (hit) { F.knock(d); break; }
   }
   Foot.sync(dt, sp);
+  /* a footstep sounds as each foot lands in the gait (a contact every half cycle of the phase) */
+  if (F.state === 'walk') { const k = Math.floor(P.ph / Math.PI - 0.5); if (k !== F.stepK) { const was = F.stepK != null; F.stepK = k; if (was && !F.air && sp > 0.5) Snd.foot(onRoad, 0.85 + 0.4 * pedRunK(P.v), false, gh); } }
 };
 /* keep the visible body (pedestrian-rig) in step with the walker */
 Foot.sync = function (dt, sp) {
@@ -209,11 +225,11 @@ Foot.sync = function (dt, sp) {
   P.x = F.x; P.z = F.z; P.y = F.y + 0.04; P.pn = Fight.t >= 0 ? clamp(Fight.t / FIGHT_T, 0.001, 0.999) : 0; P.hand = Fight.hand;
   if (F.state === 'walk') {
     if (F.tp && Fight.t >= 0) F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 16);
-    else if (F.tp && sp > 0.3) F.body += angDiff(F.body, Math.atan2(F.vx, F.vz)) * Math.min(1, dt * 11); else if (!F.tp) F.body = F.yaw;
+    else if (F.tp && F.dir != null && (sp > 0.3 || F.mv > 0.2)) F.body += angDiff(F.body, F.dir) * Math.min(1, dt * 12); else if (!F.tp) F.body = F.yaw;
     else if (F.tp && Talk.on) F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 6);
     P.yaw = F.body; P.v += (sp - P.v) * Math.min(1, dt * 10);
     P.ph += TAU * P.v / pedCyc(P.v, P.app) * dt;
-    P.jump = F.air; P.state = sp > 0.25 ? 'walk' : 'stand'; if (P.wave > 0) P.wave -= dt;
+    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.hook = Grap.on || Grap.fly ? Grap.armAim(P) : null; P.state = sp > 0.25 ? 'walk' : 'stand'; if (P.wave > 0) P.wave -= dt;
   } else { P.yaw = F.body; P.state = F.state; P.jump = false; }
   if (P.state === 'stand' && !P.wave) P.phone = false;
 };
@@ -223,8 +239,11 @@ Foot.wave = function () { Foot.ped.wave = 2.2; };
 const _fc = new THREE.Vector3();
 Foot.camera = function (dt) {
   const F = Foot; if (!F.on || devOn('free')) return;
-  const sh = save.set.shake ? Cam.shake : 0, bobA = F.air ? 0 : Math.min(1, F.speed / 5) * (F.speed > 3.6 ? 0.055 : 0.03);
-  F.bobPh += F.speed * dt * (F.speed > 3.6 ? 2.3 : 3.2); const bob = Math.sin(F.bobPh * 2) * bobA * 0.6, sway = Math.cos(F.bobPh) * bobA * 0.3;
+  /* the head rides the gait: walking it is highest over the planted foot, running it is lowest at mid-stance and highest in the flight between
+     steps; it sways a little toward the planted foot */
+  const sh = save.set.shake ? Cam.shake : 0, gp = F.ped, gv = gp ? gp.v : 0, rk = sm01(pedRunK(gv)), gD = pedCyc(Math.max(gv, 0.5), gp && gp.app) / ((gp && gp.app && gp.app.s) || 1);
+  const phm = TAU * (lerp(0.62, pedRunFs(gD), rk) / 2 + 0.25), on = F.air || F.state !== 'walk' ? 0 : Math.min(1, gv / 1.2), gph = gp ? gp.ph : 0;
+  const bob = on * lerp(0.018, -0.032, rk) * Math.cos(2 * (gph - phm)), sway = on * 0.015 * Math.cos(gph - phm);
   const ps = F.ped; let eye = F.y + (F.state === 'walk' ? 1.64 : 0.5) - F.dip + bob;
   if (F.state === 'down' || F.state === 'rise') eye = F.y + 0.35 + (F.state === 'rise' ? Math.min(1.2, F.downT * 1.4) : 0);
   const talkLook = Talk.on && Talk.p ? Math.atan2(Talk.p.x - F.x, Talk.p.z - F.z) : null;

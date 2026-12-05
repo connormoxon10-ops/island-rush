@@ -1326,7 +1326,7 @@ function groundAt(x, z, o) {
     const pv = Track.paved(x, z); o.h = Track.s.H0 + (pv ? 0.07 : 0); o.mu = pv ? 1.0 : 0.74; o.rr = pv ? 0.014 : 0.05; o.rough = pv ? 0.012 : 0.22; o.road = pv; o.water = false; return;
   }
   let h = terrainHeight(x, z);
-  if (NR.seg >= 0 && segs[NR.seg].deck && NR.d <= NR.halfW + 3 && !Boat.on) { Bridge.ground(o); return; }   /* on the bridge deck (07_bridge.js): out to just past the parapets, so a car pressed against one keeps all four wheels on the deck */
+  if (NR.seg >= 0 && segs[NR.seg].deck && NR.d <= NR.halfW + (Foot.on || Para.on ? 0.45 : 3) && !Boat.on) { Bridge.ground(o); return; }   /* on the bridge deck (07_bridge.js): out to just past the parapets, so a car pressed against one keeps all four wheels on the deck */
   let mu = 0.72, rr = 0.045, rough = 0.35, road = false;
   if (NR.seg >= 0) {
     if (NR.d <= NR.halfW + 0.3) { road = true; h += 0.12 * (1 - sstep(NR.halfW - 0.3, NR.halfW + 0.3, NR.d)); mu = 1.0; rr = 0.015; rough = 0.02; }
@@ -9280,7 +9280,7 @@ Bridge.tick = function (dt) {
     const lim = BRIDGE.HW + 0.35, si = NR.seg, s = segs[si];
     if (NR.d > lim) {
       const l = Math.sqrt(s.dx * s.dx + s.dz * s.dz) || 1, tx = s.dx / l, tz = s.dz / l, nx = -tz, nz = tx, side = Math.sign((x - s.ax) * nx + (z - s.az) * nz) || 1, push = NR.d - lim;
-      if (Foot.on) { Foot.x -= nx * side * push; Foot.z -= nz * side * push; }
+      if (Foot.on) { if (!Foot.air) { Foot.x -= nx * side * push; Foot.z -= nz * side * push; } }   /* (on foot, a jump vaults it: a base jump, 08_para.js) */
       else { car.x -= nx * side * push; car.z -= nz * side * push; const vn = car.vx * nx + car.vz * nz; if (vn * side > 0) { car.vx -= nx * vn * 1.4; car.vz -= nz * vn * 1.4; if (Math.abs(vn) > 4) { Snd.ok && Snd.crash(Math.abs(vn) * 0.6); for (let k = 0; k < 6; k++) emit(Part.spark, car.x + nx * side * 1, car.y + 0.6, car.z + nz * side * 1, (Math.random() - 0.5) * 6 + car.vx * 0.3, Math.random() * 3, (Math.random() - 0.5) * 6 + car.vz * 0.3, 0.4, 0.12, 0, 1, 0.8, 0.4, 1, 9); } } }
     }
   }
@@ -10669,7 +10669,8 @@ Fly.dropFoot = function (P, side) {
 };
 Fly.exit = function () {
   const P = Fly.p; if (!Fly.on || !P || P.st !== 'flying') return;
-  if (!P.gnd || P.speed > 3.5) { UI.toast('Land and stop before getting out', 'bad'); return; }
+  if (!P.gnd && (P.agl || 0) > PARA.BAIL) { Para.bail(P); return; }   /* high enough: jump, with a parachute (08_sky.js) */
+  if (!P.gnd || P.speed > 3.5) { UI.toast(P.gnd ? 'Land and stop before getting out' : 'Too low to jump · climb above ' + PARA.BAIL + ' m or land', 'bad'); return; }
   Fly.leave(P); Fly.dropFoot(P); syncPl(); UI.flyMode(false); UI.footMode(true); Snd.door(); UI.toast('On foot · F to climb back in', 'info');
 };
 Fly.leave = function (P) {
@@ -11039,9 +11040,11 @@ Fly.overlay = function (g, w, h) {
    Pl is the "player anchor": the car while driving, the walker on foot. Streaming, the minimap, GPS and pedestrians follow Pl. */
 const Pl = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
 const Foot = { on: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, body: 0, speed: 0, air: false, ph: 0, fovAdd: 0, bobPh: 0, stepD: 0, dip: 0, state: 'walk', downT: 0, hitCool: 0, tp: false, prevView: 0, target: null, carNear: false, ped: null, t: 0, idleT: 0, locked: false, camD: 3.4 };
+const FOOT_ACC = 11, FOOT_DEC = 20;   /* m/s² building speed, and braking or turning */
 const FR = 0.36, _fg = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 function syncPl() {
-  if (Foot.on) { Pl.x = Foot.x; Pl.y = Foot.y; Pl.z = Foot.z; Pl.yaw = Foot.yaw; Pl.speed = Foot.speed; }
+  if (Para.on && Para.p) { const P = Para.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yaw; Pl.speed = P.speed || 0; }
+  else if (Foot.on) { Pl.x = Foot.x; Pl.y = Foot.y; Pl.z = Foot.z; Pl.yaw = Foot.yaw; Pl.speed = Foot.speed; }
   else if (Boat.on && Boat.p) { const P = Boat.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yaw; Pl.speed = P.speed || 0; }
   else if (Fly.on && Fly.p) { const P = Fly.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yawH || 0; Pl.speed = P.speed || 0; }
   else { Pl.x = car.x; Pl.y = car.y; Pl.z = car.z; Pl.yaw = car.yaw; Pl.speed = car.speed; }
@@ -11068,6 +11071,7 @@ function footInput() {
     if (Pad.menu) break;   /* a panel or the phone is up: 11_pad.js has the buttons */
     const up = bv(12) > 0.5; if (up && !padPrev[12]) onKey('KeyF'); padPrev[12] = up;
     const pu = bv(2) > 0.5; if (pu && !padPrev[2]) Fight.punch(); padPrev[2] = pu;
+    const rt = bv(7) > 0.5; if (rt && !padPrev[7]) onKey('KeyB'); padPrev[7] = rt; Grap.padHeld = rt;   /* RT: the grappling hook, held to reel */
     for (const [i, code] of [[3, 'KeyE'], [9, 'Escape'], [8, 'KeyM'], [13, 'KeyC'], [14, 'KeyO'], [15, 'KeyX'], [4, 'KeyZ']]) { const on = bv(i) > 0.5; if (on && !padPrev[i]) onKey(code); padPrev[i] = on; }   /* Y talk / use / go in, Start menu, Back map, D-pad down camera, left phone, right kick, LB heavy punch */
     break;
   }
@@ -11130,12 +11134,12 @@ Foot.exit = function () {
   if (!pos) { UI.toast('No room to get out here', 'bad'); return; }
   if (!Foot.ped) Foot.ped = footNewPed(); Foot.ped.app = footApp();
   Foot.on = true; Foot.x = pos.x; Foot.z = pos.z; groundAt(pos.x, pos.z, _fg); Foot.y = _fg.h; Foot.vx = Foot.vz = Foot.vy = 0; Foot.air = false; Foot.state = 'walk'; Foot.speed = 0; Foot.dip = 0; Foot.hitCool = 1;
-  Foot.prevView = Cam.view; Foot.tp = Cam.view === 2; Foot.yaw = Foot.tp && pos.side !== 0 ? c.yaw : c.yaw + (pos.side < 0 ? -1.05 : 1.05); Foot.body = Foot.yaw; Foot.pitch = 0; Foot.camD = 3.4;
+  Foot.prevView = Cam.view; Foot.tp = Cam.view === 2; Foot.yaw = Foot.tp && pos.side !== 0 ? c.yaw : c.yaw + (pos.side < 0 ? -1.05 : 1.05); Foot.body = Foot.yaw; Foot.dir = Foot.body; Foot.mv = 0; Foot.pitch = 0; Foot.camD = 3.4;
   c.thr = c.brk = 0; c.hand = 1; c.nit = false; c.steerIn = 0; Cam.lookYaw = Cam.lookPitch = 0;
-  Snd.door(); syncPl(); UI.footMode(true); UI.toast(TouchIn.on ? 'On foot · CAR to get back in · PUNCH to fight' : 'On foot · F car · Q punch', 'info');
+  Snd.door(); syncPl(); UI.footMode(true); UI.toast(TouchIn.on ? 'On foot · CAR to get back in · PUNCH to fight' : 'On foot · F car · Q punch · B grappling hook', 'info');
 };
 Foot.board = function (silent) {
-  if (!Foot.on) return; if (!silent && Foot.state !== 'walk') return;   /* not while you are still rolling on the ground */
+  if (!Foot.on) return; Grap.cut(); if (!silent && Foot.state !== 'walk') return;   /* not while you are still rolling on the ground */
   Moto.fallen = 0; Vit.bailT = 0; Foot.tpWas = null; if (Talk.on) Talk.close(true);
   Fight.reset(); Foot.on = false; Foot.state = 'walk'; try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* ignore */ }
   Cam.chaseYaw = car.yaw; Cam.ch = car.y + 2; Cam.lookYaw = Cam.lookPitch = 0; Cam.fov = save.set.fov; Foot.fovAdd = 0;
@@ -11171,7 +11175,7 @@ function footRag(R) {
 }
 Foot.rag = function () { const P = Foot.ped, h = P && P.hu; return h && h.rag && !h.dead ? h.rag : null; };
 Foot.knock = function (d, why) {
-  const F = Foot, P = F.ped; F.state = 'down'; F.downT = 0; F.air = true; F.vy = 3.4; F.vx = (d.vx || 0) * 0.8 + (Math.random() - 0.5); F.vz = (d.vz || 0) * 0.8 + (Math.random() - 0.5);
+  const F = Foot, P = F.ped; Grap.cut(); F.state = 'down'; F.downT = 0; F.air = true; F.vy = 3.4; F.vx = (d.vx || 0) * 0.8 + (Math.random() - 0.5); F.vz = (d.vz || 0) * 0.8 + (Math.random() - 0.5);
   P.air = true; P.t = 0; P.tilt = 0; P.spin = (Math.random() < 0.5 ? -1 : 1) * 5.5; F.hitCool = 4;
   Snd.crash(9); Cam.shake = Math.max(Cam.shake, 1.2);
   Vit.hurt(why ? 14 : 22 + Math.hypot(d.vx || 0, d.vz || 0) * 1.3, why || 'Hit by a car');
@@ -11203,15 +11207,25 @@ Foot.step = function (dt) {
     }
     F.speed = 0; Foot.sync(dt, 0); return;
   }
+  /* on the grappling hook's rope: a pendulum with a winch (07_grap.js) */
+  if (Grap.on) { Grap.step(dt, I, frozen); Foot.sync(dt, F.speed); return; }
   /* walking */
   const s = Math.sin(F.yaw), c = Math.cos(F.yaw);
   let mx = s * I.f - c * I.r, mz = c * I.f + s * I.r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   const run = I.run && I.f > -0.2 && ml > 0.1, vmax = (run ? 5.6 * intRunK() : 2.4) * (I.f < -0.3 && !I.r ? 0.6 : 1);
-  const acc = F.air ? 1.6 : 10; F.vx += (mx * vmax - F.vx) * Math.min(1, dt * acc); F.vz += (mz * vmax - F.vz) * Math.min(1, dt * acc);
+  /* velocity moves toward where you are steering at a steady rate (as in GDQuest's 3D platformer controller): quicker to brake and turn than to
+     build speed, barely steerable in the air, and below a walking pace with nothing held you simply stop. A start, a stop or a cut takes a
+     believable moment instead of snapping. The body faces where you are heading (Foot.sync) */
+  { const tx = mx * vmax, tz = mz * vmax, dvx = tx - F.vx, dvz = tz - F.vz, dl = Math.hypot(dvx, dvz), up = Math.hypot(tx, tz) > Math.hypot(F.vx, F.vz) + 0.05 && tx * F.vx + tz * F.vz >= 0;
+    const acc = F.air ? 2.2 : up ? FOOT_ACC : FOOT_DEC, st = acc * dt;
+    if (dl <= st) { F.vx = tx; F.vz = tz; } else { F.vx += dvx / dl * st; F.vz += dvz / dl * st; }
+    if (!F.air && ml < 0.05 && Math.hypot(F.vx, F.vz) < 0.6) F.vx = F.vz = 0;
+    F.mv = ml; if (ml > 0.2) F.dir = Math.atan2(mx, mz); }
   const sp = Math.hypot(F.vx, F.vz), dist = sp * dt, n = Math.max(1, Math.ceil(dist / 0.22)), hx = F.vx * dt / n, hz = F.vz * dt / n;
   for (let i = 0; i < n; i++) {
-    let nx = F.x + hx; groundAt(nx, F.z, _fg); if (!_fg.water && (F.air || _fg.h - F.y < 0.7)) F.x = nx; else F.vx *= 0.3;
-    let nz = F.z + hz; groundAt(F.x, nz, _fg); if (!_fg.water && (F.air || _fg.h - F.y < 0.7)) F.z = nz; else F.vz *= 0.3;
+    /* (you can't wade into the sea, but you can step off something high above it) */
+    let nx = F.x + hx; groundAt(nx, F.z, _fg); if ((!_fg.water || F.y - _fg.h > 3) && (F.air || _fg.h - F.y < 0.7)) F.x = nx; else F.vx *= 0.3;
+    let nz = F.z + hz; groundAt(F.x, nz, _fg); if ((!_fg.water || F.y - _fg.h > 3) && (F.air || _fg.h - F.y < 0.7)) F.z = nz; else F.vz *= 0.3;
     footResolve();
   }
   /* vertical */
@@ -11223,12 +11237,13 @@ Foot.step = function (dt) {
   }
   if (F.air) {
     F.vy -= 15 * dt; F.y += F.vy * dt;
-    if (F.vy <= 0 && F.y <= gh) { F.y = gh; F.air = false; const imp = -F.vy; F.dip = Math.min(0.22, 0.04 + imp * 0.02); F.vy = 0; if (imp > 2.5) Snd.foot(onRoad, 1.5 + imp * 0.1, true); if (imp > 9) Vit.hurt((imp - 9) * 7, 'A bad fall'); }
+    if (F.vy <= 0 && F.y <= gh && _fg.water) { const L = Para.shore(F.x, F.z); F.x = L.x; F.z = L.z; F.y = L.h; F.air = false; F.vy = F.vx = F.vz = 0; Snd.splash && Snd.splash(); UI.toast('Splash! You swim ashore', 'info'); }   /* a drop into the sea: you swim to the nearest shore */
+    else if (F.vy <= 0 && F.y <= gh) { F.y = gh; F.air = false; const imp = -F.vy; F.dip = Math.min(0.22, 0.04 + imp * 0.02); F.vy = 0; if (imp > 2.5) Snd.foot(onRoad, 1.5 + imp * 0.1, true); if (imp > 9) Vit.hurt((imp - 9) * 7, 'A bad fall'); }
   }
   F.dip *= Math.max(0, 1 - dt * 7);
+  /* falling off something high: a base jump, with the parachute on your back (08_sky.js) */
+  if (F.air && F.vy < -3 && F.y - gh > PARA.BASE && !frozen) { Para.fromFoot(); return; }
   F.speed = sp;
-  /* footsteps + gait */
-  if (!F.air && sp > 0.5) { F.stepD += sp * dt; const L = run ? 1.55 : 1.05; if (F.stepD > L) { F.stepD -= L; Snd.foot(onRoad, run ? 1.25 : 0.85, false, gh); } }
   /* knocked over by traffic */
   if (F.hitCool <= 0 && !Talk.on) for (const d of Dyn.list) {
     const dx = F.x - d.x, dz = F.z - d.z; if (dx * dx + dz * dz > 22 || d.v < 2.5) continue; const ds = Math.sin(d.yaw), dc = Math.cos(d.yaw);
@@ -11236,6 +11251,8 @@ Foot.step = function (dt) {
     if (hit) { F.knock(d); break; }
   }
   Foot.sync(dt, sp);
+  /* a footstep sounds as each foot lands in the gait (a contact every half cycle of the phase) */
+  if (F.state === 'walk') { const k = Math.floor(P.ph / Math.PI - 0.5); if (k !== F.stepK) { const was = F.stepK != null; F.stepK = k; if (was && !F.air && sp > 0.5) Snd.foot(onRoad, 0.85 + 0.4 * pedRunK(P.v), false, gh); } }
 };
 /* keep the visible body (pedestrian-rig) in step with the walker */
 Foot.sync = function (dt, sp) {
@@ -11243,11 +11260,11 @@ Foot.sync = function (dt, sp) {
   P.x = F.x; P.z = F.z; P.y = F.y + 0.04; P.pn = Fight.t >= 0 ? clamp(Fight.t / FIGHT_T, 0.001, 0.999) : 0; P.hand = Fight.hand;
   if (F.state === 'walk') {
     if (F.tp && Fight.t >= 0) F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 16);
-    else if (F.tp && sp > 0.3) F.body += angDiff(F.body, Math.atan2(F.vx, F.vz)) * Math.min(1, dt * 11); else if (!F.tp) F.body = F.yaw;
+    else if (F.tp && F.dir != null && (sp > 0.3 || F.mv > 0.2)) F.body += angDiff(F.body, F.dir) * Math.min(1, dt * 12); else if (!F.tp) F.body = F.yaw;
     else if (F.tp && Talk.on) F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 6);
     P.yaw = F.body; P.v += (sp - P.v) * Math.min(1, dt * 10);
     P.ph += TAU * P.v / pedCyc(P.v, P.app) * dt;
-    P.jump = F.air; P.state = sp > 0.25 ? 'walk' : 'stand'; if (P.wave > 0) P.wave -= dt;
+    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.hook = Grap.on || Grap.fly ? Grap.armAim(P) : null; P.state = sp > 0.25 ? 'walk' : 'stand'; if (P.wave > 0) P.wave -= dt;
   } else { P.yaw = F.body; P.state = F.state; P.jump = false; }
   if (P.state === 'stand' && !P.wave) P.phone = false;
 };
@@ -11257,8 +11274,11 @@ Foot.wave = function () { Foot.ped.wave = 2.2; };
 const _fc = new THREE.Vector3();
 Foot.camera = function (dt) {
   const F = Foot; if (!F.on || devOn('free')) return;
-  const sh = save.set.shake ? Cam.shake : 0, bobA = F.air ? 0 : Math.min(1, F.speed / 5) * (F.speed > 3.6 ? 0.055 : 0.03);
-  F.bobPh += F.speed * dt * (F.speed > 3.6 ? 2.3 : 3.2); const bob = Math.sin(F.bobPh * 2) * bobA * 0.6, sway = Math.cos(F.bobPh) * bobA * 0.3;
+  /* the head rides the gait: walking it is highest over the planted foot, running it is lowest at mid-stance and highest in the flight between
+     steps; it sways a little toward the planted foot */
+  const sh = save.set.shake ? Cam.shake : 0, gp = F.ped, gv = gp ? gp.v : 0, rk = sm01(pedRunK(gv)), gD = pedCyc(Math.max(gv, 0.5), gp && gp.app) / ((gp && gp.app && gp.app.s) || 1);
+  const phm = TAU * (lerp(0.62, pedRunFs(gD), rk) / 2 + 0.25), on = F.air || F.state !== 'walk' ? 0 : Math.min(1, gv / 1.2), gph = gp ? gp.ph : 0;
+  const bob = on * lerp(0.018, -0.032, rk) * Math.cos(2 * (gph - phm)), sway = on * 0.015 * Math.cos(gph - phm);
   const ps = F.ped; let eye = F.y + (F.state === 'walk' ? 1.64 : 0.5) - F.dip + bob;
   if (F.state === 'down' || F.state === 'rise') eye = F.y + 0.35 + (F.state === 'rise' ? Math.min(1.2, F.downT * 1.4) : 0);
   const talkLook = Talk.on && Talk.p ? Math.atan2(Talk.p.x - F.x, Talk.p.z - F.z) : null;
@@ -11284,6 +11304,163 @@ Foot.camera = function (dt) {
 
 /* ---------- mouse look, optional pointer lock ---------- */
 Foot.look = function (dx, dy) { Foot.yaw -= dx * 0.0042; Foot.pitch = clamp(Foot.pitch - dy * 0.0038, -1.35, 1.2); };
+
+/* ---- js/07_grap.js ---- */
+/* ================= THE GRAPPLING HOOK =================
+   On foot, B (gamepad RT, the HOOK button on a touch screen) fires a grappling hook at whatever the crosshair is on, up to 90 m away: a building,
+   a tree, a cliff or a vehicle. The crosshair turns green when there is something to grab in range.
+   Hold B and the winch reels you in (fast, a zip line up a tower); let go and the rope locks at its length and you swing on it as a pendulum:
+   W/S/A/D pump and steer the swing. Press B again to let go (you fly on with your speed), or Space to let go with a kick upward, which is how you
+   chain swings or fling yourself onto a roof. Reel all the way to a roof edge and you climb over it onto the roof.
+   Hook a car and it tows you: skiing on your shoes behind it, or reel in until you are hanging off its back.
+   The rope is real: it goes slack and sags when you are closer than its length, and pulls taut when you swing out. Slam into a wall too fast and it
+   hurts; let go high enough above the ground and you are base jumping (08_para.js).
+   The body: the hooking arm reaches up along the rope, the other balances, the legs swing with the airborne poses. */
+const GRAP = { RANGE: 90, HOOKV: 150, REEL: 20, PULL: 26, G: 12, AIRC: 4.5, SLAM: 12 };
+const Grap = { on: false, fly: null, a: null, L: 0, held: false, aim: null, aimT: 0, rope: null, hook: null, slackT: 0, reelS: 0, built: false, x: null };
+const _gv = new THREE.Vector3(), _gw = new THREE.Vector3(), _gd = new THREE.Vector3(), _gg = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
+
+Grap.build = function () {
+  if (Grap.built) return; Grap.built = true;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(20 * 3), 3));
+  Grap.rope = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x2a2018 })); Grap.rope.frustumCulled = false; Grap.rope.visible = false; scene.add(Grap.rope);
+  /* the hook: a steel shank and three curved prongs */
+  const hk = Grap.hook = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.8, roughness: 0.35 });
+  const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 8), steel); sh.rotation.x = Math.PI / 2; hk.add(sh);
+  for (let i = 0; i < 3; i++) { const pr = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 6, 10, Math.PI * 0.9), steel); pr.rotation.set(0, i * TAU / 3, 0); pr.rotateX(Math.PI / 2); pr.position.set(Math.cos(i * TAU / 3) * 0.06, Math.sin(i * TAU / 3) * 0.06, 0.15); hk.add(pr); }
+  hk.visible = false; scene.add(hk);
+  /* the crosshair */
+  const x = Grap.x = document.createElement('div'); x.id = 'grapX'; document.body.appendChild(x);
+  const st = document.createElement('style'); st.textContent = '#grapX{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid rgba(255,255,255,.55);border-radius:50%;pointer-events:none;z-index:8;display:none;transition:border-color .1s,transform .1s}#grapX::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(255,255,255,.8)}#grapX.ok{border-color:#3ddc84;transform:scale(1.15)}#grapX.ok::after{background:#3ddc84}#grapX.on{border-color:#ffc53d}body.foot #grapX.show{display:block}#tHook{display:none;right:calc(max(14px, env(safe-area-inset-right, 0px)) + 104px);bottom:276px;width:62px!important;height:62px!important;border-color:rgba(255,197,61,.75);color:#ffd36b}body.foot #tHook{display:grid}';
+  document.head.appendChild(st);
+  /* a HOOK button on the touch pad, held to reel */
+  const tp = document.getElementById('touch'); if (tp) { const b = document.createElement('button'); b.id = 'tHook'; b.type = 'button'; b.textContent = 'HOOK'; b.setAttribute('aria-label', 'Grappling hook'); tp.appendChild(b);
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); TouchIn.hook = 1; Grap.key('KeyB'); }); const up = () => { TouchIn.hook = 0; }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up); }
+};
+
+/* ---------- aiming: march the camera's ray out to the range and find the first thing it meets ---------- */
+Grap.cast = function () {
+  const F = Foot; camera.getWorldDirection(_gd); const ox = camera.position.x, oy = camera.position.y, oz = camera.position.z;
+  const back = Math.hypot(ox - F.x, oz - F.z), t1 = GRAP.RANGE + back; let prev = 0;
+  for (let t = 1.2; t <= t1; t += 0.9) {
+    const x = ox + _gd.x * t, y = oy + _gd.y * t, z = oz + _gd.z * t;
+    /* a vehicle */
+    const v = Grap.carAt(x, y, z); if (v) return Grap.hit(x, y, z, v, F);
+    /* buildings, trees, posts */
+    if (solidHit(x, y, z, 0)) { let a = prev, b = t; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (solidHit(ox + _gd.x * m, oy + _gd.y * m, oz + _gd.z * m, 0)) b = m; else a = m; }
+      solidHit(ox + _gd.x * b, oy + _gd.y * b, oz + _gd.z * b, 0); const o = SolidLast.o, H = Grap.hit(ox + _gd.x * a, oy + _gd.y * a, oz + _gd.z * a, null, F); if (H && o && o.length >= 6 && o[4] > H.y - 3) H.top = o[4]; return H; }
+    /* the ground (cliffs, hillsides) */
+    groundAt(x, z, _gg); if (y < _gg.h && !_gg.water) { let a = prev, b = t; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; groundAt(ox + _gd.x * m, oz + _gd.z * m, _gg); if (oy + _gd.y * m < _gg.h) b = m; else a = m; } return Grap.hit(ox + _gd.x * a, oy + _gd.y * a, oz + _gd.z * a, null, F); }
+    prev = t;
+  }
+  return null;
+};
+Grap.hit = function (x, y, z, v, F) { const d = Math.hypot(x - F.x, y - (F.y + 1.4), z - F.z); if (d > GRAP.RANGE || d < 2) return null; return { x, y, z, v, d }; };
+/* traffic and your own car: three circles along each, about a metre and a half tall */
+Grap.carAt = function (x, y, z) {
+  const test = (c, yaw) => { const s = Math.sin(yaw), co = Math.cos(yaw); if (y < c.y - 0.1 || y > c.y + 1.7) return false; for (let k = 0; k < 3; k++) { const qx = c.x + s * _cs[k], qz = c.z + co * _cs[k]; if ((x - qx) ** 2 + (z - qz) ** 2 < 1.15 * 1.15) return true; } return false; };
+  for (const d of Dyn.list) if (Math.abs(d.x - x) < 4 && Math.abs(d.z - z) < 4 && test(d, d.yaw)) return d;
+  if (Math.abs(car.x - x) < 4 && Math.abs(car.z - z) < 4 && test(car, car.yaw)) return car;
+  return null;
+};
+
+/* ---------- firing, holding on, letting go ---------- */
+Grap.key = function (code) {
+  if (code !== 'KeyB' && code !== 'Space') return false; if (!Foot.on || Foot.state !== 'walk' || Talk.on || App.mode !== 'play') return false;
+  Grap.build();
+  if (code === 'Space') { if (!Grap.on) return false; Grap.release(true); return true; }
+  if (Grap.on || Grap.fly) { Grap.release(false); return true; }
+  const T = Grap.cast(); if (!T) { UI.toast('Nothing to hook in range', 'info'); Snd.beep(330, 0.06); return true; }
+  const b = Foot.ped && Foot.ped.hu && Foot.ped.hu.b; if (b) b.handR.getWorldPosition(_gv); else _gv.set(Foot.x, Foot.y + 1.4, Foot.z);
+  Grap.fly = { x0: _gv.x, y0: _gv.y, z0: _gv.z, T, t: 0, dur: T.d / GRAP.HOOKV }; Grap.held = true; Snd.whoosh(); return true;
+};
+Grap.attach = function (T) {
+  const F = Foot; Grap.fly = null; Grap.on = true; Grap.slackT = 0;
+  Grap.a = { x: T.x, y: T.y, z: T.z, v: T.v || null };
+  if (T.v) { const s = Math.sin(T.v.yaw), c = Math.cos(T.v.yaw), dx = T.x - T.v.x, dz = T.z - T.v.z; Grap.a.lx = dx * c - dz * s; Grap.a.lz = dx * s + dz * c; Grap.a.ly = T.y - T.v.y; }
+  /* is it near the top of what it caught on (a roof edge you can climb over), or part way up a wall? */
+  else { Grap.a.top = T.top; Grap.a.edge = T.top != null && T.top - T.y < 3 && !solidHit(T.x, T.top + 1.2, T.z, 0.6); }
+  Grap.L = Math.min(GRAP.RANGE, Math.hypot(T.x - F.x, T.y - (F.y + 1.2), T.z - F.z)); F.vy = F.vy || 0;
+  if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.12, 0.35, 2600, 0, Snd.sfx); Snd.clank && Snd.clank();
+};
+Grap.release = function (kick) {
+  const F = Foot; if (Grap.fly) { Grap.fly = null; return; } if (!Grap.on) return; Grap.on = false; Grap.a = null;
+  if (kick) { F.vy = Math.max(F.vy, 0) + 5.5; F.air = true; Snd.foot(false, 1.4, true); }
+};
+Grap.cut = function () { Grap.on = false; Grap.fly = null; Grap.a = null; Grap.held = false; if (Grap.rope) Grap.rope.visible = false; if (Grap.hook) Grap.hook.visible = false; };
+
+/* the anchor this frame (a hooked vehicle carries it) */
+Grap.anchor = function () {
+  const A = Grap.a; if (A.v) { const v = A.v, s = Math.sin(v.yaw), c = Math.cos(v.yaw); A.x = v.x + A.lx * c + A.lz * s; A.z = v.z - A.lx * s + A.lz * c; A.y = v.y + A.ly; A.vx = v.vx != null ? v.vx : Math.sin(v.yaw) * (v.v || v.speed || 0); A.vz = v.vz != null ? v.vz : Math.cos(v.yaw) * (v.v || v.speed || 0); }
+  return A;
+};
+
+/* ---------- on the rope: a pendulum with a winch ---------- */
+Grap.step = function (dt, I, frozen) {
+  const F = Foot, A = Grap.anchor(), held = !frozen && (Keys.KeyB || TouchIn.hook || Grap.padHeld), G = GRAP.G;
+  /* where the rope pulls from: your hands, about 1.2 m up */
+  const px = F.x, py = F.y + 1.2, pz = F.z; let dx = A.x - px, dy = A.y - py, dz = A.z - pz, d = Math.hypot(dx, dy, dz) || 0.001; const ux = dx / d, uy = dy / d, uz = dz / d;
+  /* the winch: hold to reel in, pulling you along the rope */
+  if (held) { Grap.L = Math.max(1.2, Math.min(Grap.L, d) - GRAP.REEL * dt); const pull = GRAP.PULL * dt; F.vx += ux * pull; F.vy += uy * pull; F.vz += uz * pull; Grap.reelS = 1; } else Grap.reelS = 0;
+  /* gravity, and your legs pumping and steering the swing */
+  F.vy -= G * dt;
+  if (!frozen && (I.f || I.r)) { const s = Math.sin(F.yaw), c = Math.cos(F.yaw); F.vx += (s * I.f - c * I.r) * GRAP.AIRC * dt; F.vz += (c * I.f + s * I.r) * GRAP.AIRC * dt; }
+  /* move, then the rope: never longer than it is (it pulls you round the anchor), slack when shorter */
+  let nx = F.x + F.vx * dt, ny = F.y + F.vy * dt, nz = F.z + F.vz * dt;
+  dx = A.x - nx; dy = A.y - (ny + 1.2); dz = A.z - nz; d = Math.hypot(dx, dy, dz) || 0.001;
+  if (d > Grap.L) { const k = (d - Grap.L) / d; nx += dx * k; ny += dy * k; nz += dz * k; const rx = -dx / d, ry = -dy / d, rz = -dz / d, avx = A.vx || 0, avz = A.vz || 0, vr = (F.vx - avx) * rx + F.vy * ry + (F.vz - avz) * rz; if (vr > 0) { F.vx -= rx * vr; F.vy -= ry * vr; F.vz -= rz * vr; } Grap.slackT = 0; }
+  else Grap.slackT += dt;
+  /* walls and the ground */
+  const bx = nx, bz = nz; F.x = nx; F.z = nz; F.y = ny; footResolve();
+  const pushX = F.x - bx, pushZ = F.z - bz, pl = Math.hypot(pushX, pushZ);
+  if (pl > 1e-4) { const n1 = pushX / pl, n2 = pushZ / pl, vn = F.vx * n1 + F.vz * n2; if (vn < 0) { F.vx -= n1 * vn; F.vz -= n2 * vn; if (-vn > GRAP.SLAM && !held) {   /* (winching, you take the wall on your feet) */ Vit.hurt((-vn - GRAP.SLAM) * 4, 'Slammed into a wall'); Snd.crash(-vn * 0.6); Cam.shake = Math.max(Cam.shake, 0.8); } } }
+  groundAt(F.x, F.z, _gg); const gh = F.supp > _gg.h ? F.supp : _gg.h;
+  if (F.y <= gh) { const imp = -F.vy; F.y = gh; if (F.vy < 0) F.vy = 0; if (F.air && imp > 2.5) Snd.foot(_gg.road, 1.4, true); if (F.air && imp > 9) Vit.hurt((imp - 9) * 7, 'A bad fall'); F.air = false;
+    /* on the ground: dragged by a towing car you ski on your shoes; otherwise your feet grip */
+    const fr = A.v ? 0.6 : Grap.reelS ? 1.5 : 7, k = Math.exp(-fr * dt); F.vx *= k; F.vz *= k; } else F.air = true;
+  /* reeled right up to it: climb over the edge onto the roof, or let go at the top of a tree or pole */
+  const dd = Math.hypot(A.x - F.x, A.y - (F.y + 1.2), A.z - F.z);
+  if (held && dd < 1.9) { if (A.edge) {   /* a roof edge: hands over it, and you pull yourself up and over onto the roof */
+      const hl = Math.hypot(ux, uz) || 1, hx = ux / hl, hz = uz / hl; let ok = false;
+      for (const k of [1.2, 1.8, 2.6]) { const x = A.x + hx * k, z = A.z + hz * k; if (solidHit(x, A.top - 0.4, z, 0) && !solidHit(x, A.top + 1.0, z, 0.3)) { F.x = x; F.z = z; F.y = A.top; ok = true; break; } }
+      if (ok) { F.vx = hx * 1.5; F.vz = hz * 1.5; F.vy = 0; F.air = false; F.dip = 0.22; Snd.foot(false, 1.2, true); Grap.release(false); } else { F.vx *= 0.5; F.vy *= 0.5; F.vz *= 0.5; } }
+    else if (A.v) Grap.release(false); else { F.vx *= 0.5; F.vy *= 0.5; F.vz *= 0.5; } }   /* part way up a wall you hang there on a short rope */
+  /* slack on the ground for a while: the rope comes back */
+  else if (!F.air && Grap.slackT > 1.2 && !held) Grap.release(false);
+  F.speed = Math.hypot(F.vx, F.vz); F.dir = F.speed > 0.5 ? Math.atan2(F.vx, F.vz) : F.dir; F.mv = 0;
+  if (F.air && F.vy < -3 && !Grap.on) { /* falling free after letting go: the base jump check in Foot.step takes it from here */ }
+};
+
+/* ---------- each frame: the hook in flight, the crosshair, the rope ---------- */
+Grap.tick = function (dt) {
+  if (!Grap.built) { if (Foot.on) Grap.build(); else return; }
+  const F = Foot, on = Foot.on && F.state === 'walk' && !Talk.on && App.mode === 'play';
+  if (!on && (Grap.on || Grap.fly)) Grap.cut();
+  /* the crosshair: green when there is something to grab */
+  Grap.aimT -= dt; if (on && !Grap.on && Grap.aimT <= 0) { Grap.aimT = 0.1; Grap.aim = Grap.cast(); }
+  const x = Grap.x; x.classList.toggle('show', on); x.classList.toggle('ok', !!(on && !Grap.on && Grap.aim)); x.classList.toggle('on', Grap.on);
+  /* the hook flying out */
+  const fl = Grap.fly; if (fl) { fl.t += dt; const u = Math.min(1, fl.t / fl.dur), T = fl.T; if (T.v) { const s = Math.sin(T.v.yaw), c = Math.cos(T.v.yaw); void s; void c; }
+    fl.x = fl.x0 + (T.x - fl.x0) * u; fl.y = fl.y0 + (T.y - fl.y0) * u; fl.z = fl.z0 + (T.z - fl.z0) * u; if (u >= 1) Grap.attach(T); }
+  /* the reel's ratchet */
+  if (Snd.ok && Grap.on && Grap.reelS) Snd.loopSet('reel', 180 + 40 * Math.sin(App.time * 40), 0.03, 'square', 1200);
+  Grap.draw();
+};
+Grap.draw = function () {
+  const R = Grap.rope, H = Grap.hook; if (!R) return; const show = !!(Grap.on || Grap.fly) && Foot.on; R.visible = H.visible = show; if (!show) return;
+  const b = Foot.ped && Foot.ped.hu && Foot.ped.hu.b; if (b) b.handR.getWorldPosition(_gv); else _gv.set(Foot.x, Foot.y + 1.5, Foot.z);
+  const end = Grap.on ? Grap.anchor() : Grap.fly; const ex = end.x, ey = end.y, ez = end.z, d = Math.hypot(ex - _gv.x, ey - _gv.y, ez - _gv.z);
+  /* slack rope sags (a parabola that approximates the catenary for a rope a little longer than the gap) */
+  const sag = Grap.on ? Math.sqrt(Math.max(0, Grap.L * Grap.L - d * d)) * 0.45 : 0.15 * d / 10, A = R.geometry.attributes.position.array;
+  for (let i = 0; i < 20; i++) { const u = i / 19; A[i * 3] = _gv.x + (ex - _gv.x) * u; A[i * 3 + 1] = _gv.y + (ey - _gv.y) * u - sag * 4 * u * (1 - u); A[i * 3 + 2] = _gv.z + (ez - _gv.z) * u; }
+  R.geometry.attributes.position.needsUpdate = true;
+  H.position.set(ex, ey, ez); _gw.set(ex - _gv.x, ey - _gv.y, ez - _gv.z).normalize(); H.quaternion.setFromUnitVectors(_gd.set(0, 0, 1), _gw);
+};
+/* for the body: where the rope goes from the shoulders, in the body's own terms (Foot.sync hands it to the pose) */
+Grap.armAim = function (P) {
+  const A = Grap.on ? Grap.anchor() : Grap.fly; if (!A) return null; const dx = A.x - Foot.x, dy = A.y - (Foot.y + 1.45), dz = A.z - Foot.z, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
+  const fw = dx * s + dz * c, sd = dx * c - dz * s; return { ang: Math.atan2(dy, fw), lat: Math.atan2(sd, Math.hypot(fw, dy)), reel: !!Grap.reelS };
+};
 
 /* ---- js/07_home.js ---- */
 /* ================= HOME GARAGE: drive-in building, parked cars, valet swaps ================= */
@@ -12086,7 +12263,7 @@ function updatePeds(dt) {
   if (!Peds.ready) return;
   const c = car, f = pedFocus(), setting = save.set.peds || 'high';
   Peds.hitCool -= dt; Peds.dt = dt;
-  const want = Math.min(Peds.cap - 4, Math.round((Q.ped || 50) * (setting === 'off' ? 0 : setting === 'low' ? 0.4 : 1) * Biome.atm.peds));
+  const want = Zom.on ? 0 : Math.min(Peds.cap - 4, Math.round((Q.ped || 50) * (setting === 'off' ? 0 : setting === 'low' ? 0.4 : 1) * Biome.atm.peds));
   Peds.spawnT -= dt;
   if (Peds.list.length < want && Peds.spawnT <= 0) { for (let k = 0; k < 2 && Peds.list.length < want; k++) pedSpawn(false); Peds.spawnT = 0.12; }
   if (Peds.list.length > want) pedTrim(want);
@@ -12229,19 +12406,45 @@ function writePeds(time) {
   }
   if (av) pedPose(Foot.ped, time, dt, !Foot.tp, false);
   Beach.pose(time, dt);   /* the people on the beaches */
+  Zom.pose(time, dt);   /* and on a zombie night, the dead (14_zom.js) */
   for (const h of HU.live) if (h.seen !== HU.frame) { Human.dispose(h); h.dead = true; HU.live.delete(h); }   /* whoever was not drawn this frame has left */
 }
 /* one leg of the walk at phase f (0 = heel strike): the ankle is carried back along the ground through stance (so the foot is planted, not sliding), peels off heel first,
    swings forward clear of the ground, and the thigh and knee angles are solved to reach it from a hip joint at height hj. D = metres per full stride, rn = 0 walk .. 1 run */
 const _pl = { th: 0, bn: 0, pit: 0, top: 0 };
-/* metres covered per full gait cycle (two steps) at speed v: cadence rises with speed as well as stride, and old people take shorter steps */
-function pedCyc(v, a) { return (1.3 + Math.max(0, v - 1.4) * 0.42) * (a && a.old ? 0.82 : 1) * (a ? a.s || 1 : 1); }
+/* how much of a run the gait is at speed v: a walk up to 2.6 m/s, a full run from 3.6 */
+function pedRunK(v) { return clamp((v - 2.6) / 1.0, 0, 1); }
+/* metres covered per full gait cycle (two steps) at speed v: walking, cadence rises with speed as well as stride; running, the cadence is a runner's
+   (about 170 steps a minute at a jog, 185 at 5.6 m/s) and the stride makes up the rest. Old people take shorter steps */
+function pedCyc(v, a) { const w = 1.3 + Math.max(0, v - 1.4) * 0.6, r = v / (1.25 + 0.05 * v); return lerp(w, r, sm01(pedRunK(v))) * (a && a.old ? 0.82 : 1) * (a ? a.s || 1 : 1); }
+/* the share of a running cycle each foot is on the ground: about a third at a jog, a fifth at a sprint (a leg can only sweep so far under the hips) */
+function pedRunFs(D) { return clamp(0.78 / D, 0.22, 0.42); }
+/* a Catmull-Rom curve through five evenly spaced keys, for the running foot's swing */
+function pedSpl(K, w) { const t = clamp(w, 0, 1) * 4, i = Math.min(3, Math.floor(t)), u = t - i, p0 = K[Math.max(0, i - 1)], p1 = K[i], p2 = K[i + 1], p3 = K[Math.min(4, i + 2)];
+  return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u); }
+/* airborne poses: thigh L, knee L, thigh R, knee R, arm L, arm R, elbow L, elbow R, spread, lean, toes (rising, at the top, falling) */
+const _pjR = [1.15, 1.75, -0.35, 0.6, -0.5, 1.25, 0.8, 1.3, 0.2, 0.12, 0.35], _pjA = [0.9, 1.5, 0.45, 1.2, 0.3, 0.45, 0.7, 0.8, 0.7, 0.14, 0.2], _pjF = [0.45, 0.4, 0.25, 0.35, 0.25, 0.25, 0.45, 0.45, 0.95, 0.04, -0.1];
+const _rkx = new Float32Array(5), _rky = new Float32Array(5), _rkp = new Float32Array(5);
 /* D = metres per cycle in the leg's own (unscaled) space: the stance foot is carried back exactly that far times the stance fraction, so it does not slide */
 function pedLeg(f, D, rn, hj, o) {
-  const fs = lerp(0.62, 0.4, rn), S = D * fs, xF = 0.44 * S, xB = -0.56 * S; let x, y, pit;
+  const fs = 0.62, S = D * fs, xF = 0.44 * S, xB = -0.56 * S; let x, y, pit, gnd = f < fs;
   if (f < fs) { const u = f / fs, off = sm01(clamp((u - 0.62) / 0.38, 0, 1)); x = lerp(xF, xB, u); y = 0.076 + 0.085 * off; pit = -0.24 * (1 - sm01(clamp(u / 0.16, 0, 1))) + 0.62 * off; }
-  else { const w = (f - fs) / (1 - fs); x = lerp(xB, xF, sm01(w)); y = 0.076 + 0.085 * (1 - w) * (1 - w) + (0.07 + 0.16 * rn) * Math.sin(Math.PI * w); pit = lerp(0.62, -0.24, sm01(clamp(w * 1.25, 0, 1))); }
-  o.top = f < fs ? y + Math.sqrt(Math.max(0.01, 0.737 - x * x)) : 9;      /* the highest the hip can ride over this foot while it is on the ground */
+  else { const w = (f - fs) / (1 - fs); x = lerp(xB, xF, sm01(w)); y = 0.076 + 0.085 * (1 - w) * (1 - w) + 0.07 * Math.sin(Math.PI * w); pit = lerp(0.62, -0.24, sm01(clamp(w * 1.25, 0, 1))); }
+  if (rn > 0) {
+    /* the run: the foot lands just ahead of the hips and is swept back under them (planted), the heel peels up and the toes push off; then the heel
+       kicks up behind, the knee drives forward and high, the shin reaches out, and the foot is pulled back down to land. Harder runs kick higher */
+    const rs = pedRunFs(D), SR = D * rs, rF = Math.min(0.3, 0.4 * SR), rB = rF - SR, kk = clamp((D - 1.9) / 1.8, 0, 1), lift = lerp(0.2, 0.42, kk); let xr, yr, pr;
+    if (f < rs) { const u = f / rs, off = sm01(clamp((u - 0.45) / 0.55, 0, 1)); xr = lerp(rF, rB, u); yr = 0.076 + 0.09 * off; pr = -0.12 * (1 - sm01(clamp(u / 0.2, 0, 1))) + 0.75 * off; }
+    else {
+      const w = (f - rs) / (1 - rs);
+      _rkx[0] = rB; _rkx[1] = rB * 0.8 - 0.06; _rkx[2] = -0.02; _rkx[3] = rF + 0.1; _rkx[4] = rF;
+      _rky[0] = 0.166; _rky[1] = 0.166 + lift * 0.95; _rky[2] = 0.166 + lift; _rky[3] = 0.1 + lift * 0.45; _rky[4] = 0.076;
+      _rkp[0] = 0.75; _rkp[1] = 0.55; _rkp[2] = 0.15; _rkp[3] = -0.18; _rkp[4] = -0.12;
+      xr = pedSpl(_rkx, w); yr = Math.max(0.076, pedSpl(_rky, w)); pr = pedSpl(_rkp, w);
+    }
+    x = lerp(x, xr, rn); y = lerp(y, yr, rn); pit = lerp(pit, pr, rn); gnd = rn < 0.5 ? gnd : f < rs;
+  }
+  o.top = gnd ? y + Math.sqrt(Math.max(0.01, 0.737 - x * x)) : 9;      /* the highest the hip can ride over this foot while it is on the ground */
   const dy = hj - y, d = Math.min(Math.hypot(x, dy), 0.8585), bn = Math.PI - Math.acos(clamp(1 - d * d / 0.3698, -1, 1));
   o.th = Math.atan2(x, dy) + bn / 2; o.bn = bn; o.pit = pit; return o;
 }
@@ -12261,23 +12464,32 @@ function pedPose(p, time, dt, hideHead, far) {
   if (h.rag) { Human.ragEnd(h); h.blendT = 0; }
   h.gy = p.y;
   const moving = st === 'walk' || st === 'flee' || st === 'follow' || st === 'chase' || st === 'fight';
-  const wlk = moving ? clamp(p.v / 1.1, 0, 1) : 0, rn = moving ? clamp((p.v - 1.9) / 1.5, 0, 1) : 0, ph = p.ph, sp1 = Math.sin(ph), cp1 = Math.cos(ph);
+  const wlk = moving ? clamp(p.v / 1.1, 0, 1) : 0, rn = moving ? sm01(pedRunK(p.v)) : 0, ph = p.ph, sp1 = Math.sin(ph), cp1 = Math.cos(ph);
   const sw = 0.7 + 0.8 * pfr(sd * 3.77), asw = 0.75 + 0.5 * pfr(sd * 7.13), slouch = 0.025 * pfr(sd * 5.1) + (a.old ? 0.1 : 0), old = a.old ? 0.8 : 1;
-  const armA = wlk * (0.5 + 0.55 * rn) * asw * old, elb = 0.18 + wlk * (0.08 + 1.0 * rn);
-  let lean = wlk * (0.04 + 0.2 * rn) + slouch * (0.4 + 0.6 * wlk), twist = 0, nod = 0, hx = 0, roll = 0, gyaw = 0, gpit = 0, hroll = 0, bounce = 0, jaw = 0;
-  const psi = 0.09 * wlk * (1 + 0.9 * rn) * sw;
+  const armA = wlk * 0.5 * asw * old, elb = 0.18 + wlk * 0.08;
+  let lean = wlk * (0.04 + 0.13 * rn) + slouch * (0.4 + 0.6 * wlk) * (1 - 0.5 * rn), twist = 0, nod = 0, hx = 0, roll = 0, gyaw = 0, gpit = 0, hroll = 0, bounce = 0, jaw = 0;
+  const psi = 0.09 * wlk * (1 + 0.5 * rn) * sw;
   let hipYaw = psi * sp1, torYaw = -2.1 * psi * sp1;
   hx = 0.02 * sw * wlk * cp1 * (1 - 0.5 * rn); roll = 0.04 * sw * wlk * cp1;
   /* legs: solved from planted feet while moving */
   let thL = 0, thR = 0, bnL = 0.03, bnR = 0.03, toL = 0, toR = 0, yHipG = -1;
   if (wlk > 0) {
     const D = pedCyc(p.v, a) / s * (0.6 + 0.4 * wlk), fL = pfr(ph / TAU - 0.25), fR = pfr(fL + 0.5);
-    let hj = lerp(0.916, 0.89, rn) + lerp(0.019, 0.04, rn) * Math.cos(2 * TAU * (fL - 0.31));
+    /* the hips: walking, they vault highest over the planted leg; running, they sink lowest at mid-stance and fly highest between steps, when
+       neither foot is down */
+    const rs = pedRunFs(D); let hj = lerp(0.916 + 0.019 * Math.cos(2 * TAU * (fL - 0.31)), 0.885 - 0.04 * Math.cos(2 * TAU * (fL - rs / 2)), rn);
     pedLeg(fL, D, rn, hj, _pl); const tA = _pl.top; pedLeg(fR, D, rn, hj, _pl); hj = Math.min(hj, tA, _pl.top);
     pedLeg(fL, D, rn, hj, _pl); thL = _pl.th * wlk; bnL = lerp(0.03, _pl.bn, wlk); toL = _pl.pit * wlk;
     pedLeg(fR, D, rn, hj, _pl); thR = _pl.th * wlk; bnR = lerp(0.03, _pl.bn, wlk); toR = _pl.pit * wlk; yHipG = lerp(0.936, hj, wlk) + 0.02;
   }
   let aL = -armA * sp1, aR = armA * sp1, eL = elb + wlk * 0.45 * Math.max(0, -sp1) * armA, eR = elb + wlk * 0.45 * Math.max(0, sp1) * armA, spread = 0.05 + 0.02 * wlk, eyL = 0, eyR = 0, wrL = 0.12, wrR = 0.12;
+  if (rn > 0) {
+    /* running arms: elbows held near a right angle, swinging from the shoulder opposite the legs (a little further back than forward), closing as
+       the hand comes up and across toward the middle, opening as it drives back past the hip */
+    const ra = 0.62 * asw * old, fl = -sp1, fr = sp1;
+    aL = lerp(aL, -0.06 + ra * 0.9 * fl, rn); aR = lerp(aR, -0.06 + ra * 0.9 * fr, rn); eL = lerp(eL, 1.5 + 0.42 * fl, rn); eR = lerp(eR, 1.5 + 0.42 * fr, rn);
+    eyL = 0.28 * Math.max(0, fl) * rn; eyR = -0.28 * Math.max(0, fr) * rn; wrL = wrR = 0.12 + 0.12 * rn; spread = lerp(spread, 0.1, rn);
+  }
   const still = st === 'stand' || st === 'wait' || st === 'talk' || st === 'accuse' || st === 'arrest' || st === 'rise' || (st === 'fight' && p.v < 0.8);
   if (still) {
     const br = Math.sin(time * 1.9 + sd), ws = Math.sin(time * 0.37 + sd * 2.1) * (st === 'talk' ? 0.6 : 1), wl = Math.max(0, ws), wr_ = Math.max(0, -ws);
@@ -12312,7 +12524,20 @@ function pedPose(p, time, dt, hideHead, far) {
     else if (st === 'arrest') { aL = 0.18; aR = 0.18; eL = 0.7; eR = 0.7; lean = 0.03; }
     else if (st === 'fight') { aL = 0.5; aR = 0.5; eL = 1.75; eR = 1.75; lean = 0.1 + 0.03 * br; spread = 0.12; bnL = bnR = 0.22; thL = 0.18; thR = -0.1; }
   } else if (p.pw && st === 'walk') { aR = 0.95; eR = 1.55; nod = 0.34; lean += 0.05; wrR = 0.3; gpit += 0.1; }
-  if (p.jump) { thL = 0.6; thR = -0.3; bnL = 1.0; bnR = 0.35; aL = 1.0; aR = 1.2; eL = 0.5; eR = 0.6; lean = 0.08; twist = 0; spread = 0.25; hipYaw = torYaw = roll = hx = 0; toL = toR = 0; yHipG = -1; }
+  if (p.jump) {
+    /* in the air, by which way you are going: rising, the lead knee drives up with the opposite arm and the push-off leg trails, toes pointed; at the
+       top both legs tuck; falling, the legs reach down for the ground and the arms come out for balance */
+    const k = clamp((p.vy == null ? 0 : p.vy) / 4.5, -1, 1), J = k >= 0 ? _pjR : _pjF, m = Math.abs(k), Q = (i) => lerp(_pjA[i], J[i], m);
+    thL = Q(0); bnL = Q(1); thR = Q(2); bnR = Q(3); aL = Q(4); aR = Q(5); eL = Q(6); eR = Q(7); spread = Q(8); lean = Q(9); toL = toR = Q(10);
+    twist = 0; hipYaw = torYaw = roll = hx = 0; yHipG = -1;
+  }
+  /* on a grappling rope: the hooking arm reaches up along it; reeling, both hands are on it; swinging, the other arm balances */
+  if (p.hook) { const H = p.hook; aR = clamp(Math.PI / 2 + H.ang, 0.2, 3.4); eR = 0.1; spread = clamp(0.12 + Math.abs(H.lat) * 0.8, 0.1, 0.9); if (H.reel) { aL = aR - 0.18; eL = 0.4; } else { aL = 0.95; eL = 1.05; } eyL = eyR = 0; }
+  /* a zombie: arms out, head lolling, lurching (14_zom.js) */
+  if (p.zom) { const o = _zo; o.aL = aL; o.aR = aR; o.eL = eL; o.eR = eR; o.spread = spread; o.wrL = wrL; o.wrR = wrR; o.lean = lean; o.hroll = hroll; o.nod = nod; o.gyaw = gyaw; zomPose(p, time, sd, sp1, o);
+    aL = o.aL; aR = o.aR; eL = o.eL; eR = o.eR; spread = o.spread; wrL = o.wrL; wrR = o.wrR; lean = o.lean; hroll = o.hroll; nod = o.nod; gyaw = o.gyaw; eyL = eyR = 0; if (p.kind === 'walker') { thR *= 0.55; toR -= 0.25; } }
+  /* landing: the knees and hips give under the impact and straighten again */
+  if (p.land > 0.01 && !p.jump) { const c = clamp(p.land * 3.2, 0, 0.75); thL += c * 0.55; thR += c * 0.55; bnL += c * 1.1; bnR += c * 1.1; lean += c * 0.35; if (yHipG > 0) yHipG -= c * 0.17; }
   if (p.wave > 0) { aR = 2.75; eR = 0.35 + 0.5 * Math.sin(time * 10); eyR = 0; spread = 0.2; }
   if (p.pn > 0) {
     /* punch: rest -> guard -> strike -> hold -> back; the other fist stays up, the torso twists into it */
@@ -12343,7 +12568,7 @@ function pedPose(p, time, dt, hideHead, far) {
     if (moving) { lean += clamp(h.acc * 0.035, -0.1, 0.14); roll += clamp(h.wy * p.v * 0.022, -0.12, 0.12); } }
   /* upper-body targets are eased, so a change of gesture or state never snaps */
   const U = h.pt || (h.pt = new Float32Array(16)); U[0] = aL; U[1] = aR; U[2] = eL; U[3] = eR; U[4] = eyL; U[5] = eyR; U[6] = wrL; U[7] = wrR; U[8] = spread; U[9] = lean; U[10] = nod; U[11] = gyaw; U[12] = gpit; U[13] = hroll; U[14] = twist; U[15] = jaw;
-  if (!h.ps) h.ps = Float32Array.from(U); else { const k = Math.min(1, dt * 16), S = h.ps; for (let i = 0; i < 16; i++) S[i] += (U[i] - S[i]) * (i === 15 ? Math.min(1, dt * 30) : k); }
+  if (!h.ps) h.ps = Float32Array.from(U); else { const k = Math.min(1, dt * (16 + 30 * rn)), S = h.ps; for (let i = 0; i < 16; i++) S[i] += (U[i] - S[i]) * (i === 15 ? Math.min(1, dt * 30) : k); }
   { const S = h.ps; aL = S[0]; aR = S[1]; eL = S[2]; eR = S[3]; eyL = S[4]; eyR = S[5]; wrL = S[6]; wrR = S[7]; spread = S[8]; lean = S[9]; nod = S[10]; gyaw = S[11]; gpit = S[12]; hroll = S[13]; twist = S[14]; jaw = S[15]; }
   /* hips sit as low as the straightest leg allows, so feet plant on the ground */
   const dL = 0.43 * Math.cos(thL) + 0.43 * Math.cos(thL - bnL) + 0.076, dR = 0.43 * Math.cos(thR) + 0.43 * Math.cos(thR - bnR) + 0.076, yHip = (yHipG > 0 ? yHipG : Math.max(dL, dR) + 0.016) + bounce;
@@ -21363,6 +21588,348 @@ function finishMission() {
 function onMissionCrash(sev) { if (Mi && Mi.phase === 'run' && Mi.type === 'delivery') Mi.integrity = Math.max(0, Mi.integrity - sev * 3.2); }
 const Mission = { nearby: null };
 
+/* ---- js/08_para.js ---- */
+/* ================= SKYDIVING, WINGSUITS AND BASE JUMPS =================
+   Three ways up:
+     - bail out of any aircraft in flight: F in a plane, helicopter or blimp more than 60 m up (you always carry a parachute; the aircraft goes
+       back to its stand)
+     - a base jump: run or fall off anything high enough (more than 28 m to the ground below: the Solana Gateway's deck, a roof) and you are
+       falling with a parachute on your back
+     - the Drop Zone at the airfield: a beam over a bullseye on the grass between the runway and the taxiway. E there and you are taken up to
+       1,300 m, upwind of it. Land on the bullseye for the big money.
+   In the air:
+     FREEFALL  belly to earth, real drag: about 200 km/h is terminal. W tracks head-down (faster, and you move across the ground), S slows you,
+               A/D turn.
+     WINGSUIT  E spreads the wings: a glide of about 2.5 to 1 at 150-200 km/h. W dives for speed, S pulls up (trading speed for height),
+               A/D bank and turn. Fly within 30 m of the ground, trees or buildings for proximity points, paid when you land.
+     CANOPY    Space opens the parachute: a ram-air canopy that inflates over a couple of seconds with an opening shock. A/D pull the toggles to
+               turn (a turning canopy sinks faster), W dives on the front risers, S brakes. A good flare (S held just before the ground) turns
+               the last of your speed into lift for a soft, stand-up landing.
+   Landing: under a canopy, a soft touchdown is a stand-up landing; a fast one hurts. Into the water you swim ashore. Onto a roof you can land.
+   Hitting the ground or a wall fast without a canopy kills you. Below 400 m in freefall the altimeter flashes PULL and beeps.
+   The diver is a full skinned Human posed bone by bone (box position, tracking dive, spread wingsuit, sitting in the harness with hands on the
+   toggles), the wingsuit's membranes are stretched between the wrists, hips and ankles every frame, and the canopy is a nine-cell ram-air wing
+   on its lines. */
+const PARA = { G: 9.81, TV: 55, TVD: 80, PULL: 400, BAIL: 60, BASE: 28, DZR: [3, 8, 16], DZPAY: [1500, 700, 300], PRICE: 250, ALT: 1300, PROX: 30 };
+const Para = { on: false, mode: 'free', p: null, t: 0, open: 0, wing: false, built: false, hu: null, grp: null, can: null, lines: null, memb: null, cam: null, dz: null, dzOn: false, near: false,
+  prox: 0, proxT: 0, proxK: 0, fe: 1, roll: 0, pitch: 0, beepT: 0, hudT: 0, msg: '', S: null, last: null };
+const _skq = new THREE.Quaternion(), _skq2 = new THREE.Quaternion(), _ske = new THREE.Euler(0, 0, 0, 'YXZ'), _skv = new THREE.Vector3(), _skw = new THREE.Vector3(), _sku = new THREE.Vector3(), _skY = new THREE.Vector3(0, -1, 0);
+const _skg = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false }, _skg2 = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
+const _skIn = { f: 0, r: 0 };
+
+/* the save: jumps, best landing, best proximity */
+Para.save = function () { if (save.sky) return save.sky; let r = null; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); r = s && s.sky; } catch (e) { r = null; } save.sky = { jumps: (r && r.jumps | 0) || 0, best: r && r.best != null ? +r.best : null, prox: (r && +r.prox) || 0, free: !!(r && r.free) }; return save.sky; };
+
+/* ---------- input: keys, the touch pad, a gamepad's left stick ---------- */
+function paraIn() {
+  const K = Keys, T = TouchIn, I = _skIn;
+  I.f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + (T.gas || 0) - (T.brk || 0); I.r = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + (T.r || 0) - (T.l || 0);
+  let pads = null; try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (e) { pads = null; }
+  if (pads) for (const p of pads) if (p && p.connected) { const dz = (v) => (Math.abs(v) > 0.15 ? v : 0); I.r += dz(p.axes[0]); I.f -= dz(p.axes[1]);
+    const a = p.buttons[0] && p.buttons[0].pressed, x = p.buttons[2] && p.buttons[2].pressed; if (a && !Para.padA) Para.key('Space'); if (x && !Para.padX) Para.key('KeyE'); Para.padA = a; Para.padX = x; break; }
+  /* the touch pad: CHUTE (the jump button) opens the parachute, WINGS (the run button) spreads the suit */
+  if (T.hand && !Para.tH) Para.key('Space'); if (T.nit && !Para.tN) Para.key('KeyE'); Para.tH = !!T.hand; Para.tN = !!T.nit;
+  I.f = clamp(I.f, -1, 1); I.r = clamp(I.r, -1, 1); return I;
+}
+
+/* ---------- the diver, the wingsuit and the canopy ---------- */
+Para.build = function () {
+  if (Para.built) return; Para.built = true; const grp = Para.grp = new THREE.Group(); grp.visible = false; scene.add(grp);
+  /* the wingsuit membranes: arm wings (shoulder, wrist, hip, knee) and the leg wing (both hips, both ankles), refitted to the bones every frame */
+  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3 * 3), 3));
+  Para.memb = new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.6, side: THREE.DoubleSide })); Para.memb.frustumCulled = false; Para.memb.visible = false; grp.add(Para.memb);
+  /* the canopy: nine cells across an arched span, alternating colours, a little thicker at the leading edge */
+  const span = 8.6, chord = 3.1, nx = 18, nz = 6, g = new THREE.BufferGeometry(), pos = [], col = [], idx = [], cA = new THREE.Color(0xe8213a), cB = new THREE.Color(0xf4f1ea), cC = new THREE.Color(0x1a3a8f);
+  const arch = (x) => -0.075 * x * x, prof = (z) => { const u = (z / chord) + 0.5; return 0.42 * Math.sin(Math.PI * Math.min(1, u * 1.15)) * (1 - 0.35 * u); };
+  for (const side of [1, -1]) { const b0 = pos.length / 3;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = (i / nx - 0.5) * span, z = (j / nz - 0.5) * chord, y = arch(x) + (side > 0 ? prof(z) : 0); pos.push(x, y, z); const cell = Math.min(8, Math.floor(i / nx * 9)); const c = cell === 4 ? cC : cell % 2 ? cB : cA; col.push(c.r, c.g, c.b); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = b0 + j * (nx + 1) + i; if (side > 0) idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); else idx.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1); } }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  Para.can = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide })); Para.can.castShadow = true; Para.can.visible = false; grp.add(Para.can);
+  /* the lines: from points under the canopy down to the risers at the shoulders */
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12 * 2 * 3), 3));
+  Para.lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x2b2b2b, transparent: true, opacity: 0.7 })); Para.lines.frustumCulled = false; Para.lines.visible = false; grp.add(Para.lines);
+};
+Para.makeDiver = function () {
+  if (Para.hu) { Para.grp.remove(Para.hu.root); }
+  const a = footApp(), hu = Para.hu = Human.make(pedSpec(a, 3.7)); hu.root.rotation.order = 'YXZ'; Para.grp.add(hu.root);
+};
+/* aim a bone (rest pose hanging down its parent's -y) along a direction given in its parent's frame */
+function paraAim(bone, x, y, z) { _sku.set(x, y, z).normalize(); bone.quaternion.setFromUnitVectors(_skY, _sku); }
+/* aim the child bone along a direction given in the parent bone's parent frame (so a forearm can be pointed in the body's terms) */
+function paraAim2(par, bone, x, y, z) { _sku.set(x, y, z).normalize(); _skq2.copy(par.quaternion).invert(); _sku.applyQuaternion(_skq2); bone.quaternion.setFromUnitVectors(_skY, _sku); }
+const _skL = (a, b, k) => a + (b - a) * k;
+/* the pose: k* are 0..1 blends: dive (tracking), back (slowing), wing (wingsuit spread), can (sitting in the harness), brL/brR (toggles down) */
+Para.pose = function (dt, time) {
+  const hu = Para.hu, b = hu.b, P = Para.p, S = Para.S; if (!hu) return;
+  const dv = S.dive, bk = S.back, wg = S.wing, cn = S.can, fl = 1 - cn, wob = Math.sin(time * 11) * 0.03 * fl;
+  /* arms. Box: upper arms out and a little toward the head, forearms toward the head. Tracking: swept back along the sides. Wingsuit: straight out.
+     Canopy: raised to the toggles, pulled down to brake or turn */
+  for (const sd of [-1, 1]) {
+    const L = sd < 0, arm = L ? b.armL : b.armR, el = L ? b.elL : b.elR, br = L ? S.brL : S.brR;
+    let ux = _skL(0.82, 0.32, dv) * sd, uy = _skL(0.5, -0.92, dv), uz = _skL(-0.15, -0.12, dv), fx = _skL(0.15, 0.3, dv) * sd, fy = _skL(1, -0.95, dv), fz = 0.05;
+    ux = _skL(ux, 0.97 * sd, wg); uy = _skL(uy, -0.12, wg); uz = _skL(uz, -0.05, wg); fx = _skL(fx, 1 * sd, wg); fy = _skL(fy, -0.14, wg); fz = _skL(fz, -0.05, wg);
+    uy += bk * 0.3 * fl; ux += sd * wob;
+    /* in the harness: hands on the toggles above the shoulders; a pulled toggle comes down to the hip */
+    const cux = 0.3 * sd, cuy = _skL(0.92, -0.35, br), cuz = _skL(0.08, 0.35, br), cfx = 0.08 * sd, cfy = _skL(1, 0.35, br), cfz = _skL(0.05, 0.6, br);
+    ux = _skL(ux, cux, cn); uy = _skL(uy, cuy, cn); uz = _skL(uz, cuz, cn); fx = _skL(fx, cfx, cn); fy = _skL(fy, cfy, cn); fz = _skL(fz, cfz, cn);
+    paraAim(arm, ux, uy, uz); paraAim2(arm, el, fx, fy, fz);
+    /* legs. Box: thighs spread a little and back, knees bent so the shins point to the sky. Tracking: straight together. Wingsuit: straight, spread.
+       Canopy: sitting in the harness, legs hanging; flaring, the knees come up to land */
+    const leg = L ? b.legL : b.legR, kn = L ? b.knL : b.knR, ft = L ? b.footL : b.footR;
+    let tx = _skL(0.3, 0.06, dv) * sd, ty = -0.92, tz = _skL(-0.28, -0.04, dv), sx = _skL(0.18, 0.06, dv) * sd, sy = _skL(-0.3, -1, dv), sz = _skL(-0.95, -0.06, dv);
+    tx = _skL(tx, 0.34 * sd, wg); tz = _skL(tz, -0.02, wg); sx = _skL(sx, 0.36 * sd, wg); sy = _skL(sy, -1, wg); sz = _skL(sz, -0.02, wg);
+    const fla = S.flare || 0, ctx = 0.12 * sd, cty = -0.8, ctz = _skL(0.55, 0.75, fla), csx = 0.1 * sd, csy = -1, csz = _skL(0.05, 0.45, fla);
+    tx = _skL(tx, ctx, cn); ty = _skL(ty, cty, cn); tz = _skL(tz, ctz, cn); sx = _skL(sx, csx, cn); sy = _skL(sy, csy, cn); sz = _skL(sz, csz, cn);
+    paraAim(leg, tx, ty, tz); paraAim2(leg, kn, sx, sy, sz); ft.rotation.set(_skL(0.7, 0.2, cn), 0, 0);
+  }
+  /* trunk: arched in the box, straight tracking and in the suit; the head looks ahead (back, since the body lies flat) */
+  b.hips.position.set(0, 0.955, 0); b.hips.rotation.set(0, 0, 0);
+  b.tor.rotation.set(_skL(_skL(-0.22, 0.02, Math.max(dv, wg)), 0.08, cn), 0, 0); b.chest.rotation.set(_skL(_skL(-0.18, 0.0, Math.max(dv, wg)), 0.05, cn), 0, 0);
+  b.neck.rotation.set(_skL(-0.45 + 0.2 * dv, -0.05, cn), 0, 0); b.head.rotation.set(_skL(-0.55 + 0.3 * dv, -0.1 + 0.25 * Math.max(0, -P.vy / 30) * cn, cn), -S.turn * 0.4, 0);
+  b.handL.rotation.set(-0.2, 0, 0); b.handR.rotation.set(-0.2, 0, 0);
+  /* the whole body: heading, then pitch (lying flat, head-down tracking, upright under the canopy), then roll into turns; placed by its hips */
+  _ske.set(Para.pitch, P.yaw, Para.roll, 'YXZ'); hu.root.quaternion.setFromEuler(_ske); _skv.set(0, 0.955 * (hu.app ? hu.app.s || 1 : 1), 0).applyQuaternion(hu.root.quaternion); hu.root.position.set(P.x - _skv.x, P.y - _skv.y, P.z - _skv.z);
+  Human.alive(hu, dt, time, 3.7); Human.physics(hu, dt);
+};
+/* stretch the wingsuit membranes between the bones */
+Para.membrane = function () {
+  const m = Para.memb, on = Para.S.wing > 0.05 && Para.mode !== 'canopy'; m.visible = on; if (!on) return;
+  const b = Para.hu.b, A = m.geometry.attributes.position.array, P = (bone, o) => { bone.getWorldPosition(o); return o; };
+  const sL = P(b.armL, new THREE.Vector3()), hL = P(b.handL, new THREE.Vector3()), pL = P(b.legL, new THREE.Vector3()), kL = P(b.knL, new THREE.Vector3()), aL = P(b.footL, new THREE.Vector3());
+  const sR = P(b.armR, new THREE.Vector3()), hR = P(b.handR, new THREE.Vector3()), pR = P(b.legR, new THREE.Vector3()), kR = P(b.knR, new THREE.Vector3()), aR = P(b.footR, new THREE.Vector3());
+  const k = Para.S.wing, mix = (o, p, q) => o.lerpVectors(p, o, k);   /* the membrane folds in toward the body as the arms close */
+  mix(hL, sL); mix(hR, sR); mix(aL, pL); mix(aR, pR);
+  const T = [sL, hL, pL, hL, kL, pL, sR, pR, hR, hR, pR, kR, pL, aL, aR, pL, aR, pR, kL, aL, pL, kR, pR, aR];
+  for (let i = 0; i < 24; i++) { A[i * 3] = T[i].x; A[i * 3 + 1] = T[i].y; A[i * 3 + 2] = T[i].z; }
+  m.geometry.attributes.position.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere();
+};
+/* the canopy over the diver, swinging with the turns, inflating as it opens */
+Para.canopy = function (time) {
+  const C = Para.can, Ln = Para.lines, P = Para.p, on = Para.mode === 'canopy'; C.visible = Ln.visible = on; if (!on) return;
+  const o = Para.open, e = sm01(clamp(o, 0, 1)), flap = (1 - e) * Math.sin(time * 23) * 0.25;
+  _ske.set(-0.12 + 0.1 * (Para.S.brL + Para.S.brR) / 2, P.yaw, Para.roll * 0.6, 'YXZ'); C.quaternion.setFromEuler(_ske);
+  _skv.set(0, 6.8 * (0.45 + 0.55 * e), -0.4).applyQuaternion(C.quaternion); C.position.set(P.x + _skv.x, P.y + 0.75 + _skv.y, P.z + _skv.z);
+  C.scale.set(0.18 + 0.82 * e + flap, 0.4 + 0.6 * e, 0.35 + 0.65 * e);
+  /* six line groups each side, from the underside to the shoulders */
+  const A = Ln.geometry.attributes.position.array, b = Para.hu.b; b.armL.getWorldPosition(_skw); const lx = _skw.x, ly = _skw.y, lz = _skw.z; b.armR.getWorldPosition(_skw);
+  let n = 0; for (let i = 0; i < 12; i++) { const sd = i < 6 ? -1 : 1, j = i % 6, x = sd * (0.6 + j % 3 * 1.4) * C.scale.x, z = (j < 3 ? 0.9 : -0.9) * C.scale.z; _skv.set(x, -0.075 * x * x, z).applyQuaternion(C.quaternion);
+    A[n++] = C.position.x + _skv.x; A[n++] = C.position.y + _skv.y; A[n++] = C.position.z + _skv.z; if (sd < 0) { A[n++] = lx; A[n++] = ly; A[n++] = lz; } else { A[n++] = _skw.x; A[n++] = _skw.y; A[n++] = _skw.z; } }
+  Ln.geometry.attributes.position.needsUpdate = true;
+};
+
+/* ---------- starting a jump ---------- */
+Para.start = function (x, y, z, vx, vy, vz, yaw, how) {
+  Para.build(); Para.makeDiver(); const R = Para.save();
+  Grap.cut(); Para.on = true; Para.mode = 'free'; Para.t = 0; Para.open = 0; Para.wing = false; Para.prox = 0; Para.proxK = 0; Para.fe = 1; Para.roll = 0; Para.pitch = Math.PI / 2; Para.beepT = 0; Para.hudT = 0; Para.how = how || 'bail'; Para.ended = false;
+  Para.p = { x, y, z, vx, vy, vz, yaw, agl: 999, speed: 0 }; Para.S = { dive: 0, back: 0, wing: 0, can: 0, brL: 0, brR: 0, turn: 0, flare: 0 };
+  Para.grp.visible = true; Para.cam = null; R.jumps++; Foot.parkCar(car);
+  if (Talk.on) Talk.close(true); Fight.reset(); Foot.on = false; Foot.state = 'walk'; try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* ignore */ }
+  UI.footMode(true); document.body.classList.add('para'); Para.hud(true); syncPl(); Snd.whoosh();
+  const t = (id, s) => { if (E[id]) E[id].textContent = s; }; t('tGas', 'DIVE'); t('tBrk', 'SLOW'); t('tNit', 'WINGS'); t('tHand', 'CHUTE');
+  UI.toast(how === 'base' ? 'BASE JUMP! Space opens the parachute, quick' : TouchIn.on ? 'CHUTE opens the parachute · WINGS spreads the wingsuit' : 'Space opens the parachute · E wingsuit · W dive · S slow · A D turn', how === 'base' ? 'bad' : 'info');
+};
+/* bail out of an aircraft in flight */
+Para.bail = function (P) {
+  _skv.set(0, 0, 1).applyQuaternion(P.q); const fx = _skv.x, fz = _skv.z, l = Math.hypot(fx, fz) || 1, nx = fz / l, nz = -fx / l;
+  const x = P.x + nx * 3, y = P.y - 1.5, z = P.z + nz * 3, vx = P.vx || 0, vy = Math.min(P.vy || 0, 2), vz = P.vz || 0;
+  Fly.leave(P); Fly.home(P); UI.flyMode(false); Para.start(x, y, z, vx, vy, vz, Math.atan2(fx, fz), 'bail');
+};
+/* stepping off something high on foot */
+Para.fromFoot = function () { const F = Foot; Para.start(F.x, F.y + 0.95, F.z, F.vx, F.vy, F.vz, F.body, 'base'); };
+/* the drop zone: taken up above and upwind of the target */
+Para.dropZone = function () {
+  const D = Para.dz, R = Para.save(); if (!D || Para.on) return; const fee = R.free ? PARA.PRICE : 0;
+  if (save.money < fee) { UI.toast('A jump costs ' + money(PARA.PRICE), 'bad'); return; }
+  if (Fly.on || Boat.on) return; save.money -= fee; R.free = true; writeSave();
+  const a = 0.6, x = D.x - Math.sin(a) * 420, z = D.z - Math.cos(a) * 420; loadAround(x, z, 4);
+  UI.fade(true, 'DROP ZONE', fee ? 'Jump ' + money(fee) : 'First jump on the house'); Para.pend = true;
+  setTimeout(() => { Para.pend = false; if (Foot.on) Foot.on = false; Para.start(x, D.h + PARA.ALT, z, Math.sin(a) * 30, 0, Math.cos(a) * 30, a, 'dz'); Para.dzOn = true; setTimeout(() => UI.fade(false), 250);
+    UI.banner('DROP ZONE', 'Freefall to 450 m, open your canopy, and land on the bullseye'); }, 700);
+};
+
+/* ---------- each frame ---------- */
+Para.step = function (dt) {
+  const P = Para.p, S = Para.S, I = paraIn(), G = PARA.G; if (!P || Para.ended) return; Para.t += dt;
+  const fwdX = Math.sin(P.yaw), fwdZ = Math.cos(P.yaw), hv = Math.hypot(P.vx, P.vz);
+  const dive = Math.max(0, I.f), back = Math.max(0, -I.f), k = 1 - Math.exp(-dt * 6);
+  S.dive += ((Para.mode === 'free' ? dive : 0) - S.dive) * k; S.back += (back - S.back) * k; S.wing += ((Para.mode === 'wing' ? 1 : 0) - S.wing) * (1 - Math.exp(-dt * 3)); S.turn += (I.r - S.turn) * k;
+  let tf = 0, tau = 2.2, turnR = 1.5;
+  if (Para.mode === 'free') {
+    /* gravity against drag: the terminal speed is set by the body's shape */
+    const TV = _skL(PARA.TV, PARA.TVD, S.dive) - 7 * S.back, a = P.vy < 0 ? -G + G * (P.vy * P.vy) / (TV * TV) : -G - G * (P.vy * P.vy) / (TV * TV); P.vy += a * dt;
+    tf = 24 * S.dive - 5 * S.back; tau = 2.2; turnR = 1.5;
+    Para.pitch += ((Math.PI / 2 + 0.75 * S.dive - 0.3 * S.back) - Para.pitch) * k; Para.roll += (-S.turn * 0.35 - Para.roll) * k;
+  } else if (Para.mode === 'wing') {
+    /* the wingsuit: sink and airspeed head for the glide's targets, with pulling up paid for in speed */
+    const sp = Math.hypot(hv, P.vy), pull = S.back * clamp((sp - 30) / 25, 0, 1), sink = _skL(17, 32, dive) - 26 * pull;
+    const ay = clamp((-sink - P.vy) / 1.2, -G, 6 + clamp(sp / 8, 0, 8)); P.vy += ay * dt;   /* (the faster the suit flies, the more lift it has to pull out of a dive) */
+    tf = _skL(44, 60, dive) - 18 * S.back; tau = 2.6; turnR = 0.95;
+    Para.pitch += ((Math.PI / 2 + 0.12 + 0.3 * dive - 0.35 * S.back) - Para.pitch) * k; Para.roll += (-S.turn * 0.75 - Para.roll) * k;
+  } else {
+    /* under the canopy: it inflates over about two seconds (an opening shock of three g, no more), then flies at its trim speed */
+    Para.open = Math.min(1.2, Para.open + dt / 2.1); const e = sm01(clamp(Para.open, 0, 1));
+    const kb = 1 - Math.exp(-dt * 10); S.brL += ((Math.max(back, I.r < 0 ? -I.r : 0)) - S.brL) * kb; S.brR += ((Math.max(back, I.r > 0 ? I.r : 0)) - S.brR) * kb; S.can += (1 - S.can) * (1 - Math.exp(-dt * 4));
+    const brake = Math.min(S.brL, S.brR), front = dive;
+    /* the flare: braking hard with speed in hand turns it into lift for a second or so */
+    if (brake < 0.3) Para.fe = Math.min(1, Para.fe + dt * 0.35 * clamp(hv / 10, 0, 1.5)); const flareLift = brake > 0.55 ? 7 * Para.fe * brake : 0; if (brake > 0.55) Para.fe = Math.max(0, Para.fe - dt * 0.6 * brake);
+    S.flare += ((brake > 0.55 ? 1 : 0) - S.flare) * k;
+    const sink = Math.max(0.4, _skL(55, 7 + 5 * front - 3 * brake + 3.2 * Math.abs(S.turn), e) - flareLift), ay = clamp((-sink - P.vy) / (brake > 0.55 ? 0.22 : 0.5), -G, 3.2 * G); P.vy += ay * dt;
+    tf = _skL(0, 13 + 5 * front - 8 * brake, e); tau = _skL(1.2, 1.6, e); turnR = 0.85 * e;
+    Para.pitch += (0.05 * Math.sin(Para.t * 1.3) - Para.pitch) * (1 - Math.exp(-dt * 3)); Para.roll += (S.turn * 0.32 - Para.roll) * (1 - Math.exp(-dt * 2.5));
+  }
+  P.yaw += S.turn * turnR * dt;
+  const kh = 1 - Math.exp(-dt / tau); P.vx += (Math.sin(P.yaw) * tf - P.vx) * kh; P.vz += (Math.cos(P.yaw) * tf - P.vz) * kh;
+  P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt; P.speed = Math.hypot(P.vx, P.vy, P.vz);
+  /* where the ground is */
+  groundAt(P.x, P.z, _skg); const gh = _skg.water ? Math.max(_skg.h, 0) : _skg.h; P.agl = P.y - gh;
+  const reach = Para.mode === 'canopy' ? 0.95 : 0.3;
+  /* proximity flying in the suit */
+  Para.proxK = 0; if (Para.mode === 'wing' && P.speed > 25) { const c = Para.clearance(P); if (c < PARA.PROX) { Para.proxK = clamp(PARA.PROX / Math.max(2, c), 1, 8); Para.prox += dt * 40 * Para.proxK; } }
+  /* hitting things: the ground, a roof, a wall or a tree */
+  const sh = solidHit(P.x, P.y - reach + 0.2, P.z, 0.35);
+  if (sh) { const o = SolidLast.o; if (sh === 3 && o && P.y - reach >= o[4] - 0.8 && P.vy <= 0) { Para.land(o[4], false, true); return; } Para.impact(sh === 1 || sh === 2 || sh === 4 || sh === 5 ? 'tree' : 'wall'); return; }
+  if (P.y - reach <= gh) { Para.land(gh, _skg.water, false); return; }
+  /* the altimeter: PULL below 400 m in freefall */
+  if (Para.mode !== 'canopy' && P.agl < PARA.PULL && P.vy < -10) { Para.beepT -= dt; if (Para.beepT <= 0) { Para.beepT = P.agl < 200 ? 0.18 : 0.45; Snd.beep(P.agl < 200 ? 1760 : 1320, 0.07); } }
+};
+/* how close the nearest thing is: the ground below and ahead, and anything solid beside or below */
+Para.clearance = function (P) {
+  let c = P.agl; const fx = P.vx / (Math.hypot(P.vx, P.vz) || 1), fz = P.vz / (Math.hypot(P.vx, P.vz) || 1);
+  for (const d of [12, 24]) { groundAt(P.x + fx * d, P.z + fz * d, _skg2); c = Math.min(c, Math.hypot(d * 0.35, P.y - _skg2.h)); }
+  for (const r of [6, 14, 24]) { if (r >= c) break; if (solidHit(P.x - fz * r, P.y, P.z + fx * r, 0) || solidHit(P.x + fz * r, P.y, P.z - fx * r, 0) || solidHit(P.x, P.y - r, P.z, 0)) { c = Math.min(c, r); break; } }
+  return c;
+};
+
+/* ---------- landing ---------- */
+Para.land = function (h, water, roof) {
+  const P = Para.p, vs = -P.vy, hv = Math.hypot(P.vx, P.vz), tot = Math.hypot(vs, hv), can = Para.mode === 'canopy' && Para.open > 0.8, kmh = Math.round(tot * 3.6);
+  if (water) {
+    if (tot > 34 && !can) { Para.finish(P.x, Math.max(h, 0), P.z, 'dead', 'Hit the water at ' + kmh + ' km/h'); return; }
+    Snd.splash && Snd.splash(); const L = Para.shore(P.x, P.z); Para.finish(L.x, L.h, L.z, 'swim', 'Splashdown · you swim ashore'); return;
+  }
+  if (!can) {
+    if (tot > 20) { Para.finish(P.x, h, P.z, 'dead', 'Hit the ' + (roof ? 'roof' : 'ground') + ' at ' + kmh + ' km/h'); return; }
+    Para.finish(P.x, h, P.z, 'hurt', 'A hard landing', tot * 3); return;
+  }
+  if (vs < 3.6 && hv < 11) Para.finish(P.x, h, P.z, 'stand', vs < 1.8 ? 'Perfect flare! Stand-up landing' : 'Stand-up landing');
+  else if (vs < 7.5) Para.finish(P.x, h, P.z, 'roll', 'A fast landing · you roll it out', 6 + vs * 2);
+  else Para.finish(P.x, h, P.z, 'hurt', 'A hard landing at ' + kmh + ' km/h', 12 + vs * 4);
+};
+Para.impact = function (what) {
+  const P = Para.p, tot = P.speed, kmh = Math.round(tot * 3.6); groundAt(P.x, P.z, _skg);
+  if (tot > 18) { Para.finish(P.x, _skg.h, P.z, 'dead', 'Hit ' + (what === 'tree' ? 'a tree' : 'a building') + ' at ' + kmh + ' km/h'); return; }
+  Para.finish(P.x, _skg.h, P.z, 'hurt', what === 'tree' ? 'Caught in a tree · you climb down' : 'Into a wall · you drop to the ground', 15 + tot * 2);
+};
+/* the nearest dry land: out along rings until a spot is not water */
+Para.shore = function (x, z) {
+  for (let r = 10; r < 3000; r += 15) for (let a = 0; a < TAU; a += Math.max(0.04, 6 / r)) { const qx = x + Math.sin(a) * r, qz = z + Math.cos(a) * r; groundAt(qx, qz, _skg2); if (!_skg2.water && _skg2.h > 0.5) return { x: qx, z: qz, h: _skg2.h }; }
+  return { x: 0, z: 0, h: terrainHeight(0, 0) };
+};
+/* back on your feet (or not): leaves the canopy lying on the ground for a while */
+Para.finish = function (x, h, z, how, why, hurt) {
+  const P = Para.p; Para.ended = true; Para.on = false; Para.dzOn = Para.dzOn && how !== 'dead';
+  document.body.classList.remove('para'); Para.hud(false); Para.memb.visible = false;
+  if (Para.mode === 'canopy' && how !== 'swim') { const C = Para.can; C.visible = true; Para.lines.visible = false; _skv.set(Math.sin(P.yaw) * 4, 0, Math.cos(P.yaw) * 4); C.position.set(x + _skv.x, h + 0.15, z + _skv.z); C.scale.set(1, 0.08, 0.7); C.quaternion.setFromEuler(_ske.set(0, P.yaw + 0.3, 0, 'YXZ')); Para.lieT = 8; }
+  else { Para.can.visible = Para.lines.visible = false; }
+  if (Para.hu) Para.hu.root.visible = false;
+  /* on foot where you came down */
+  if (!Foot.ped) Foot.ped = footNewPed(); Foot.ped.app = footApp(); loadAround(x, z, 6);
+  Foot.on = true; Foot.x = x; Foot.z = z; Foot.y = h; Foot.vx = Foot.vz = Foot.vy = 0; Foot.air = false; Foot.state = 'walk'; Foot.speed = 0; Foot.dip = 0.2; Foot.hitCool = 1;
+  Foot.yaw = Foot.body = Foot.dir = P.yaw; Foot.pitch = 0; Foot.camD = 3.4; Foot.tp = true; Foot.prevView = Cam.view; Cam.lookYaw = Cam.lookPitch = 0;
+  UI.footMode(true); syncPl(); Para.last = { how, why, x, z, vs: +(-P.vy).toFixed(2), hv: +Math.hypot(P.vx, P.vz).toFixed(2) };
+  const R = Para.save(); let pay = 0; const lines = [why];
+  if (how === 'dead' || how === 'hurt') { Foot.knock({ vx: P.vx * 0.5, vz: P.vz * 0.5 }, why); if (how === 'dead') Vit.hurt(9999, why); } else if (how === 'roll') { Vit.hurt(hurt || 8, why, true); Foot.dip = 0.22; }
+  if (how !== 'dead') {
+    if (Para.prox > 0) { const p = Math.round(Para.prox); pay += Math.round(p / 2); lines.push('Proximity ' + p + ' pts'); if (p > R.prox) R.prox = p; }
+    if (Para.dzOn && Para.dz && (how === 'stand' || how === 'roll')) { const d = Math.hypot(x - Para.dz.x, z - Para.dz.z); let i = PARA.DZR.findIndex((r) => d <= r); const p = i >= 0 ? PARA.DZPAY[i] : d < 100 ? 50 : 0; pay += p; lines.push((i === 0 ? 'BULLSEYE! ' : '') + d.toFixed(1) + ' m from the target'); if (R.best == null || d < R.best) R.best = +d.toFixed(1); }
+    if (pay > 0) { save.money += pay; lines.push('+' + money(pay)); Snd.win(); }
+    UI.banner(how === 'stand' ? 'TOUCHDOWN' : how === 'swim' ? 'SPLASHDOWN' : how === 'roll' ? 'LANDED' : 'OUCH', lines.join(' · '));
+  }
+  Para.dzOn = false; writeSave();
+};
+Para.key = function (code) {
+  if (!Para.on) { if (Para.near && (code === 'KeyE' || code === 'Enter')) { Para.dropZone(); return true; } return false; }
+  if (code === 'Space' || code === 'KeyH') { if (Para.mode !== 'canopy') { if (Para.p.agl < 8) return true; Para.mode = 'canopy'; Para.open = 0; Para.wing = false; Snd.noiseHit && Snd.ok && Snd.noiseHit(Snd.ctx.currentTime, 0.5, 0.5, 300, 60, Snd.sfx); Cam.shake = Math.max(Cam.shake, 0.6); UI.toast('Canopy open · A D steer · S brakes, flare just before the ground', 'good'); } return true; }
+  if (code === 'KeyE' || code === 'ShiftLeft' || code === 'ShiftRight') { if (Para.mode === 'free') { Para.mode = 'wing'; Snd.whoosh(); } else if (Para.mode === 'wing') Para.mode = 'free'; return true; }
+  return /^(KeyF|KeyG|KeyQ|KeyR|KeyX|KeyZ|KeyT)$/.test(code);
+};
+
+/* ---------- camera: a chase from above and behind in freefall and the suit, from behind and below the canopy under it ---------- */
+Para.camera = function (dt) {
+  const P = Para.p; if (!P) return; Cockpit.group.visible = false; car.ext.visible = true;
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), cn = Para.S.can, back = _skL(_skL(6.2, 7.5, Para.S.wing), 11, cn), up = _skL(_skL(3.0, 2.0, Para.S.wing), 1.6, cn);
+  /* the camera's offset from the diver is what eases (not its position), so it keeps up at 200 km/h */
+  const ox = -fx * back, oy = up, oz = -fz * back;
+  if (!Para.cam) Para.cam = { x: ox, y: oy, z: oz }; const C = Para.cam, k = 1 - Math.exp(-dt * 4); C.x += (ox - C.x) * k; C.y += (oy - C.y) * k; C.z += (oz - C.z) * k;
+  const cx = P.x + C.x, cz = P.z + C.z; groundAt(cx, cz, _skg2); const cy = Math.max(P.y + C.y, _skg2.h + 1.2);
+  const sh = save.set.shake ? Cam.shake : 0; camera.position.set(cx + (Math.random() - 0.5) * sh * 0.08, cy + (Math.random() - 0.5) * sh * 0.08, cz + (Math.random() - 0.5) * sh * 0.08);
+  camera.lookAt(P.x + fx * _skL(5, 2, cn), P.y + _skL(-2.2, 2.4, cn), P.z + fz * _skL(5, 2, cn));
+  const fov = save.set.fov + clamp(P.speed - 20, 0, 60) * 0.3; camera.fov += (fov - camera.fov) * k; camera.updateProjectionMatrix();
+};
+/* the haze thins as you climb, as it does in an aircraft (Fly.fog) */
+Para.fog = function () { if (!Para.on || !Para.p) return; const a = Math.max(0, Para.p.agl - 20); scene.fog.density *= 1 / (1 + a / 170); };
+Para.sound = function () {
+  if (!Snd.ok) return; const t = Snd.ctx.currentTime, P = Para.p, V = P ? P.speed : 0;
+  Snd.wind.g.gain.setTargetAtTime(Math.min(0.75, Math.pow(clamp(V / 60, 0, 1.3), 1.4) * 0.6 + Para.proxK * 0.04), t, 0.1); Snd.wind.f.frequency.setTargetAtTime(250 + V * 16 + Para.proxK * 120, t, 0.1);
+};
+/* the visuals, every frame (also after landing: the canopy lies on the ground for a few seconds) */
+Para.visual = function (dt, time) {
+  if (!Para.built) return;
+  if (Para.on) { Para.pose(dt, time); Para.membrane(); Para.canopy(time); Para.hu.root.visible = true; Para.hudTick(dt); return; }
+  if (Para.lieT > 0) { Para.lieT -= dt; if (Para.lieT <= 0) { Para.can.visible = false; } }
+  if (!Para.can.visible && Para.grp.visible) Para.grp.visible = false;
+};
+
+/* ---------- the drop zone ---------- */
+Para.plan = function () {
+  if (!Air.s || Para.dz) return; const A = Air.s, x = A.cx - 240, z = A.cz + 45; Para.dz = { x, z, h: A.H0 };
+};
+Para.buildDZ = function () {
+  const D = Para.dz; if (!D || Para.dzBuilt) return; Para.dzBuilt = true; const g = new THREE.Group();
+  const ring = (r0, r1, c, y) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 48), new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 - y * 10, polygonOffsetUnits: -2 })); m.rotation.x = -Math.PI / 2; m.position.set(D.x, D.h + 0.06 + y, D.z); m.receiveShadow = true; g.add(m); };
+  ring(13.5, 16, 0xffffff, 0); ring(8, 13.5, 0xe0262f, 0.005); ring(5.5, 8, 0xffffff, 0.01); ring(3, 5.5, 0xe0262f, 0.015); ring(0.01, 3, 0xffd23a, 0.02);
+  const beam = Para.beam = makeBeam('#3fd0ff', 3, 60); beam.position.set(D.x, D.h + 30, D.z); g.add(beam);
+  /* a windsock and a sign */
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 6, 8), new THREE.MeshStandardMaterial({ color: 0xdddddd })); pole.position.set(D.x + 22, D.h + 3, D.z + 6); g.add(pole);
+  const sock = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.2, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xff6a1f, side: THREE.DoubleSide })); sock.rotation.z = Math.PI / 2; sock.position.set(D.x + 23.1, D.h + 5.8, D.z + 6); g.add(sock);
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 192; const c = cv.getContext('2d'); c.fillStyle = '#0d3b66'; c.fillRect(0, 0, 512, 192); c.fillStyle = '#ffd23a'; c.font = '900 64px Arial'; c.textAlign = 'center'; c.fillText('DROP ZONE', 256, 82); c.fillStyle = '#fff'; c.font = '700 36px Arial'; c.fillText('SKYDIVING · E TO JUMP', 256, 150);
+  const tex = new THREE.CanvasTexture(cv), sign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.72), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); sign.position.set(D.x + 20, D.h + 2.4, D.z - 8); sign.rotation.y = -0.6; g.add(sign);
+  for (const sx of [-2, 2]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.4, 0.12), new THREE.MeshStandardMaterial({ color: 0x555555 })); p.position.set(D.x + 20 + Math.cos(0.6) * sx, D.h + 1.2, D.z - 8 + Math.sin(0.6) * sx); g.add(p); }
+  scene.add(g); Para.dzG = g;
+};
+Para.update = function () {
+  if (!Para.dz) Para.plan(); const D = Para.dz; if (!D) return; Para.buildDZ();
+  Para.near = !Para.on && !Para.pend && App.mode === 'play' && !Fly.on && !Boat.on && !Mi && !Race.on && Math.hypot(Pl.x - D.x, Pl.z - D.z) < 9 && (Foot.on || Math.abs(car.speed) < 5);
+  if (Para.beam) Para.beam.visible = !Para.on;
+};
+Para.prompt = function (pr) {
+  let h = null;
+  if (Para.on) { const P = Para.p; h = '<em>' + (Para.mode === 'canopy' ? 'CANOPY' : Para.mode === 'wing' ? 'WINGSUIT' : 'FREEFALL') + '</em> ' + (Para.mode === 'canopy' ? 'A D steer · S brake, flare to land' : (TouchIn.on ? 'CHUTE' : 'Space') + ' parachute · ' + (TouchIn.on ? 'WINGS' : 'E') + (Para.mode === 'wing' ? ' fold wings' : ' wingsuit')) + (Para.proxK > 0 ? ' · <b style="color:#ff8a3d">PROXIMITY ×' + Para.proxK.toFixed(1) + '</b>' : ''); void P; }
+  else if (Para.near) { const R = Para.save(); h = (TouchIn.on ? '<em>TAP</em> ' : '<em>E</em> ') + 'Drop Zone · skydive from ' + PARA.ALT + ' m · ' + (R.free ? money(PARA.PRICE) : 'first jump free') + (R.best != null ? ' · best landing ' + R.best + ' m' : ''); }
+  if (!h) return false; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
+};
+
+/* ---------- the altimeter ---------- */
+Para.hud = function (on) {
+  let el = document.getElementById('paraHud');
+  if (!el && on) {
+    el = document.createElement('div'); el.id = 'paraHud'; el.innerHTML = '<div class="skA"><b>0</b><i>M</i></div><div class="skV"></div><div class="skM"></div><div class="skP">PULL</div><div class="skT"><em></em><span></span></div>'; document.body.appendChild(el);
+    const st = document.createElement('style'); st.textContent = '#paraHud{position:fixed;left:calc(18px + env(safe-area-inset-left,0px));top:calc(84px + env(safe-area-inset-top,0px));z-index:9;text-align:left;color:#fff;font-family:var(--display);text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none}#paraHud .skA b{font-size:clamp(34px,6vw,56px);font-style:italic}#paraHud .skA i{font-size:16px;margin-left:4px;opacity:.8}#paraHud .skV,#paraHud .skM{font-family:var(--ui);font-size:15px;opacity:.9}#paraHud .skM{color:#ffd23a;letter-spacing:.12em}#paraHud .skP{display:none;margin-top:6px;font-size:40px;color:#ff3b4a;animation:skP .35s steps(2) infinite}#paraHud.pull .skP{display:block}@keyframes skP{50%{opacity:.2}}#paraHud .skT{display:none;margin-top:8px;font-family:var(--ui);font-size:14px}#paraHud .skT span{display:inline-block;margin-left:6px;font-size:20px}#paraHud .skT em{font-style:normal}#paraHud.dz .skT{display:block}body.para #spd,body.para #mp,body.para .gear{visibility:hidden}';
+    document.head.appendChild(st);
+  }
+  if (el) el.hidden = !on;
+};
+Para.hudTick = function (dt) {
+  Para.hudT -= dt; if (Para.hudT > 0) return; Para.hudT = 0.08; const el = document.getElementById('paraHud'); if (!el) return; const P = Para.p, ft = save.set.units === 'mph';
+  el.querySelector('.skA b').textContent = Math.max(0, Math.round(ft ? P.agl * 3.281 : P.agl)).toLocaleString(); el.querySelector('.skA i').textContent = ft ? 'FT' : 'M';
+  el.querySelector('.skV').textContent = '▼ ' + Math.round(toUnit(Math.max(0, -P.vy) * 3.6)) + ' · ▶ ' + Math.round(toUnit(Math.hypot(P.vx, P.vz) * 3.6)) + ' ' + unitName().toLowerCase();
+  el.querySelector('.skM').textContent = Para.mode === 'canopy' ? (Para.open < 1 ? 'OPENING' : 'CANOPY') : Para.mode === 'wing' ? 'WINGSUIT' : 'FREEFALL';
+  el.classList.toggle('pull', Para.mode !== 'canopy' && P.agl < PARA.PULL && P.vy < -10);
+  const dz = Para.dzOn && Para.dz; el.classList.toggle('dz', !!dz);
+  if (dz) { const D = Para.dz, d = Math.hypot(D.x - P.x, D.z - P.z), rel = angDiff(P.yaw, Math.atan2(D.x - P.x, D.z - P.z)), sp = el.querySelector('.skT span'); el.querySelector('.skT em').textContent = 'TARGET ' + Math.round(d) + ' m'; sp.style.transform = 'rotate(' + (rel * 180 / Math.PI).toFixed(0) + 'deg)'; sp.textContent = '↑'; }
+};
+
 /* ---- js/08_phone.js ---- */
 /* ================= THE PHONE =================
    A phone icon at the top left (or O) opens your phone. The game keeps running while it is open; Esc or O puts it away. Apps:
@@ -21372,7 +21939,7 @@ const Mission = { nearby: null };
      Messages  everything said on the phone and the radio.       Quests  the story's quest log (Story Mode).
      Map, Garage (the pause menu's), Bank (your money and reputation), Camera (saves a picture of the screen), Music (on / off). */
 const Phone = { open: false, app: 'home', el: null, btn: null, call: null, called: {} };
-const PHONE_APPS = [['contacts', '📇', 'Contacts'], ['messages', '💬', 'Messages'], ['quests', '📖', 'Quests'], ['map', '🗺️', 'Map'], ['garage', '🚗', 'Garage'], ['bank', '🏦', 'Bank'], ['camera', '📷', 'Camera'], ['music', '🎵', 'Music'], ['biz', '💼', 'Business'], ['dispatch', '🚨', 'Dispatch']];
+const PHONE_APPS = [['contacts', '📇', 'Contacts'], ['messages', '💬', 'Messages'], ['quests', '📖', 'Quests'], ['map', '🗺️', 'Map'], ['garage', '🚗', 'Garage'], ['bank', '🏦', 'Bank'], ['camera', '📷', 'Camera'], ['music', '🎵', 'Music'], ['biz', '💼', 'Business'], ['dispatch', '🚨', 'Dispatch'], ['zombie', '🧟', 'Zombie Night']];
 /* ---------- calls: they pick up, and you talk ----------
    A call rings, then they answer (what they say first depends on where the story is and how they feel about you). You pick what to say from the
    buttons; each answer can move the relationship, and some set things going (ask Mara out and the dinner is on; say sorry to Rico and you may be
@@ -21503,6 +22070,7 @@ Phone.render = function () {
   else if (a === 'bank') h = top('Bank') + '<div class="ph-bank"><small>Balance</small><b>' + money(save.money) + '</b><small>Reputation ' + save.rep + '</small>' + (save.int && save.int.acct ? '<small>Savings ' + money(save.int.acct) + '</small>' : '') + '</div>';
   else if (a === 'biz') h = top('Business') + Biz.phoneHtml();
   else if (a === 'dispatch') h = top('Dispatch') + Duty.phoneHtml();
+  else if (a === 'zombie') h = top('Zombie Night') + Zom.phoneHtml();
   scr.innerHTML = h;
 };
 Phone.init = function () {
@@ -21525,7 +22093,7 @@ Phone.init = function () {
   const p = Phone.el = document.createElement('div'); p.id = 'phone'; p.hidden = true; p.innerHTML = '<div class="scr"></div>'; document.body.appendChild(p);
   p.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.say) Phone.say(+t.dataset.say); else if (t.dataset.hang) Phone.hang(); else if (t.dataset.ph) { if (Phone.call) Phone.hang(); Phone.go(t.dataset.ph); } else if (t.dataset.call) Phone.dial(t.dataset.call); else if (t.dataset.svc) Phone.service(t.dataset.svc); else if (t.dataset.biz) Biz.phoneAct(t.dataset.biz); else if (t.dataset.duty) Duty.phoneAct(t.dataset.duty);
+    if (t.dataset.say) Phone.say(+t.dataset.say); else if (t.dataset.hang) Phone.hang(); else if (t.dataset.ph) { if (Phone.call) Phone.hang(); Phone.go(t.dataset.ph); } else if (t.dataset.call) Phone.dial(t.dataset.call); else if (t.dataset.svc) Phone.service(t.dataset.svc); else if (t.dataset.biz) Biz.phoneAct(t.dataset.biz); else if (t.dataset.duty) Duty.phoneAct(t.dataset.duty); else if (t.dataset.zom) Zom.phoneAct(t.dataset.zom);
     else if (t.dataset.act === 'sqt') { Story.trackSet(t.dataset.id); Phone.render(); }
     else if (t.dataset.act === 'sqreset' || t.dataset.act === 'sqreset2') Story.resetClick(t);
   });
@@ -31312,6 +31880,7 @@ UI.update = function (dt) {
   const pr = E.prompt;
   if (Rally.on || Drag.on || Derby.on) { if (!pr.hidden) pr.hidden = true; }
   else if (!Foot.on && !Fly.on && !Boat.on && Heist.prompt(pr)) { /* Gold Rush */ }
+  else if (!Fly.on && !Boat.on && Para.prompt(pr)) { /* skydiving (08_sky.js) */ }
   else if (!Fly.on && !Boat.on && Surf.prompt(pr)) { /* Surf Club */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Dunes.prompt(pr)) { /* Dune Dash */ }
   else if (Fly.on) { Fly.prompt(pr); Fly.hud(dt); }
@@ -31611,6 +32180,8 @@ function onKey(code) {
   if (Drag.on) { if (code === 'KeyR') { Drag.again(); return; } if (/^(KeyE|Enter|KeyF|KeyG|KeyM|KeyQ|KeyH)$/.test(code)) return; }
   if (Rally.on) { if (code === 'KeyR') { Rally.reset(); return; } if (/^(KeyE|Enter|KeyF|KeyG|KeyM|KeyQ|KeyH)$/.test(code)) return; }
   if (Heist.key(code)) return;
+  if (Grap.key(code)) return;   /* the grappling hook (07_grap.js) */
+  if (Para.key(code)) return;   /* skydiving, the drop zone (08_sky.js) */
   if (Surf.key(code)) return;
   if (Dunes.key(code)) return;
   if (Ruin.playKey(code)) return;
@@ -34992,6 +35563,176 @@ GOpen.css = function () {
   document.head.appendChild(st);
 };
 
+/* ---- js/14_zom.js ---- */
+/* ================= ZOMBIE NIGHT =================
+   Every so often, when night falls, the dead rise. Survive until dawn.
+   When: at 22:00 on one night in four (the first night after you get this update is a sure thing), or any time from the phone's ZOMBIE NIGHT app.
+   The night: four minutes of real time, the clock running on to 04:00, then dawn. The streets empty (everyone is hiding), a green fog rolls in,
+   a siren wails, and the dead claw their way up out of the ground around you, more and more as the night goes on:
+     WALKERS  slow, shambling, arms out, a dragging foot
+     RUNNERS  sprint at you, arms flailing
+     BRUTES   big and slow, hit hard and take a lot of stopping
+   They come for you wherever you are. On foot they bite (keep moving); at a car that has stopped they pound on it and wreck it. Run them down
+   (fast enough and they stay down), or fight: punches and kicks knock them back and finish them. A body crumbles to ash after a few seconds.
+   Dawn: the rest burn away in the sunrise and you are paid for surviving and for every one you put down. Get WASTED and the night ends for you.
+   Each zombie is a full Human (the pedestrian bodies and gait, 07_peds.js) with a zombie look and pose, posed alongside the pedestrians. */
+const ZOM = { LEN: 240, MAXN: 30, R0: 18, R1: 48, BITE: 8, PAY: 5000, KILL: 100, CHANCE: 0.25 };
+const Zom = { on: false, list: [], left: 0, kills: 0, spawnT: 0, groanT: 0, sirenT: 0, prevTod: null, hud: null, prevPunch: -1, startTod: 22 };
+const _zg = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false }, _zfog = lc(0x16210f);
+
+Zom.S = function () { if (save.zom) return save.zom; let r = null; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); r = s && s.zom; } catch (e) { r = null; } save.zom = { nights: (r && r.nights | 0) || 0, survived: (r && r.survived | 0) || 0, best: (r && r.best | 0) || 0, first: !!(r && r.first) }; return save.zom; };
+
+/* ---------- a zombie's look: a pedestrian gone grey-green, clothes filthy and dark ---------- */
+const ZSKIN = [0x8fa37a, 0x7d8f6c, 0x9aa48a, 0x6f7f62].map(lc), _zc = new THREE.Color(), _zd = new THREE.Color(0x2e221c);
+function zomLook(kind) {
+  const a = pedRandomLook(); a.kid = false; a.old = false; a.hat = null; a.glasses = false; a.sun = false; a.bag = false; a.phone = false;
+  a.skin = ZSKIN[(Math.random() * ZSKIN.length) | 0]; const dirty = (c, k) => _zc.copy(c).lerp(_zd, k).clone();
+  a.shirt = dirty(a.shirt, 0.55); a.pants = dirty(a.pants, 0.45); if (a.sleeve === false) a.sleeve = true; a.hair = dirty(a.hair, 0.3); a.shoe = dirty(a.shoe, 0.5);
+  if (kind === 'brute') { a.stout = 1.35; a.s = 1.12; } else a.stout = Math.min(a.stout || 1, 1.05);
+  return a;
+}
+
+/* ---------- starting and ending ---------- */
+Zom.start = function () {
+  if (Zom.on || App.mode !== 'play') return; const S = Zom.S(); S.nights++; S.first = true; writeSave();
+  Zom.on = true; Zom.left = ZOM.LEN; Zom.kills = 0; Zom.spawnT = 1.5; Zom.groanT = 2; Zom.sirenT = 4; Zom.list = []; App.tod = Zom.startTod;
+  document.body.classList.add('zom'); Zom.ui(true); if (Peds.list) for (const p of Peds.list) if (!p.keep) p.state = 'gone';
+  UI.banner('ZOMBIE NIGHT', 'The dead are rising · survive until dawn · run them down or fight them off'); Snd.fail();
+};
+Zom.end = function (survived) {
+  if (!Zom.on) return; Zom.on = false; const S = Zom.S();
+  for (const z of Zom.list) if (z.state !== 'dead') Zom.kill(z, 0, 0, true);
+  const pay = survived ? ZOM.PAY + Zom.kills * ZOM.KILL : Zom.kills * Math.round(ZOM.KILL / 2); save.money += pay; if (survived) S.survived++; if (Zom.kills > S.best) S.best = Zom.kills; writeSave();
+  if (survived) { App.tod = 5.7; UI.banner('DAWN', 'You survived Zombie Night · ' + Zom.kills + ' put down · +' + money(pay)); Snd.win(); }
+  else UI.toast('Zombie Night is over for you · ' + Zom.kills + ' put down' + (pay ? ' · +' + money(pay) : ''), 'bad');
+  document.body.classList.remove('zom'); Zom.ui(false);
+};
+
+/* ---------- each frame ---------- */
+Zom.update = function (dt) {
+  /* the schedule: one night in four at 22:00 (the first one after the update for sure) */
+  if (!Zom.on) { const t = App.tod; if (Zom.prevTod != null && save.set.cycle && Zom.prevTod < 22 && t >= 22 && App.mode === 'play' && !Mi && !Race.on && !Rally.on && !Derby.on && !Drag.on) { const S = Zom.S(); if (!S.first || Math.random() < ZOM.CHANCE) Zom.start(); } Zom.prevTod = t; Zom.tidy(dt); return; }
+  Zom.prevTod = App.tod;
+  if (Vit.dead) { Zom.end(false); return; }
+  Zom.left -= dt; const prog = 1 - Zom.left / ZOM.LEN; App.tod = (Zom.startTod + 6 * clamp(prog, 0, 1)) % 24;
+  if (Zom.left <= 0) { Zom.end(true); return; }
+  /* the siren at the start, groans through the night */
+  if (Zom.sirenT > 0) { Zom.sirenT -= dt; Snd.loopSet('zsiren', 420 + 260 * (0.5 + 0.5 * Math.sin(App.time * 1.6)), 0.05 * Math.min(1, Zom.sirenT), 'sawtooth', 1400); }
+  Zom.groanT -= dt; if (Zom.groanT <= 0 && Snd.ok) { Zom.groanT = 0.9 + Math.random() * 1.6; const live = Zom.list.filter((z) => z.state !== 'dead'); if (live.length) { const z = live[(Math.random() * live.length) | 0], d = Math.hypot(z.x - Pl.x, z.z - Pl.z), v = 0.09 * clamp(1 - d / 60, 0, 1); if (v > 0.005) { const t = Snd.ctx.currentTime, f = z.kind === 'brute' ? 62 : 85 + Math.random() * 40; Snd.tone(t, f, 0.9, 'sawtooth', v, 380, 0.15); Snd.tone(t + 0.05, f * 1.5, 0.7, 'sawtooth', v * 0.4, 500, 0.2); } } }
+  /* more of them as the night goes on */
+  const live = Zom.list.reduce((n, z) => n + (z.state !== 'dead' ? 1 : 0), 0), want = Math.round(8 + (ZOM.MAXN - 8) * prog);
+  Zom.spawnT -= dt; if (live < want && Zom.spawnT <= 0) { Zom.spawnT = 0.7; Zom.spawn(); }
+  /* your punches */
+  if (Foot.on && Fight.t >= 0 && Fight.t < Zom.prevPunch) Zom.punch(); if (Foot.on && Fight.t >= 0 && Zom.prevPunch < 0) Zom.punch(); Zom.prevPunch = Foot.on ? Fight.t : -1;
+  for (const z of Zom.list) Zom.step(z, dt);
+  Zom.tidy(dt); Zom.hudTick();
+};
+/* up out of the ground somewhere around you, behind you if possible, never in the sea or inside a building */
+Zom.spawn = function () {
+  camera.getWorldDirection(_zv); for (let k = 0; k < 14; k++) {
+    const a = Math.random() * TAU, r = ZOM.R0 + Math.random() * (ZOM.R1 - ZOM.R0), x = Pl.x + Math.sin(a) * r, z = Pl.z + Math.cos(a) * r;
+    if (k < 9 && (Math.sin(a) * _zv.x + Math.cos(a) * _zv.z) > 0.35) continue;
+    groundAt(x, z, _zg); if (_zg.water || footBlockedAt(x, z) || Math.abs(_zg.h - Pl.y) > 12) continue;
+    const roll = Math.random(), kind = roll < 0.14 ? 'brute' : roll < 0.45 ? 'runner' : 'walker';
+    const zz = { zom: true, kind, app: zomLook(kind), x, y: _zg.h - 1.8, z, gy: _zg.h, yaw: Math.atan2(Pl.x - x, Pl.z - z), v: 0, ph: Math.random() * TAU, state: 'emerge', t: 0, seed: Math.random() * 20, hp: kind === 'brute' ? 260 : kind === 'runner' ? 70 : 100,
+      vt: kind === 'runner' ? 4.3 + Math.random() * 0.6 : kind === 'brute' ? 1.1 : 1.0 + Math.random() * 0.5, atk: 0, atkT: 0.6, vx: 0, vz: 0, vy: 0, tilt: 0, spin: 0 };
+    Zom.list.push(zz); for (let i = 0; i < 6; i++) emit(Part.smoke, x + (Math.random() - 0.5), _zg.h + 0.1, z + (Math.random() - 0.5), (Math.random() - 0.5), 0.6, (Math.random() - 0.5), 1.2, 0.6, 1.2, 0.32, 0.27, 0.2, 0.6, -0.2);
+    return true;
+  }
+  return false;
+};
+const _zv = new THREE.Vector3(), _zo = {};
+Zom.step = function (z, dt) {
+  z.t += dt; if (z.atk > 0) z.atk = Math.max(0, z.atk - dt * 2.2);
+  if (z.state === 'dead') return;
+  if (z.state === 'emerge') { groundAt(z.x, z.z, _zg); z.gy = _zg.h; const e = Math.min(1, z.t / 1.5); z.y = z.gy - (1 - sm01(e)) * 1.8; z.yaw += angDiff(z.yaw, Math.atan2(Pl.x - z.x, Pl.z - z.z)) * Math.min(1, dt * 3); if (e >= 1) { z.state = 'chase'; z.t = 0; } return; }
+  if (z.state === 'down') { if (!z.air) { if (z.t > 2.4) { z.state = 'rise'; z.t = 0; } } else { z.x += z.vx * dt; z.z += z.vz * dt; } return; }
+  if (z.state === 'rise') { if (z.t > 0.9) { z.state = 'chase'; z.t = 0; } return; }
+  /* chasing you */
+  const tx = Pl.x, tz = Pl.z, dx = tx - z.x, dz = tz - z.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz);
+  z.yaw += angDiff(z.yaw, want) * Math.min(1, dt * (z.kind === 'runner' ? 6 : 2.5));
+  const reach = Foot.on ? 1.05 : 2.6, close = d < reach;
+  const vT = close ? 0 : z.vt * (z.kind === 'walker' ? 0.85 + 0.25 * Math.max(0, Math.sin(z.ph)) : 1);   /* (walkers lurch, dragging a foot) */
+  z.v += (vT - z.v) * Math.min(1, dt * 4);
+  let nx = z.x + Math.sin(z.yaw) * z.v * dt, nz = z.z + Math.cos(z.yaw) * z.v * dt;
+  if (footBlockedAt(nx, nz)) { const s = (z.seed % 2 < 1 ? 1 : -1); for (const a of [0.8, -0.8, 1.6, -1.6]) { const yy = z.yaw + a * s, qx = z.x + Math.sin(yy) * z.v * dt, qz = z.z + Math.cos(yy) * z.v * dt; if (!footBlockedAt(qx, qz)) { nx = qx; nz = qz; break; } else { nx = z.x; nz = z.z; } } }
+  z.x = nx; z.z = nz;
+  /* keep apart from each other */
+  for (const o of Zom.list) { if (o === z || o.state === 'dead' || o.state === 'emerge') continue; const ex = z.x - o.x, ez = z.z - o.z, e2 = ex * ex + ez * ez; if (e2 < 0.45 && e2 > 1e-6) { const e = Math.sqrt(e2), k = (0.67 - e) * 0.5; z.x += ex / e * k; z.z += ez / e * k; } }
+  groundAt(z.x, z.z, _zg); z.gy = _zg.h; z.y = _zg.h + 0.09; z.ph += TAU * z.v / pedCyc(Math.max(0.3, z.v), z.app) * dt;
+  /* the attack: a bite on foot, pounding on a stopped car */
+  z.atkT -= dt;
+  if (close && z.atkT <= 0) {
+    z.atkT = z.kind === 'runner' ? 0.9 : 1.3; z.atk = 1;
+    if (Foot.on && Foot.state === 'walk' && Math.abs(Foot.y - z.y) < 1.5) { Vit.hurt(ZOM.BITE * (z.kind === 'brute' ? 2 : 1), z.kind === 'brute' ? 'Mauled by a brute' : 'Zombie bite'); Snd.punch && Snd.punch(); }
+    else if (!Foot.on && !Fly.on && !Boat.on && !Para.on && Math.abs(car.speed) < 4) { car.health = Math.max(0, car.health - (z.kind === 'brute' ? 4 : 1.5)); Snd.crash(3 + (z.kind === 'brute' ? 4 : 0)); Cam.shake = Math.max(Cam.shake, 0.25); }
+  }
+  /* run down by your car: fast enough and they stay down */
+  if (!Foot.on && !Fly.on && !Boat.on) { const sp = Math.abs(car.speed); if (sp > 3.5) { const s = Math.sin(car.yaw), c = Math.cos(car.yaw); for (let k = 0; k < 3; k++) { const qx = car.x + s * CIRC[k][0], qz = car.z + c * CIRC[k][0], ex = z.x - qx, ez = z.z - qz, rr = CIRC[k][1] + 0.35; if (ex * ex + ez * ez < rr * rr) { Zom.hitBy(z, car.vx, car.vz, sp * 14); break; } } } }
+};
+Zom.hitBy = function (z, vx, vz, dmg) {
+  z.hp -= dmg; Snd.crash(6 + Math.min(10, dmg / 30)); Cam.shake = Math.max(Cam.shake, 0.5);
+  for (let i = 0; i < 8; i++) emit(Part.spark, z.x, z.gy + 1, z.z, vx * 0.2 + (Math.random() - 0.5) * 4, 2 + Math.random() * 3, vz * 0.2 + (Math.random() - 0.5) * 4, 0.5, 0.3, 0, 0.35, 0.05, 0.04, 1, 9);
+  if (z.hp <= 0) Zom.kill(z, vx, vz, false); else { z.state = 'down'; z.t = 0; z.air = false; z.vx = vx * 0.5; z.vz = vz * 0.5; z.vy = 2.5; }
+};
+Zom.kill = function (z, vx, vz, dawn) { if (z.state === 'dead') return; if (!dawn) Zom.kills++; z.state = 'dead'; z.dawn = !!dawn; z.t = 0; z.vx = vx * 0.6 || (Math.random() - 0.5) * 2; z.vz = vz * 0.6 || (Math.random() - 0.5) * 2; z.vy = 2 + Math.hypot(vx, vz) * 0.15; };
+/* your punch: whoever is in front of you, within reach */
+Zom.punch = function () {
+  const F = Foot, s = Math.sin(F.body), c = Math.cos(F.body), heavy = Fight.heavy || false;
+  for (const z of Zom.list) { if (z.state !== 'chase' && z.state !== 'rise') continue; const dx = z.x - F.x, dz = z.z - F.z, d = Math.hypot(dx, dz); if (d > 1.55 || (dx * s + dz * c) / (d || 1) < 0.45) continue;
+    Zom.hitBy(z, s * 5, c * 5, (heavy ? 55 : 38) * (z.kind === 'brute' ? 0.7 : 1)); break; }
+};
+/* the dead crumble to ash; at dawn they all go up in smoke */
+Zom.tidy = function (dt) {
+  for (let i = Zom.list.length - 1; i >= 0; i--) { const z = Zom.list[i]; if (z.state !== 'dead') continue;
+    if (z.t > (z.dawn ? 1.2 : 4) && Math.random() < dt * 20) emit(Part.smoke, z.x + (Math.random() - 0.5), z.gy + 0.3, z.z + (Math.random() - 0.5), (Math.random() - 0.5) * 0.5, 0.8, (Math.random() - 0.5) * 0.5, 1.5, 0.7, 1.5, 0.22, 0.2, 0.18, 0.7, -0.3);
+    if (z.t > (z.dawn ? 3 : 6)) { if (z.hu) { Human.dispose(z.hu); HU.live.delete(z.hu); z.hu.dead = true; } Zom.list.splice(i, 1); } else z.t += 0; }
+  if (!Zom.on) for (const z of Zom.list) z.t += dt;
+};
+/* posed alongside the pedestrians (writePeds calls this before it clears away bodies nobody drew) */
+Zom.pose = function (time, dt) {
+  if (!Zom.list.length) return; const cx = camera.position.x, cz = camera.position.z;
+  for (const z of Zom.list) {
+    const d2 = (z.x - cx) ** 2 + (z.z - cz) ** 2; if (d2 > 160 * 160) { if (z.hu) z.hu.seen = HU.frame; continue; }
+    if (z.state === 'dead' || z.state === 'down') { const was = z.state, p = z; p.state = 'down'; if (!p.hu || !p.hu.rag) p.air = false; pedPose(p, time, dt, false, d2 > 780); if (p.hu && p.hu.rag) { p.hu.rag.gy = z.gy - 0.02; } p.state = was; continue; }
+    const st = z.state; z.state = st === 'chase' ? 'chase' : 'stand'; pedPose(z, time, dt, false, d2 > 780); z.state = st;
+    if (z.hu && z.eyesOn !== z.hu) Zom.eyes(z);
+  }
+};
+/* faint glowing eyes, so you can pick them out in the dark */
+const _zeG = new THREE.SphereGeometry(0.012, 6, 4), _zeM = new THREE.MeshBasicMaterial({ color: 0xc8ff4a });
+Zom.eyes = function (z) { const hd = z.hu.b.head; for (const sx of [-1, 1]) { const e = new THREE.Mesh(_zeG, _zeM); e.position.set(sx * 0.032, 0.122, 0.08); hd.add(e); } z.eyesOn = z.hu; };
+/* the zombie body language, applied inside pedPose (07_peds.js) */
+function zomPose(p, time, sd, sp1, o) {
+  const run = p.kind === 'runner' && p.v > 2;
+  o.aL = 1.3 + 0.18 * Math.sin(time * 2.1 + sd); o.aR = 1.2 + 0.2 * Math.sin(time * 1.7 + sd * 2); o.eL = 0.22; o.eR = 0.34; o.spread = 0.14; o.wrL = o.wrR = -0.25;
+  o.lean += 0.2; o.hroll += 0.3 * Math.sin(sd * 3.1) + 0.08 * Math.sin(time * 1.3 + sd); o.nod += 0.22; o.gyaw += 0.12 * Math.sin(time * 0.9 + sd);
+  if (run) { o.aL = 0.4 + 1.2 * Math.max(0, -sp1); o.aR = 0.4 + 1.2 * Math.max(0, sp1); o.eL = o.eR = 0.8; o.lean += 0.12; o.spread = 0.3; }
+  if (p.state === 'emerge') { const e = Math.min(1, p.t / 1.5); o.aL = o.aR = 2.6 - e * 1.2; o.eL = o.eR = 0.4; o.spread = 0.35; o.lean = 0.35 * (1 - e); }
+  if (p.atk > 0) { const u = 1 - p.atk; o.aR = lerp(o.aR, 2.3, Math.sin(u * Math.PI)); o.eR = lerp(o.eR, 0.1, Math.sin(u * Math.PI)); o.aL = lerp(o.aL, 1.9, Math.sin(u * Math.PI) * 0.7); o.lean += 0.15 * Math.sin(u * Math.PI); o.nod += 0.2 * Math.sin(u * Math.PI); }
+}
+
+/* ---------- the night's look and the HUD ---------- */
+Zom.fog = function () { if (!Zom.on || !scene.fog) return; scene.fog.color.lerp(_zfog, 0.55); scene.fog.density *= 1.35; };
+Zom.ui = function (on) {
+  let el = document.getElementById('zomHud');
+  if (!el && on) {
+    el = document.createElement('div'); el.id = 'zomHud'; document.body.appendChild(el); const v = document.createElement('div'); v.id = 'zomV'; document.body.appendChild(v);
+    const st = document.createElement('style'); st.textContent = '#zomHud{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:12;background:rgba(20,30,14,.82);border:1px solid #6f9a4a;color:#c8f29a;font-family:var(--ui);font-weight:700;letter-spacing:.06em;padding:6px 16px;border-radius:16px;white-space:nowrap;pointer-events:none;text-shadow:0 0 8px rgba(120,220,60,.5)}#zomHud b{color:#fff}#zomV{position:fixed;inset:0;pointer-events:none;z-index:3;display:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(30,60,10,.45) 100%)}body.zom #zomV{display:block}';
+    document.head.appendChild(st);
+  }
+  if (el) el.hidden = !on;
+};
+Zom.hudTick = function () { const el = document.getElementById('zomHud'); if (!el) return; const s = Math.max(0, Math.ceil(Zom.left)), live = Zom.list.filter((z) => z.state !== 'dead').length;
+  const h = '🧟 ZOMBIE NIGHT · <b>' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '</b> TO DAWN · <b>' + Zom.kills + '</b> DOWN · ' + live + ' AROUND'; if (el._h !== h) { el._h = h; el.innerHTML = h; } };
+/* the phone app */
+Zom.phoneHtml = function () {
+  const S = Zom.S(); let h = '<p class="ph-empty" style="margin:0 0 8px">' + (Zom.on ? 'It’s happening. Survive until dawn: ' + Math.ceil(Zom.left) + ' s · ' + Zom.kills + ' put down.' : 'One night in four at 22:00 the dead rise. Or don’t wait.') + '</p>';
+  if (!Zom.on) h += '<button type="button" class="ph-row" data-zom="start"><span class="ph-av s">🧟</span><span><b>Start Zombie Night now</b><small>Four minutes until dawn · ' + money(ZOM.PAY) + ' for surviving + ' + money(ZOM.KILL) + ' a kill</small></span></button>';
+  h += '<p class="ph-empty" style="margin:8px 0 0">Nights ' + S.nights + ' · survived ' + S.survived + ' · best ' + S.best + ' put down</p>'; return h;
+};
+Zom.phoneAct = function (a) { if (a === 'start') { Phone.toggle(false); Zom.start(); } };
+
 /* ---- js/99_main.js ---- */
 /* ================= MAIN: boot, game loop ================= */
 const tick = () => new Promise((res) => { let d = false; const f = () => { if (!d) { d = true; res(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
@@ -35095,7 +35836,7 @@ function titleCamera(dt) {
 function step(dt) {
   const c = car;
   syncPl();
-  if (Surf.on) { Foot.parkCar(c); Surf.step(dt); } else if (Fly.on) { Foot.parkCar(c); Fly.step(dt); syncPl(); } else if (Boat.on) { Foot.parkCar(c); Boat.step(dt); syncPl(); } else if (Foot.on) { Foot.parkCar(c); Foot.step(dt); syncPl(); } else { readControls(dt); if (Vit.dead) { c.thr = 0; c.brk = 1; } else Vit.drive(c); }
+  if (Para.on) { Foot.parkCar(c); Para.step(dt); syncPl(); } else if (Surf.on) { Foot.parkCar(c); Surf.step(dt); } else if (Fly.on) { Foot.parkCar(c); Fly.step(dt); syncPl(); } else if (Boat.on) { Foot.parkCar(c); Boat.step(dt); syncPl(); } else if (Foot.on) { Foot.parkCar(c); Foot.step(dt); syncPl(); } else { readControls(dt); if (Vit.dead) { c.thr = 0; c.brk = 1; } else Vit.drive(c); }
   const n = Math.min(10, Math.ceil(dt / (1 / 120))), h = dt / n;
   c.crashFlag = 0; c.landImpact = 0; c.hitB = null; Police.ram = false;
   if (Bots.on) Bots.update(dt, Race.refProg());
@@ -35146,7 +35887,7 @@ function step(dt) {
   if (Drag.on) { Drag.update(dt); carFx(dt); return; }
   if (Derby.on) { Derby.update(dt); carFx(dt); return; }   /* and the derby bowl */   /* so is the drag strip */   /* the stage is its own little world: no traffic, people, police or missions */
   /* world */
-  if (!(Fly.on && Fly.agl > 25)) { updateTraffic(dt); updatePeds(dt); } Police.update(dt); if (Foot.on) Foot.scan(); Fly.scan(); Boat.scan(dt); if (!Rally.on && !Derby.on && !Drag.on) { Rail.update(dt); Heist.update(dt); Surf.update(dt); Surf.visual(dt, App.time); Dunes.update(dt); Volc.update(dt); Wild.update(dt); } Talk.tick(dt); Rel.tick(dt); Home.tick(dt); Shop.tick(); Wk.tick(); Ven.tick(); Bld.tick(); Race.tick(); Race.update(dt); Jack.tick(dt); Fare.tick(dt); Court.tick(dt); updateMission(dt); Story.tick(dt); VM.update(dt); updateGPS(dt);
+  if (!(Fly.on && Fly.agl > 25) && !(Para.on && Para.p.agl > 40)) { updateTraffic(dt); updatePeds(dt); } Police.update(dt); if (Foot.on) Foot.scan(); Fly.scan(); Boat.scan(dt); if (!Rally.on && !Derby.on && !Drag.on) { Rail.update(dt); Heist.update(dt); Surf.update(dt); Surf.visual(dt, App.time); Para.update(); Para.visual(dt, App.time); Zom.update(dt); Dunes.update(dt); Volc.update(dt); Wild.update(dt); } Talk.tick(dt); Rel.tick(dt); Home.tick(dt); Shop.tick(); Wk.tick(); Ven.tick(); Bld.tick(); Race.tick(); Race.update(dt); Jack.tick(dt); Fare.tick(dt); Court.tick(dt); updateMission(dt); Story.tick(dt); VM.update(dt); updateGPS(dt);
   if (Waypoint.on && !Mi && Math.hypot(Waypoint.x - Pl.x, Waypoint.z - Pl.z) < 28) { Waypoint.on = false; GPS.t = 0; UI.toast('Destination reached', 'good'); }
   carFx(dt);
 }
@@ -35190,12 +35931,12 @@ function frame(now) {
   if (save.set.cycle) App.tod = (App.tod + dt * 0.02 * save.set.cycle) % 24;
   App.dmg = Math.max(0, App.dmg - dt * 1.1);
   if (App.mode === 'play') {
-    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); Dive.tick(dt); WxEv.tick(dt); Ghost.tick(dt); Season.tick(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); BDmg.update(dt); Ruin.tick(dt); Quake.tick(dt); Bridge.tick(dt); GOpen.tick(dt); if (Fly.on) Fly.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam(); Bridge.cam(dt);
+    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); Dive.tick(dt); WxEv.tick(dt); Ghost.tick(dt); Season.tick(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); BDmg.update(dt); Ruin.tick(dt); Quake.tick(dt); Bridge.tick(dt); GOpen.tick(dt); if (Fly.on) Fly.camera(dt); else if (Para.on) Para.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); Grap.tick(dt);   /* (after the camera, so the crosshair and a shot see the same view) */ if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam(); Bridge.cam(dt);
     if (!Cam.dragging) { Cam.lookYaw *= Math.exp(-dt * 4); Cam.lookPitch *= Math.exp(-dt * 4); }
   } else { updateTraffic(dt); updatePeds(dt); Rail.update(dt); if (App.mode === 'cut') Cut.frame(dt); else titleCamera(dt); }
   updateMarkerVis(dt, App.time); Story.visual(dt); Phone.tick(); Shop.visual(dt, App.time); Wk.visual(dt, App.time); Ven.visual(dt, App.time); Col.update(dt, App.time); Dunes.visual(dt); Bots.visual(dt); updateParticles(dt); if (Rally.on) Rally.visual(dt); if (Drag.on) Drag.visual(dt); if (Derby.on) Derby.visual(dt); Home.visual(dt); Fly.visual(dt); Boat.visual(dt); VM.visual(dt);
   c.lights = env.lampOn > 0.4;
-  updateEnvironment(App.tod, Fly.on ? Fly.focus : Boat.on ? Boat.focus : c, App.time); Fly.fog(); Env.update(dt); updateWheels(dt);
+  updateEnvironment(App.tod, Fly.on ? Fly.focus : Para.on ? Para.p : Boat.on ? Boat.focus : c, App.time); Fly.fog(); Para.fog(); Zom.fog(); Env.update(dt); updateWheels(dt);
   const k = 0.45 + 0.85 * env.lampOn;   /* lens glow: warm and bright, but kept under white so it doesn't bloom into a blob */
   MAT.carHead.color.setRGB(0.62 * k, 0.57 * k, 0.48 * k); if (Cockpit.screen) Cockpit.screen.color.setRGB(0.05 + 0.12 * env.lampOn, 0.12 + 0.3 * env.lampOn, 0.2 + 0.5 * env.lampOn);   /* the cabin's centre screen glows at night */ MAT.carTail.color.setRGB(0.5 + 1.6 * env.lampOn, 0.025, 0.025); Cosm.tick();
   L.head.intensity += ((c.lights && App.mode === 'play' && !Foot.on && !Fly.on && !Boat.on ? (GAR.inside ? 0.25 : GAR.ok && GAR.dist < 80 ? 7 - 5.2 * Math.min(1, (80 - GAR.dist) / 34) : 7) : 0) - L.head.intensity) * Math.min(1, dt * 6);
@@ -35208,7 +35949,7 @@ function frame(now) {
   Fx.chroma = 0.0012 + Fx.speed * 0.004 + App.dmg * 0.01;
   const dmgFx = App.dmg + (c.health < 25 && App.mode === 'play' ? 0.12 * (0.5 + 0.5 * Math.sin(App.time * 6)) : 0);
   Fx.damage = hasPost ? dmgFx : 0; E.flash.style.opacity = hasPost ? '0' : String(Math.min(1, dmgFx));
-  if (App.mode === 'play') { Snd.update(c, dt, Foot.on || Fly.on || Boat.on); if (Fly.on) Fly.sound(dt); else if (Boat.on) Boat.sound(dt); } else Snd.update(c, dt, true);
+  if (App.mode === 'play') { Snd.update(c, dt, Foot.on || Fly.on || Boat.on || Para.on); if (Fly.on) Fly.sound(dt); else if (Boat.on) Boat.sound(dt); else if (Para.on) Para.sound(dt); } else Snd.update(c, dt, true);
   /* the scene graph's matrices once per frame, shared by the mirror and the main view (and the shadow pass inside it) */
   pedLate(); Contact.update(); scene.updateMatrixWorld(); scene.autoUpdate = false; renderMirror(); renderFrame(Fx, App.time); scene.autoUpdate = true; Replay.rec(dt); AutoQ.end(dt);
   if (App.mode === 'play' || App.mode === 'title') UI.update(dt);
@@ -35258,7 +35999,7 @@ async function boot() {
     console.error(err); E.loadmsg.textContent = 'Could not start the 3D view: ' + (err && err.message ? err.message : err); window.__bootError = String(err && err.stack || err);
   }
 }
-window.__game = { get scene() { return scene; }, Bridge, BRIDGE, GOpen, GOPEN, Gate, GATE, segs, NR, nearestRoad, computeRoute, roadPoint, links, ISLE2, FM, Far, bchSite, Quake, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
+window.__game = { get scene() { return scene; }, Bridge, BRIDGE, Para, PARA, Grap, GRAP, Dyn, Zom, ZOM, Fight, Air, GOpen, GOPEN, Gate, GATE, segs, NR, nearestRoad, computeRoute, roadPoint, links, ISLE2, FM, Far, bchSite, Quake, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
 boot();
 
 })();
