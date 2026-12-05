@@ -11039,6 +11039,7 @@ Fly.overlay = function (g, w, h) {
    Pl is the "player anchor": the car while driving, the walker on foot. Streaming, the minimap, GPS and pedestrians follow Pl. */
 const Pl = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
 const Foot = { on: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, body: 0, speed: 0, air: false, ph: 0, fovAdd: 0, bobPh: 0, stepD: 0, dip: 0, state: 'walk', downT: 0, hitCool: 0, tp: false, prevView: 0, target: null, carNear: false, ped: null, t: 0, idleT: 0, locked: false, camD: 3.4 };
+const FOOT_ACC = 11, FOOT_DEC = 20;   /* m/s² building speed, and braking or turning */
 const FR = 0.36, _fg = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 function syncPl() {
   if (Foot.on) { Pl.x = Foot.x; Pl.y = Foot.y; Pl.z = Foot.z; Pl.yaw = Foot.yaw; Pl.speed = Foot.speed; }
@@ -11130,7 +11131,7 @@ Foot.exit = function () {
   if (!pos) { UI.toast('No room to get out here', 'bad'); return; }
   if (!Foot.ped) Foot.ped = footNewPed(); Foot.ped.app = footApp();
   Foot.on = true; Foot.x = pos.x; Foot.z = pos.z; groundAt(pos.x, pos.z, _fg); Foot.y = _fg.h; Foot.vx = Foot.vz = Foot.vy = 0; Foot.air = false; Foot.state = 'walk'; Foot.speed = 0; Foot.dip = 0; Foot.hitCool = 1;
-  Foot.prevView = Cam.view; Foot.tp = Cam.view === 2; Foot.yaw = Foot.tp && pos.side !== 0 ? c.yaw : c.yaw + (pos.side < 0 ? -1.05 : 1.05); Foot.body = Foot.yaw; Foot.pitch = 0; Foot.camD = 3.4;
+  Foot.prevView = Cam.view; Foot.tp = Cam.view === 2; Foot.yaw = Foot.tp && pos.side !== 0 ? c.yaw : c.yaw + (pos.side < 0 ? -1.05 : 1.05); Foot.body = Foot.yaw; Foot.dir = Foot.body; Foot.mv = 0; Foot.pitch = 0; Foot.camD = 3.4;
   c.thr = c.brk = 0; c.hand = 1; c.nit = false; c.steerIn = 0; Cam.lookYaw = Cam.lookPitch = 0;
   Snd.door(); syncPl(); UI.footMode(true); UI.toast(TouchIn.on ? 'On foot · CAR to get back in · PUNCH to fight' : 'On foot · F car · Q punch', 'info');
 };
@@ -11207,7 +11208,14 @@ Foot.step = function (dt) {
   const s = Math.sin(F.yaw), c = Math.cos(F.yaw);
   let mx = s * I.f - c * I.r, mz = c * I.f + s * I.r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   const run = I.run && I.f > -0.2 && ml > 0.1, vmax = (run ? 5.6 * intRunK() : 2.4) * (I.f < -0.3 && !I.r ? 0.6 : 1);
-  const acc = F.air ? 1.6 : 10; F.vx += (mx * vmax - F.vx) * Math.min(1, dt * acc); F.vz += (mz * vmax - F.vz) * Math.min(1, dt * acc);
+  /* velocity moves toward where you are steering at a steady rate (as in GDQuest's 3D platformer controller): quicker to brake and turn than to
+     build speed, barely steerable in the air, and below a walking pace with nothing held you simply stop. A start, a stop or a cut takes a
+     believable moment instead of snapping. The body faces where you are heading (Foot.sync) */
+  { const tx = mx * vmax, tz = mz * vmax, dvx = tx - F.vx, dvz = tz - F.vz, dl = Math.hypot(dvx, dvz), up = Math.hypot(tx, tz) > Math.hypot(F.vx, F.vz) + 0.05 && tx * F.vx + tz * F.vz >= 0;
+    const acc = F.air ? 2.2 : up ? FOOT_ACC : FOOT_DEC, st = acc * dt;
+    if (dl <= st) { F.vx = tx; F.vz = tz; } else { F.vx += dvx / dl * st; F.vz += dvz / dl * st; }
+    if (!F.air && ml < 0.05 && Math.hypot(F.vx, F.vz) < 0.6) F.vx = F.vz = 0;
+    F.mv = ml; if (ml > 0.2) F.dir = Math.atan2(mx, mz); }
   const sp = Math.hypot(F.vx, F.vz), dist = sp * dt, n = Math.max(1, Math.ceil(dist / 0.22)), hx = F.vx * dt / n, hz = F.vz * dt / n;
   for (let i = 0; i < n; i++) {
     let nx = F.x + hx; groundAt(nx, F.z, _fg); if (!_fg.water && (F.air || _fg.h - F.y < 0.7)) F.x = nx; else F.vx *= 0.3;
@@ -11227,8 +11235,6 @@ Foot.step = function (dt) {
   }
   F.dip *= Math.max(0, 1 - dt * 7);
   F.speed = sp;
-  /* footsteps + gait */
-  if (!F.air && sp > 0.5) { F.stepD += sp * dt; const L = run ? 1.55 : 1.05; if (F.stepD > L) { F.stepD -= L; Snd.foot(onRoad, run ? 1.25 : 0.85, false, gh); } }
   /* knocked over by traffic */
   if (F.hitCool <= 0 && !Talk.on) for (const d of Dyn.list) {
     const dx = F.x - d.x, dz = F.z - d.z; if (dx * dx + dz * dz > 22 || d.v < 2.5) continue; const ds = Math.sin(d.yaw), dc = Math.cos(d.yaw);
@@ -11236,6 +11242,8 @@ Foot.step = function (dt) {
     if (hit) { F.knock(d); break; }
   }
   Foot.sync(dt, sp);
+  /* a footstep sounds as each foot lands in the gait (a contact every half cycle of the phase) */
+  if (F.state === 'walk') { const k = Math.floor(P.ph / Math.PI - 0.5); if (k !== F.stepK) { const was = F.stepK != null; F.stepK = k; if (was && !F.air && sp > 0.5) Snd.foot(onRoad, 0.85 + 0.4 * pedRunK(P.v), false, gh); } }
 };
 /* keep the visible body (pedestrian-rig) in step with the walker */
 Foot.sync = function (dt, sp) {
@@ -11243,11 +11251,11 @@ Foot.sync = function (dt, sp) {
   P.x = F.x; P.z = F.z; P.y = F.y + 0.04; P.pn = Fight.t >= 0 ? clamp(Fight.t / FIGHT_T, 0.001, 0.999) : 0; P.hand = Fight.hand;
   if (F.state === 'walk') {
     if (F.tp && Fight.t >= 0) F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 16);
-    else if (F.tp && sp > 0.3) F.body += angDiff(F.body, Math.atan2(F.vx, F.vz)) * Math.min(1, dt * 11); else if (!F.tp) F.body = F.yaw;
+    else if (F.tp && F.dir != null && (sp > 0.3 || F.mv > 0.2)) F.body += angDiff(F.body, F.dir) * Math.min(1, dt * 12); else if (!F.tp) F.body = F.yaw;
     else if (F.tp && Talk.on) F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 6);
     P.yaw = F.body; P.v += (sp - P.v) * Math.min(1, dt * 10);
     P.ph += TAU * P.v / pedCyc(P.v, P.app) * dt;
-    P.jump = F.air; P.state = sp > 0.25 ? 'walk' : 'stand'; if (P.wave > 0) P.wave -= dt;
+    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.state = sp > 0.25 ? 'walk' : 'stand'; if (P.wave > 0) P.wave -= dt;
   } else { P.yaw = F.body; P.state = F.state; P.jump = false; }
   if (P.state === 'stand' && !P.wave) P.phone = false;
 };
@@ -11257,8 +11265,11 @@ Foot.wave = function () { Foot.ped.wave = 2.2; };
 const _fc = new THREE.Vector3();
 Foot.camera = function (dt) {
   const F = Foot; if (!F.on || devOn('free')) return;
-  const sh = save.set.shake ? Cam.shake : 0, bobA = F.air ? 0 : Math.min(1, F.speed / 5) * (F.speed > 3.6 ? 0.055 : 0.03);
-  F.bobPh += F.speed * dt * (F.speed > 3.6 ? 2.3 : 3.2); const bob = Math.sin(F.bobPh * 2) * bobA * 0.6, sway = Math.cos(F.bobPh) * bobA * 0.3;
+  /* the head rides the gait: walking it is highest over the planted foot, running it is lowest at mid-stance and highest in the flight between
+     steps; it sways a little toward the planted foot */
+  const sh = save.set.shake ? Cam.shake : 0, gp = F.ped, gv = gp ? gp.v : 0, rk = sm01(pedRunK(gv)), gD = pedCyc(Math.max(gv, 0.5), gp && gp.app) / ((gp && gp.app && gp.app.s) || 1);
+  const phm = TAU * (lerp(0.62, pedRunFs(gD), rk) / 2 + 0.25), on = F.air || F.state !== 'walk' ? 0 : Math.min(1, gv / 1.2), gph = gp ? gp.ph : 0;
+  const bob = on * lerp(0.018, -0.032, rk) * Math.cos(2 * (gph - phm)), sway = on * 0.015 * Math.cos(gph - phm);
   const ps = F.ped; let eye = F.y + (F.state === 'walk' ? 1.64 : 0.5) - F.dip + bob;
   if (F.state === 'down' || F.state === 'rise') eye = F.y + 0.35 + (F.state === 'rise' ? Math.min(1.2, F.downT * 1.4) : 0);
   const talkLook = Talk.on && Talk.p ? Math.atan2(Talk.p.x - F.x, Talk.p.z - F.z) : null;
@@ -12234,14 +12245,39 @@ function writePeds(time) {
 /* one leg of the walk at phase f (0 = heel strike): the ankle is carried back along the ground through stance (so the foot is planted, not sliding), peels off heel first,
    swings forward clear of the ground, and the thigh and knee angles are solved to reach it from a hip joint at height hj. D = metres per full stride, rn = 0 walk .. 1 run */
 const _pl = { th: 0, bn: 0, pit: 0, top: 0 };
-/* metres covered per full gait cycle (two steps) at speed v: cadence rises with speed as well as stride, and old people take shorter steps */
-function pedCyc(v, a) { return (1.3 + Math.max(0, v - 1.4) * 0.42) * (a && a.old ? 0.82 : 1) * (a ? a.s || 1 : 1); }
+/* how much of a run the gait is at speed v: a walk up to 2.6 m/s, a full run from 3.6 */
+function pedRunK(v) { return clamp((v - 2.6) / 1.0, 0, 1); }
+/* metres covered per full gait cycle (two steps) at speed v: walking, cadence rises with speed as well as stride; running, the cadence is a runner's
+   (about 170 steps a minute at a jog, 185 at 5.6 m/s) and the stride makes up the rest. Old people take shorter steps */
+function pedCyc(v, a) { const w = 1.3 + Math.max(0, v - 1.4) * 0.6, r = v / (1.25 + 0.05 * v); return lerp(w, r, sm01(pedRunK(v))) * (a && a.old ? 0.82 : 1) * (a ? a.s || 1 : 1); }
+/* the share of a running cycle each foot is on the ground: about a third at a jog, a fifth at a sprint (a leg can only sweep so far under the hips) */
+function pedRunFs(D) { return clamp(0.78 / D, 0.22, 0.42); }
+/* a Catmull-Rom curve through five evenly spaced keys, for the running foot's swing */
+function pedSpl(K, w) { const t = clamp(w, 0, 1) * 4, i = Math.min(3, Math.floor(t)), u = t - i, p0 = K[Math.max(0, i - 1)], p1 = K[i], p2 = K[i + 1], p3 = K[Math.min(4, i + 2)];
+  return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u); }
+/* airborne poses: thigh L, knee L, thigh R, knee R, arm L, arm R, elbow L, elbow R, spread, lean, toes (rising, at the top, falling) */
+const _pjR = [1.15, 1.75, -0.35, 0.6, -0.5, 1.25, 0.8, 1.3, 0.2, 0.12, 0.35], _pjA = [0.9, 1.5, 0.45, 1.2, 0.3, 0.45, 0.7, 0.8, 0.7, 0.14, 0.2], _pjF = [0.45, 0.4, 0.25, 0.35, 0.25, 0.25, 0.45, 0.45, 0.95, 0.04, -0.1];
+const _rkx = new Float32Array(5), _rky = new Float32Array(5), _rkp = new Float32Array(5);
 /* D = metres per cycle in the leg's own (unscaled) space: the stance foot is carried back exactly that far times the stance fraction, so it does not slide */
 function pedLeg(f, D, rn, hj, o) {
-  const fs = lerp(0.62, 0.4, rn), S = D * fs, xF = 0.44 * S, xB = -0.56 * S; let x, y, pit;
+  const fs = 0.62, S = D * fs, xF = 0.44 * S, xB = -0.56 * S; let x, y, pit, gnd = f < fs;
   if (f < fs) { const u = f / fs, off = sm01(clamp((u - 0.62) / 0.38, 0, 1)); x = lerp(xF, xB, u); y = 0.076 + 0.085 * off; pit = -0.24 * (1 - sm01(clamp(u / 0.16, 0, 1))) + 0.62 * off; }
-  else { const w = (f - fs) / (1 - fs); x = lerp(xB, xF, sm01(w)); y = 0.076 + 0.085 * (1 - w) * (1 - w) + (0.07 + 0.16 * rn) * Math.sin(Math.PI * w); pit = lerp(0.62, -0.24, sm01(clamp(w * 1.25, 0, 1))); }
-  o.top = f < fs ? y + Math.sqrt(Math.max(0.01, 0.737 - x * x)) : 9;      /* the highest the hip can ride over this foot while it is on the ground */
+  else { const w = (f - fs) / (1 - fs); x = lerp(xB, xF, sm01(w)); y = 0.076 + 0.085 * (1 - w) * (1 - w) + 0.07 * Math.sin(Math.PI * w); pit = lerp(0.62, -0.24, sm01(clamp(w * 1.25, 0, 1))); }
+  if (rn > 0) {
+    /* the run: the foot lands just ahead of the hips and is swept back under them (planted), the heel peels up and the toes push off; then the heel
+       kicks up behind, the knee drives forward and high, the shin reaches out, and the foot is pulled back down to land. Harder runs kick higher */
+    const rs = pedRunFs(D), SR = D * rs, rF = Math.min(0.3, 0.4 * SR), rB = rF - SR, kk = clamp((D - 1.9) / 1.8, 0, 1), lift = lerp(0.2, 0.42, kk); let xr, yr, pr;
+    if (f < rs) { const u = f / rs, off = sm01(clamp((u - 0.45) / 0.55, 0, 1)); xr = lerp(rF, rB, u); yr = 0.076 + 0.09 * off; pr = -0.12 * (1 - sm01(clamp(u / 0.2, 0, 1))) + 0.75 * off; }
+    else {
+      const w = (f - rs) / (1 - rs);
+      _rkx[0] = rB; _rkx[1] = rB * 0.8 - 0.06; _rkx[2] = -0.02; _rkx[3] = rF + 0.1; _rkx[4] = rF;
+      _rky[0] = 0.166; _rky[1] = 0.166 + lift * 0.95; _rky[2] = 0.166 + lift; _rky[3] = 0.1 + lift * 0.45; _rky[4] = 0.076;
+      _rkp[0] = 0.75; _rkp[1] = 0.55; _rkp[2] = 0.15; _rkp[3] = -0.18; _rkp[4] = -0.12;
+      xr = pedSpl(_rkx, w); yr = Math.max(0.076, pedSpl(_rky, w)); pr = pedSpl(_rkp, w);
+    }
+    x = lerp(x, xr, rn); y = lerp(y, yr, rn); pit = lerp(pit, pr, rn); gnd = rn < 0.5 ? gnd : f < rs;
+  }
+  o.top = gnd ? y + Math.sqrt(Math.max(0.01, 0.737 - x * x)) : 9;      /* the highest the hip can ride over this foot while it is on the ground */
   const dy = hj - y, d = Math.min(Math.hypot(x, dy), 0.8585), bn = Math.PI - Math.acos(clamp(1 - d * d / 0.3698, -1, 1));
   o.th = Math.atan2(x, dy) + bn / 2; o.bn = bn; o.pit = pit; return o;
 }
@@ -12261,23 +12297,32 @@ function pedPose(p, time, dt, hideHead, far) {
   if (h.rag) { Human.ragEnd(h); h.blendT = 0; }
   h.gy = p.y;
   const moving = st === 'walk' || st === 'flee' || st === 'follow' || st === 'chase' || st === 'fight';
-  const wlk = moving ? clamp(p.v / 1.1, 0, 1) : 0, rn = moving ? clamp((p.v - 1.9) / 1.5, 0, 1) : 0, ph = p.ph, sp1 = Math.sin(ph), cp1 = Math.cos(ph);
+  const wlk = moving ? clamp(p.v / 1.1, 0, 1) : 0, rn = moving ? sm01(pedRunK(p.v)) : 0, ph = p.ph, sp1 = Math.sin(ph), cp1 = Math.cos(ph);
   const sw = 0.7 + 0.8 * pfr(sd * 3.77), asw = 0.75 + 0.5 * pfr(sd * 7.13), slouch = 0.025 * pfr(sd * 5.1) + (a.old ? 0.1 : 0), old = a.old ? 0.8 : 1;
-  const armA = wlk * (0.5 + 0.55 * rn) * asw * old, elb = 0.18 + wlk * (0.08 + 1.0 * rn);
-  let lean = wlk * (0.04 + 0.2 * rn) + slouch * (0.4 + 0.6 * wlk), twist = 0, nod = 0, hx = 0, roll = 0, gyaw = 0, gpit = 0, hroll = 0, bounce = 0, jaw = 0;
-  const psi = 0.09 * wlk * (1 + 0.9 * rn) * sw;
+  const armA = wlk * 0.5 * asw * old, elb = 0.18 + wlk * 0.08;
+  let lean = wlk * (0.04 + 0.13 * rn) + slouch * (0.4 + 0.6 * wlk) * (1 - 0.5 * rn), twist = 0, nod = 0, hx = 0, roll = 0, gyaw = 0, gpit = 0, hroll = 0, bounce = 0, jaw = 0;
+  const psi = 0.09 * wlk * (1 + 0.5 * rn) * sw;
   let hipYaw = psi * sp1, torYaw = -2.1 * psi * sp1;
   hx = 0.02 * sw * wlk * cp1 * (1 - 0.5 * rn); roll = 0.04 * sw * wlk * cp1;
   /* legs: solved from planted feet while moving */
   let thL = 0, thR = 0, bnL = 0.03, bnR = 0.03, toL = 0, toR = 0, yHipG = -1;
   if (wlk > 0) {
     const D = pedCyc(p.v, a) / s * (0.6 + 0.4 * wlk), fL = pfr(ph / TAU - 0.25), fR = pfr(fL + 0.5);
-    let hj = lerp(0.916, 0.89, rn) + lerp(0.019, 0.04, rn) * Math.cos(2 * TAU * (fL - 0.31));
+    /* the hips: walking, they vault highest over the planted leg; running, they sink lowest at mid-stance and fly highest between steps, when
+       neither foot is down */
+    const rs = pedRunFs(D); let hj = lerp(0.916 + 0.019 * Math.cos(2 * TAU * (fL - 0.31)), 0.885 - 0.04 * Math.cos(2 * TAU * (fL - rs / 2)), rn);
     pedLeg(fL, D, rn, hj, _pl); const tA = _pl.top; pedLeg(fR, D, rn, hj, _pl); hj = Math.min(hj, tA, _pl.top);
     pedLeg(fL, D, rn, hj, _pl); thL = _pl.th * wlk; bnL = lerp(0.03, _pl.bn, wlk); toL = _pl.pit * wlk;
     pedLeg(fR, D, rn, hj, _pl); thR = _pl.th * wlk; bnR = lerp(0.03, _pl.bn, wlk); toR = _pl.pit * wlk; yHipG = lerp(0.936, hj, wlk) + 0.02;
   }
   let aL = -armA * sp1, aR = armA * sp1, eL = elb + wlk * 0.45 * Math.max(0, -sp1) * armA, eR = elb + wlk * 0.45 * Math.max(0, sp1) * armA, spread = 0.05 + 0.02 * wlk, eyL = 0, eyR = 0, wrL = 0.12, wrR = 0.12;
+  if (rn > 0) {
+    /* running arms: elbows held near a right angle, swinging from the shoulder opposite the legs (a little further back than forward), closing as
+       the hand comes up and across toward the middle, opening as it drives back past the hip */
+    const ra = 0.62 * asw * old, fl = -sp1, fr = sp1;
+    aL = lerp(aL, -0.06 + ra * 0.9 * fl, rn); aR = lerp(aR, -0.06 + ra * 0.9 * fr, rn); eL = lerp(eL, 1.5 + 0.42 * fl, rn); eR = lerp(eR, 1.5 + 0.42 * fr, rn);
+    eyL = 0.28 * Math.max(0, fl) * rn; eyR = -0.28 * Math.max(0, fr) * rn; wrL = wrR = 0.12 + 0.12 * rn; spread = lerp(spread, 0.1, rn);
+  }
   const still = st === 'stand' || st === 'wait' || st === 'talk' || st === 'accuse' || st === 'arrest' || st === 'rise' || (st === 'fight' && p.v < 0.8);
   if (still) {
     const br = Math.sin(time * 1.9 + sd), ws = Math.sin(time * 0.37 + sd * 2.1) * (st === 'talk' ? 0.6 : 1), wl = Math.max(0, ws), wr_ = Math.max(0, -ws);
@@ -12312,7 +12357,15 @@ function pedPose(p, time, dt, hideHead, far) {
     else if (st === 'arrest') { aL = 0.18; aR = 0.18; eL = 0.7; eR = 0.7; lean = 0.03; }
     else if (st === 'fight') { aL = 0.5; aR = 0.5; eL = 1.75; eR = 1.75; lean = 0.1 + 0.03 * br; spread = 0.12; bnL = bnR = 0.22; thL = 0.18; thR = -0.1; }
   } else if (p.pw && st === 'walk') { aR = 0.95; eR = 1.55; nod = 0.34; lean += 0.05; wrR = 0.3; gpit += 0.1; }
-  if (p.jump) { thL = 0.6; thR = -0.3; bnL = 1.0; bnR = 0.35; aL = 1.0; aR = 1.2; eL = 0.5; eR = 0.6; lean = 0.08; twist = 0; spread = 0.25; hipYaw = torYaw = roll = hx = 0; toL = toR = 0; yHipG = -1; }
+  if (p.jump) {
+    /* in the air, by which way you are going: rising, the lead knee drives up with the opposite arm and the push-off leg trails, toes pointed; at the
+       top both legs tuck; falling, the legs reach down for the ground and the arms come out for balance */
+    const k = clamp((p.vy == null ? 0 : p.vy) / 4.5, -1, 1), J = k >= 0 ? _pjR : _pjF, m = Math.abs(k), Q = (i) => lerp(_pjA[i], J[i], m);
+    thL = Q(0); bnL = Q(1); thR = Q(2); bnR = Q(3); aL = Q(4); aR = Q(5); eL = Q(6); eR = Q(7); spread = Q(8); lean = Q(9); toL = toR = Q(10);
+    twist = 0; hipYaw = torYaw = roll = hx = 0; yHipG = -1;
+  }
+  /* landing: the knees and hips give under the impact and straighten again */
+  if (p.land > 0.01 && !p.jump) { const c = clamp(p.land * 3.2, 0, 0.75); thL += c * 0.55; thR += c * 0.55; bnL += c * 1.1; bnR += c * 1.1; lean += c * 0.35; if (yHipG > 0) yHipG -= c * 0.17; }
   if (p.wave > 0) { aR = 2.75; eR = 0.35 + 0.5 * Math.sin(time * 10); eyR = 0; spread = 0.2; }
   if (p.pn > 0) {
     /* punch: rest -> guard -> strike -> hold -> back; the other fist stays up, the torso twists into it */
@@ -12343,7 +12396,7 @@ function pedPose(p, time, dt, hideHead, far) {
     if (moving) { lean += clamp(h.acc * 0.035, -0.1, 0.14); roll += clamp(h.wy * p.v * 0.022, -0.12, 0.12); } }
   /* upper-body targets are eased, so a change of gesture or state never snaps */
   const U = h.pt || (h.pt = new Float32Array(16)); U[0] = aL; U[1] = aR; U[2] = eL; U[3] = eR; U[4] = eyL; U[5] = eyR; U[6] = wrL; U[7] = wrR; U[8] = spread; U[9] = lean; U[10] = nod; U[11] = gyaw; U[12] = gpit; U[13] = hroll; U[14] = twist; U[15] = jaw;
-  if (!h.ps) h.ps = Float32Array.from(U); else { const k = Math.min(1, dt * 16), S = h.ps; for (let i = 0; i < 16; i++) S[i] += (U[i] - S[i]) * (i === 15 ? Math.min(1, dt * 30) : k); }
+  if (!h.ps) h.ps = Float32Array.from(U); else { const k = Math.min(1, dt * (16 + 30 * rn)), S = h.ps; for (let i = 0; i < 16; i++) S[i] += (U[i] - S[i]) * (i === 15 ? Math.min(1, dt * 30) : k); }
   { const S = h.ps; aL = S[0]; aR = S[1]; eL = S[2]; eR = S[3]; eyL = S[4]; eyR = S[5]; wrL = S[6]; wrR = S[7]; spread = S[8]; lean = S[9]; nod = S[10]; gyaw = S[11]; gpit = S[12]; hroll = S[13]; twist = S[14]; jaw = S[15]; }
   /* hips sit as low as the straightest leg allows, so feet plant on the ground */
   const dL = 0.43 * Math.cos(thL) + 0.43 * Math.cos(thL - bnL) + 0.076, dR = 0.43 * Math.cos(thR) + 0.43 * Math.cos(thR - bnR) + 0.076, yHip = (yHipG > 0 ? yHipG : Math.max(dL, dR) + 0.016) + bounce;
