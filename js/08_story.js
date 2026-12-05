@@ -674,4 +674,4 @@ Story.initTitle = function () {
   if (PLAY_MODE === 'story') { const tg = document.getElementById('tagline'); if (tg) tg.textContent = 'Story mode: ' + (has ? 'chapter ' + Math.min(ch + 1, STORY.length) + ' of ' + STORY.length : 'a new life on the island') + '. Free roam keeps its own save.'; }
 };
 /* straight into the game after a switch (the page reloads into the other save): a note left just before the reload, good for 20 s */
-Story.autoStart = function () { let go = false; try { const m = /(?:^|[#&])go=(\d+)/.exec(location.hash); go = !!m && Date.now() - +m[1] < 30000; if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } if (go) setTimeout(() => App.start(), 60); };
+Story.autoStart = function () { let go = false; try { const m = /(?:^|[#&])go=(\d+)/.exec(location.hash); go = !!m && Date.now() - +m[1] < 30000; if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ } if (go) setTimeout(() => { if (Gate.lock) Gate.pend = true; else App.start(); }, 60); };
