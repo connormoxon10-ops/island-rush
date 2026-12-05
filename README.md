@@ -150,6 +150,7 @@ node tests/gate.js         # the password gate: locked when the page opens, noth
 node tests/run.js          # the running animation: runner's cadence and stride, flight phase, planted feet, heel kick and knee drive, bent arms, hip bounce, footsteps on contacts, acceleration, turning, jump and landing poses, the walk still a walk
 node tests/para.js         # skydiving: the Drop Zone, terminal speed and the head-down dive, the wingsuit glide, the canopy and its toggles, a flared landing on the target, bailing out of a plane, a base jump off the bridge, splashdown, no parachute
 node tests/grap.js         # the grappling hook: crosshair, firing, reeling up a wall and over onto the roof, swinging on a locked rope, letting go with a kick, towed by a car, nothing in the sky, cut when you get in the car
+node tests/zom.js          # Zombie Night: starts at 22:00 on its own and from the phone, the dead rise and come for you, the streets empty, bites, punches and the car put them down, dawn pays out
 node tests/savekeep.js     # saves keep the businesses you own, dive finds, ghost runs and the car to give back after a shift
 node tests/menutabs.js     # the pause menu: every tab opens from the map; a lost stolen-car record no longer breaks the garage; a page that fails says why
 node tests/autoq.js        # automatic graphics: the step-down and step-up rules, a fresh player settled on Low on this slow machine, choosing by hand turns Auto off
