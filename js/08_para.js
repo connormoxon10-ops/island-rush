@@ -221,7 +221,7 @@ Para.land = function (h, water, roof) {
     if (tot > 20) { Para.finish(P.x, h, P.z, 'dead', 'Hit the ' + (roof ? 'roof' : 'ground') + ' at ' + kmh + ' km/h'); return; }
     Para.finish(P.x, h, P.z, 'hurt', 'A hard landing', tot * 3); return;
   }
-  if (vs < 3.6 && hv < 9) Para.finish(P.x, h, P.z, 'stand', vs < 1.8 ? 'Perfect flare! Stand-up landing' : 'Stand-up landing');
+  if (vs < 3.6 && hv < 11) Para.finish(P.x, h, P.z, 'stand', vs < 1.8 ? 'Perfect flare! Stand-up landing' : 'Stand-up landing');
   else if (vs < 7.5) Para.finish(P.x, h, P.z, 'roll', 'A fast landing · you roll it out', 6 + vs * 2);
   else Para.finish(P.x, h, P.z, 'hurt', 'A hard landing at ' + kmh + ' km/h', 12 + vs * 4);
 };
@@ -267,7 +267,7 @@ Para.key = function (code) {
 /* ---------- camera: a chase from above and behind in freefall and the suit, from behind and below the canopy under it ---------- */
 Para.camera = function (dt) {
   const P = Para.p; if (!P) return; Cockpit.group.visible = false; car.ext.visible = true;
-  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), cn = Para.S.can, back = _skL(_skL(8.5, 9.5, Para.S.wing), 11, cn), up = _skL(_skL(4.2, 2.4, Para.S.wing), 1.6, cn);
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), cn = Para.S.can, back = _skL(_skL(6.2, 7.5, Para.S.wing), 11, cn), up = _skL(_skL(3.0, 2.0, Para.S.wing), 1.6, cn);
   /* the camera's offset from the diver is what eases (not its position), so it keeps up at 200 km/h */
   const ox = -fx * back, oy = up, oz = -fz * back;
   if (!Para.cam) Para.cam = { x: ox, y: oy, z: oz }; const C = Para.cam, k = 1 - Math.exp(-dt * 4); C.x += (ox - C.x) * k; C.y += (oy - C.y) * k; C.z += (oz - C.z) * k;
