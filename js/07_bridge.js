@@ -74,7 +74,7 @@ Bridge.tick = function (dt) {
     const lim = BRIDGE.HW + 0.35, si = NR.seg, s = segs[si];
     if (NR.d > lim) {
       const l = Math.sqrt(s.dx * s.dx + s.dz * s.dz) || 1, tx = s.dx / l, tz = s.dz / l, nx = -tz, nz = tx, side = Math.sign((x - s.ax) * nx + (z - s.az) * nz) || 1, push = NR.d - lim;
-      if (Foot.on) { Foot.x -= nx * side * push; Foot.z -= nz * side * push; }
+      if (Foot.on) { if (!Foot.air) { Foot.x -= nx * side * push; Foot.z -= nz * side * push; } }   /* (on foot, a jump vaults it: a base jump, 08_para.js) */
       else { car.x -= nx * side * push; car.z -= nz * side * push; const vn = car.vx * nx + car.vz * nz; if (vn * side > 0) { car.vx -= nx * vn * 1.4; car.vz -= nz * vn * 1.4; if (Math.abs(vn) > 4) { Snd.ok && Snd.crash(Math.abs(vn) * 0.6); for (let k = 0; k < 6; k++) emit(Part.spark, car.x + nx * side * 1, car.y + 0.6, car.z + nz * side * 1, (Math.random() - 0.5) * 6 + car.vx * 0.3, Math.random() * 3, (Math.random() - 0.5) * 6 + car.vz * 0.3, 0.4, 0.12, 0, 1, 0.8, 0.4, 1, 9); } } }
     }
   }
