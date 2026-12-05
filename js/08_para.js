@@ -130,7 +130,7 @@ Para.canopy = function (time) {
 /* ---------- starting a jump ---------- */
 Para.start = function (x, y, z, vx, vy, vz, yaw, how) {
   Para.build(); Para.makeDiver(); const R = Para.save();
-  Para.on = true; Para.mode = 'free'; Para.t = 0; Para.open = 0; Para.wing = false; Para.prox = 0; Para.proxK = 0; Para.fe = 1; Para.roll = 0; Para.pitch = Math.PI / 2; Para.beepT = 0; Para.hudT = 0; Para.how = how || 'bail'; Para.ended = false;
+  Grap.cut(); Para.on = true; Para.mode = 'free'; Para.t = 0; Para.open = 0; Para.wing = false; Para.prox = 0; Para.proxK = 0; Para.fe = 1; Para.roll = 0; Para.pitch = Math.PI / 2; Para.beepT = 0; Para.hudT = 0; Para.how = how || 'bail'; Para.ended = false;
   Para.p = { x, y, z, vx, vy, vz, yaw, agl: 999, speed: 0 }; Para.S = { dive: 0, back: 0, wing: 0, can: 0, brL: 0, brR: 0, turn: 0, flare: 0 };
   Para.grp.visible = true; Para.cam = null; R.jumps++; Foot.parkCar(car);
   if (Talk.on) Talk.close(true); Fight.reset(); Foot.on = false; Foot.state = 'walk'; try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* ignore */ }

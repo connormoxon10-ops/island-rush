@@ -455,6 +455,8 @@ function pedPose(p, time, dt, hideHead, far) {
     thL = Q(0); bnL = Q(1); thR = Q(2); bnR = Q(3); aL = Q(4); aR = Q(5); eL = Q(6); eR = Q(7); spread = Q(8); lean = Q(9); toL = toR = Q(10);
     twist = 0; hipYaw = torYaw = roll = hx = 0; yHipG = -1;
   }
+  /* on a grappling rope: the hooking arm reaches up along it; reeling, both hands are on it; swinging, the other arm balances */
+  if (p.hook) { const H = p.hook; aR = clamp(Math.PI / 2 + H.ang, 0.2, 3.4); eR = 0.1; spread = clamp(0.12 + Math.abs(H.lat) * 0.8, 0.1, 0.9); if (H.reel) { aL = aR - 0.18; eL = 0.4; } else { aL = 0.95; eL = 1.05; } eyL = eyR = 0; }
   /* landing: the knees and hips give under the impact and straighten again */
   if (p.land > 0.01 && !p.jump) { const c = clamp(p.land * 3.2, 0, 0.75); thL += c * 0.55; thR += c * 0.55; bnL += c * 1.1; bnR += c * 1.1; lean += c * 0.35; if (yHipG > 0) yHipG -= c * 0.17; }
   if (p.wave > 0) { aR = 2.75; eR = 0.35 + 0.5 * Math.sin(time * 10); eyR = 0; spread = 0.2; }
