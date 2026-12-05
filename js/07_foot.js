@@ -8,7 +8,8 @@ const Foot = { on: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 
 const FOOT_ACC = 11, FOOT_DEC = 20;   /* m/s² building speed, and braking or turning */
 const FR = 0.36, _fg = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 function syncPl() {
-  if (Foot.on) { Pl.x = Foot.x; Pl.y = Foot.y; Pl.z = Foot.z; Pl.yaw = Foot.yaw; Pl.speed = Foot.speed; }
+  if (Para.on && Para.p) { const P = Para.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yaw; Pl.speed = P.speed || 0; }
+  else if (Foot.on) { Pl.x = Foot.x; Pl.y = Foot.y; Pl.z = Foot.z; Pl.yaw = Foot.yaw; Pl.speed = Foot.speed; }
   else if (Boat.on && Boat.p) { const P = Boat.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yaw; Pl.speed = P.speed || 0; }
   else if (Fly.on && Fly.p) { const P = Fly.p; Pl.x = P.x; Pl.y = P.y; Pl.z = P.z; Pl.yaw = P.yawH || 0; Pl.speed = P.speed || 0; }
   else { Pl.x = car.x; Pl.y = car.y; Pl.z = car.z; Pl.yaw = car.yaw; Pl.speed = car.speed; }
@@ -184,8 +185,9 @@ Foot.step = function (dt) {
     F.mv = ml; if (ml > 0.2) F.dir = Math.atan2(mx, mz); }
   const sp = Math.hypot(F.vx, F.vz), dist = sp * dt, n = Math.max(1, Math.ceil(dist / 0.22)), hx = F.vx * dt / n, hz = F.vz * dt / n;
   for (let i = 0; i < n; i++) {
-    let nx = F.x + hx; groundAt(nx, F.z, _fg); if (!_fg.water && (F.air || _fg.h - F.y < 0.7)) F.x = nx; else F.vx *= 0.3;
-    let nz = F.z + hz; groundAt(F.x, nz, _fg); if (!_fg.water && (F.air || _fg.h - F.y < 0.7)) F.z = nz; else F.vz *= 0.3;
+    /* (you can't wade into the sea, but you can step off something high above it) */
+    let nx = F.x + hx; groundAt(nx, F.z, _fg); if ((!_fg.water || F.y - _fg.h > 3) && (F.air || _fg.h - F.y < 0.7)) F.x = nx; else F.vx *= 0.3;
+    let nz = F.z + hz; groundAt(F.x, nz, _fg); if ((!_fg.water || F.y - _fg.h > 3) && (F.air || _fg.h - F.y < 0.7)) F.z = nz; else F.vz *= 0.3;
     footResolve();
   }
   /* vertical */
@@ -197,9 +199,12 @@ Foot.step = function (dt) {
   }
   if (F.air) {
     F.vy -= 15 * dt; F.y += F.vy * dt;
-    if (F.vy <= 0 && F.y <= gh) { F.y = gh; F.air = false; const imp = -F.vy; F.dip = Math.min(0.22, 0.04 + imp * 0.02); F.vy = 0; if (imp > 2.5) Snd.foot(onRoad, 1.5 + imp * 0.1, true); if (imp > 9) Vit.hurt((imp - 9) * 7, 'A bad fall'); }
+    if (F.vy <= 0 && F.y <= gh && _fg.water) { const L = Para.shore(F.x, F.z); F.x = L.x; F.z = L.z; F.y = L.h; F.air = false; F.vy = F.vx = F.vz = 0; Snd.splash && Snd.splash(); UI.toast('Splash! You swim ashore', 'info'); }   /* a drop into the sea: you swim to the nearest shore */
+    else if (F.vy <= 0 && F.y <= gh) { F.y = gh; F.air = false; const imp = -F.vy; F.dip = Math.min(0.22, 0.04 + imp * 0.02); F.vy = 0; if (imp > 2.5) Snd.foot(onRoad, 1.5 + imp * 0.1, true); if (imp > 9) Vit.hurt((imp - 9) * 7, 'A bad fall'); }
   }
   F.dip *= Math.max(0, 1 - dt * 7);
+  /* falling off something high: a base jump, with the parachute on your back (08_sky.js) */
+  if (F.air && F.vy < -3 && F.y - gh > PARA.BASE && !frozen) { Para.fromFoot(); return; }
   F.speed = sp;
   /* knocked over by traffic */
   if (F.hitCool <= 0 && !Talk.on) for (const d of Dyn.list) {
