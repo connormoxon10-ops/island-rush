@@ -192,6 +192,8 @@ UI.update = function (dt) {
   const pr = E.prompt;
   if (Rally.on || Drag.on || Derby.on) { if (!pr.hidden) pr.hidden = true; }
   else if (!Foot.on && !Fly.on && !Boat.on && Heist.prompt(pr)) { /* Gold Rush */ }
+  else if (!Fly.on && !Boat.on && Park.prompt(pr)) { /* the fun park's rides (08_park.js) */ }
+  else if (!Fly.on && !Boat.on && Para.prompt(pr)) { /* skydiving (08_para.js) */ }
   else if (!Fly.on && !Boat.on && Surf.prompt(pr)) { /* Surf Club */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Dunes.prompt(pr)) { /* Dune Dash */ }
   else if (Fly.on) { Fly.prompt(pr); Fly.hud(dt); }
@@ -491,6 +493,9 @@ function onKey(code) {
   if (Drag.on) { if (code === 'KeyR') { Drag.again(); return; } if (/^(KeyE|Enter|KeyF|KeyG|KeyM|KeyQ|KeyH)$/.test(code)) return; }
   if (Rally.on) { if (code === 'KeyR') { Rally.reset(); return; } if (/^(KeyE|Enter|KeyF|KeyG|KeyM|KeyQ|KeyH)$/.test(code)) return; }
   if (Heist.key(code)) return;
+  if (Park.key(code)) return;   /* the fun park's rides (08_park.js) */
+  if (Grap.key(code)) return;   /* the grappling hook (07_grap.js) */
+  if (Para.key(code)) return;   /* skydiving, the drop zone (08_para.js) */
   if (Surf.key(code)) return;
   if (Dunes.key(code)) return;
   if (Ruin.playKey(code)) return;
