@@ -187,7 +187,7 @@ Track.tick = function (dt, force) {
   if (!Track.built) return; const A = Track.s, lamp = env.lampOn;
   const far = Math.hypot(Pl.x - A.cx, Pl.z - A.cz) > 2400; Track.group.visible = !far; if (far && !force) return;
   Track.lamps.material.opacity = 0.2 + 0.9 * lamp; Track.lamps.material.size = 2.6 + 4 * lamp;
-  const m = Track.mk, d = Math.hypot(m.x - Pl.x, m.z - Pl.z), on = !Race.on && !Mi && !(Fly.on && Fly.agl > 120);
+  const m = Track.mk, d = Math.hypot(m.x - Pl.x, m.z - Pl.z), on = !Race.on && !Split.on && !Mi && !(Fly.on && Fly.agl > 120);
   m.g.visible = on && d < 900; if (!m.g.visible) return;
   m.beam.material.opacity = lerp(0.03, 0.75, sstep(12, 260, d)); const k = clamp(d / 60, 4, 18); m.spr.scale.setScalar(k); m.spr.position.y = 9 + k * 0.5; m.ring.scale.setScalar(1 + Math.sin(App.time * 3) * 0.04);
 };
