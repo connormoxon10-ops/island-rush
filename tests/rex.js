@@ -62,6 +62,7 @@ const OUT = process.env.OUT || '';
 
   /* getting away */
   const esc = await page.evaluate(() => { const g = window.__game, R = g.Rex, S = R.S(), m0 = g.save.money, e0 = S.esc; window.__sim(60); let vtop = 0;
+    R.chaseT = Math.max(R.chaseT, 12);   /* (as if it had been after you for a while: a getaway in the first few seconds is not paid) */
     const A = R.s, P = window.__at(Math.hypot(R.x - A.cx, R.z - A.cz) + 340); let n = 0; while (R.st === 'chase' && n++ < 600) { window.__sim(1); vtop = Math.max(vtop, R.v); g.car.vx = g.car.vz = 0; }
     const st = R.st, paid = g.save.money - m0, banner = document.getElementById('banner').textContent; n = 0; while (R.st !== 'off' && n++ < 600) window.__sim(1);
     return { st, paid, banner, esc: S.esc - e0, after: R.st, cool: Math.round(R.cool), vis: R.g.visible, vtop: +vtop.toFixed(1), chip: !document.getElementById('rexChip').hidden }; });

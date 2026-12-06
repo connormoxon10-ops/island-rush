@@ -36160,7 +36160,7 @@ Rex.prey = function (o) {
 const _rxP = { x: 0, y: 0, z: 0, vx: 0, vz: 0, foot: false, yaw: 0 };
 /* somewhere it is allowed to start: out in the world, not in a race, a mission, the air or the water */
 Rex.free = function () {
-  return App.mode === 'play' && !Race.on && !Mi && !Fly.on && !Boat.on && !Para.on && !Park.ride && !Heist.ride && !Tow.on && car.wrecked <= 0 && !Vit.dead && !Talk.on && !Bust.on && !GAR.edit && !(Surf && Surf.on) && !devOn('free');
+  return App.mode === 'play' && !Race.on && !Bots.on && !Mi && !Fly.on && !Boat.on && !Para.on && !Park.ride && !Heist.ride && !Tow.on && car.wrecked <= 0 && !Vit.dead && !Talk.on && !Bust.on && !GAR.edit && !(Surf && Surf.on) && !devOn('free');
 };
 
 /* ---------- every frame ---------- */
@@ -36216,9 +36216,8 @@ Rex.leave = function (escaped) {
   if (Rex.st === 'leave' || Rex.st === 'off') return;
   const S = Rex.S(); Rex.st = 'leave'; Rex.t = 0; Rex.jawT = 1; setTimeout(() => { Rex.jawT = 0; }, 1600);
   if (Rex.chaseT > S.best) S.best = Rex.chaseT;
-  if (escaped) {
-    S.esc++; save.money += REX.PAY; Rex.roar(0.55); UI.banner('ESCAPED', 'It gave up on you · +' + money(REX.PAY));
-  }
+  if (escaped && Rex.chaseT >= 6) { S.esc++; save.money += REX.PAY; Rex.roar(0.55); UI.banner('ESCAPED', 'It gave up on you · +' + money(REX.PAY)); }
+  else if (escaped) { Rex.roar(0.4); UI.toast('It lost you', 'info'); }   /* (no prize for vanishing the moment it appears) */
   writeSave(); if (Rex.el) Rex.el.hidden = true;
 };
 Rex.place = function () {
