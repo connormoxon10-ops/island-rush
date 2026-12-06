@@ -109,7 +109,7 @@ Zom.hitBy = function (z, vx, vz, dmg) {
   for (let i = 0; i < 8; i++) emit(Part.spark, z.x, z.gy + 1, z.z, vx * 0.2 + (Math.random() - 0.5) * 4, 2 + Math.random() * 3, vz * 0.2 + (Math.random() - 0.5) * 4, 0.5, 0.3, 0, 0.35, 0.05, 0.04, 1, 9);
   if (z.hp <= 0) Zom.kill(z, vx, vz, false); else { z.state = 'down'; z.t = 0; z.air = false; z.vx = vx * 0.5; z.vz = vz * 0.5; z.vy = 2.5; }
 };
-Zom.kill = function (z, vx, vz, dawn) { if (z.state === 'dead') return; if (!dawn) Zom.kills++; z.state = 'dead'; z.dawn = !!dawn; z.t = 0; z.vx = vx * 0.6 || (Math.random() - 0.5) * 2; z.vz = vz * 0.6 || (Math.random() - 0.5) * 2; z.vy = 2 + Math.hypot(vx, vz) * 0.15; };
+Zom.kill = function (z, vx, vz, dawn) { if (z.state === 'dead') return; if (!dawn) { Zom.kills++; Daily.ev('zombie'); } z.state = 'dead'; z.dawn = !!dawn; z.t = 0; z.vx = vx * 0.6 || (Math.random() - 0.5) * 2; z.vz = vz * 0.6 || (Math.random() - 0.5) * 2; z.vy = 2 + Math.hypot(vx, vz) * 0.15; };
 /* your punch: whoever is in front of you, within reach */
 Zom.punch = function () {
   const F = Foot, s = Math.sin(F.body), c = Math.cos(F.body), heavy = Fight.heavy || false;

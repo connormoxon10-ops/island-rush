@@ -121,6 +121,7 @@ Ruin.dust = function (L, n, spd) {
 /* ---------- coming down ---------- */
 /* by: 'you' (you hit it: the city sues) or 'quake' (nobody's fault: the city rebuilds it). vx, vz which way the blow went (the lean). */
 Ruin.fall = function (L, by, vx, vz, how) {
+  if (by === 'you') Daily.ev('wreck');
   const R = L.rec; Ruin.verts(L); let d = Math.hypot(vx, vz); if (d < 0.5) { const a = Math.random() * TAU; vx = Math.cos(a); vz = Math.sin(a); d = 1; }
   const lean = Math.min(L.top * 0.22, 7) * (0.6 + Math.random() * 0.4), lx = vx / d * lean, lz = vz / d * lean;
   Ruin.solid(L, false); Ruin.pile(L, lx, lz);

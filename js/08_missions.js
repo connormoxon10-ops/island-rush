@@ -177,7 +177,7 @@ function startMission(def) {
 }
 function endMission(ok, title, lines, reward) {
   if (!Mi || Mi.phase === 'done') return;
-  Mi.phase = 'done'; const def = Mi.def;
+  Mi.phase = 'done'; const def = Mi.def; if (ok) Daily.ev('mission');
   if (ok && def.gateway && GOpen.week()) { reward *= 2; lines.push('🎉 Grand Opening Week: double pay'); }
   if (ok) { const rp = Rel.perk('reward'); if (rp > 0) { const ex = Math.round(reward * rp / 5) * 5; if (ex > 0) { reward += ex; lines.push('Inside tips from friends +' + money(ex)); } } }
   let stars = 0;
