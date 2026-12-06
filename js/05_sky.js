@@ -273,8 +273,8 @@ function resizeRenderer() {
 function pass(mat, target) { Post.quad.material = mat; renderer.setRenderTarget(target); renderer.render(Post.scene, Post.cam); }
 function renderFrame(fx, time) {
   Weather.pre(time);
-  if (!hasPost) { renderer.toneMappingExposure = env.exposure; renderer.render(scene, camera); return; }
-  renderer.setRenderTarget(Post.rt); renderer.render(scene, camera);
+  if (!hasPost) { renderer.toneMappingExposure = env.exposure; if (!(Split.on && Split.draw(null))) renderer.render(scene, camera); return; }
+  if (!(Split.on && Split.draw(Post.rt))) { renderer.setRenderTarget(Post.rt); renderer.render(scene, camera); }   /* split screen draws both players' halves (08_split.js) */
   const u = Post.mComp.uniforms;
   if (Q.bloom) {
     Post.mBright.uniforms.tSrc.value = Post.rt.texture; pass(Post.mBright, Post.a1);
@@ -286,7 +286,7 @@ function renderFrame(fx, time) {
     Post.mBlur.uniforms.tSrc.value = Post.a2.texture; Post.mBlur.uniforms.uDir.value.set(0, 2 / Post.a2.height); pass(Post.mBlur, Post.b2);
     u.tB1.value = Post.a1.texture; u.tB2.value = Post.b2.texture; u.uBloom.value = lerp(0.55, 0.9, env.night);
   } else { u.tB1.value = Post.black; u.tB2.value = Post.black; u.uBloom.value = 0; }
-  if (Q.ao && Post.ao && Post.rt.depthTexture) {
+  if (Q.ao && Post.ao && Post.rt.depthTexture && !Split.on) {
     const A = Post.mAO.uniforms; A.tDepth.value = Post.rt.depthTexture; A.uPInv.value.copy(camera.projectionMatrixInverse); A.uP11.value = camera.projectionMatrix.elements[5];
     pass(Post.mAO, Post.ao);
     const B = Post.mAOBlur.uniforms; B.tSrc.value = Post.ao.texture; B.uDir.value.set(1 / Post.ao.width, 0); pass(Post.mAOBlur, Post.ao2);
@@ -294,7 +294,7 @@ function renderFrame(fx, time) {
     u.tAO.value = Post.ao.texture; u.uAOk.value = 0.85;
   } else { u.tAO.value = Post.black; u.uAOk.value = 0; }
   u.uRays.value = 0; u.tRays.value = Post.black;
-  if (Q.rays && Post.r1 && Post.rt.depthTexture && env.day > 0.02) {
+  if (Q.rays && Post.r1 && Post.rt.depthTexture && env.day > 0.02 && !Split.on) {
     _sunP.copy(env.sunDir).multiplyScalar(1000).add(camera.position).project(camera);
     const behind = _sunP.z > 1, sx = _sunP.x * 0.5 + 0.5, sy = _sunP.y * 0.5 + 0.5, onS = behind ? 0 : 1 - sstep(0.55, 1.15, Math.max(Math.abs(sx - 0.5), Math.abs(sy - 0.5)));
     if (onS > 0.01) {
@@ -303,6 +303,6 @@ function renderFrame(fx, time) {
       u.tRays.value = Post.r2.texture; u.uRays.value = 0.11 * onS * env.day * (1 - 0.6 * (Biome.atm.over || 0));
     }
   }
-  u.uDbg.value = Post.dbg || 0; u.tScene.value = Photo.dofPass() || Post.rt.texture;   /* photo mode's depth of field (11_photo.js) */ u.uSpeed.value = fx.speed; u.uExposure.value = env.exposure * (fx.expo || 1); u.uTime.value = time; u.uDamage.value = fx.damage; u.uChroma.value = fx.chroma; u.uVig.value = 0.3 + fx.speed * 0.25;
+  u.uDbg.value = Post.dbg || 0; u.tScene.value = Photo.dofPass() || Post.rt.texture;   /* photo mode's depth of field (11_photo.js) */ u.uSpeed.value = Split.on ? 0 : fx.speed; u.uExposure.value = env.exposure * (fx.expo || 1); u.uTime.value = time; u.uDamage.value = fx.damage; u.uChroma.value = fx.chroma; u.uVig.value = Split.on ? 0.2 : 0.3 + fx.speed * 0.25;
   pass(Post.mComp, null);
 }
