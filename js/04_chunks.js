@@ -314,7 +314,7 @@ function buildChunk(cx, cz) {
       const x = x0 + gx + rand() * 10, z = z0 + gz + rand() * 10, rr = rand(), sel = rand(), rot = rand() * TAU, tint = rand(), sz = rand(), rp = rand(), rq = rand();
       const h = hAt(x, z);
       if (h < 1.6 || h > 190 || count > maxT) continue;
-      if (townAt(x, z, 34) || Air.clear(x, z, 34) || Dock.clear(x, z, 12) || Track.clear(x, z, 30) || Park.clear(x, z, 20)) continue;
+      if (townAt(x, z, 34) || Air.clear(x, z, 34) || Dock.clear(x, z, 12) || Track.clear(x, z, 30) || Park.clear(x, z, 20) || Rex.clear(x, z, 20)) continue;
       if (dRoadAt(x, z) < 17) continue;
       if (Heist.sites.length && Heist.clearTree(x, z, 8)) continue;   /* no rocks, trees or hay on a heist run-up (with room for a big boulder's width) */
       const hx = hAt(x + 2, z) - hAt(x - 2, z), hz = hAt(x, z + 2) - hAt(x, z - 2), slope = Math.hypot(hx, hz) / 4;
@@ -355,7 +355,7 @@ function buildChunk(cx, cz) {
         if (dR < 5.2) continue;
         const pr = dR < 36 ? 0.62 : 0.3;
         if (rr > pr) continue;
-        const h = hAt(x, z); if (h < 2.6 || h > 96 || townAt(x, z, 12) || Park.clear(x, z, 10) || Air.paved(x, z) || Track.clear(x, z, 8) || Dock.clear(x, z, 4) || Air.near(x, z, 6) || (Air.s && Air.near(x, z, 60) && rand() < 0.6)) continue;
+        const h = hAt(x, z); if (h < 2.6 || h > 96 || townAt(x, z, 12) || Park.clear(x, z, 10) || Rex.clear(x, z, 6) || Air.paved(x, z) || Track.clear(x, z, 8) || Dock.clear(x, z, 4) || Air.near(x, z, 6) || (Air.s && Air.near(x, z, 60) && rand() < 0.6)) continue;
         const hx = hAt(x + 2, z) - hAt(x - 2, z), hz = hAt(x, z + 2) - hAt(x, z - 2); if (Math.hypot(hx, hz) / 4 > 0.55) continue;
         const vi2 = clamp(Math.round((z - z0) / step), 0, GRID) * GV1 + clamp(Math.round((x - x0) / step), 0, GRID), cr = col[vi2 * 3], cg = col[vi2 * 3 + 1], cb = col[vi2 * 3 + 2];
         if (cg < cr * 1.02 || cg < cb * 1.25) continue;
@@ -392,6 +392,7 @@ function buildChunk(cx, cz) {
   ch.group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
   ch.group.matrixAutoUpdate = false; ch.group.updateMatrix();
   Home.cols(ch); Air.cols(ch); Dock.cols(ch); Track.cols(ch); Ruin.chunk(ch); Bridge.cols(ch); if (Park.s && (Park.built || Park.clear(ch.x0 + CHUNK / 2, ch.z0 + CHUNK / 2, CHUNK))) { Park.build(); Park.cols(ch); }
+  if (Rex.s && (Rex.built || Rex.clear(ch.x0 + CHUNK / 2, ch.z0 + CHUNK / 2, CHUNK))) { Rex.build(); Rex.cols(ch); }   /* the Paleo Lab's hut (14_rex.js) */
   return ch;
 }
 
