@@ -136,7 +136,7 @@ Ven.start = function () {
   save.money -= Ven.stake; writeSave(); E.venCash.textContent = money(save.money); E.venModal.hidden = true; Ven.phase = 'play'; Ven.hudH = ''; Ven.botH = ''; Ven.msg = '';
   G.begin(Ven, Ven.stake); Snd.beep(700, 0.06);
 };
-Ven.finish = function (win, title, lines, payout) { if (Ven.phase !== 'play') return; Ven.result(win, title, lines, Math.max(0, Math.round(payout || 0))); };
+Ven.finish = function (win, title, lines, payout) { if (Ven.phase !== 'play') return; if (win) Daily.ev('venueWin'); Ven.result(win, title, lines, Math.max(0, Math.round(payout || 0))); };
 Ven.act = function (d) {
   switch (d.act) {
     case 'stake': Ven.stake = +d.s; Snd.beep(520, 0.04); Ven.lobby(); break;

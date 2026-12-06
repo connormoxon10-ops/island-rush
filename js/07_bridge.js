@@ -85,7 +85,7 @@ Bridge.tick = function (dt) {
     if (Bridge.cine) Bridge.cine.u = Bridge.dir > 0 ? u : 1 - u;
   } else if (Bridge.was && !on) {
     Bridge.was = false; const S = Bridge.S(), end = Bridge.dir > 0 ? Bridge.u > 0.9 : Bridge.u < 0.1;
-    if (end) { S.n++; writeSave(); if (Bridge.dir > 0 && S.n === 1 && !Bridge.cine) UI.toast('🌴 Welcome to Isla Solana', 'good'); }
+    if (end) { S.n++; Daily.ev('bridge'); writeSave(); if (Bridge.dir > 0 && S.n === 1 && !Bridge.cine) UI.toast('🌴 Welcome to Isla Solana', 'good'); }
     if (Bridge.cine) Bridge.endCine(end && Bridge.dir > 0);
   }
 };

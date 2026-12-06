@@ -6,7 +6,7 @@
      Messages  everything said on the phone and the radio.       Quests  the story's quest log (Story Mode).
      Map, Garage (the pause menu's), Bank (your money and reputation), Camera (saves a picture of the screen), Music (on / off). */
 const Phone = { open: false, app: 'home', el: null, btn: null, call: null, called: {} };
-const PHONE_APPS = [['contacts', '📇', 'Contacts'], ['messages', '💬', 'Messages'], ['quests', '📖', 'Quests'], ['map', '🗺️', 'Map'], ['garage', '🚗', 'Garage'], ['bank', '🏦', 'Bank'], ['camera', '📷', 'Camera'], ['music', '🎵', 'Music'], ['biz', '💼', 'Business'], ['dispatch', '🚨', 'Dispatch'], ['zombie', '🧟', 'Zombie Night']];
+const PHONE_APPS = [['contacts', '📇', 'Contacts'], ['messages', '💬', 'Messages'], ['quests', '📖', 'Quests'], ['map', '🗺️', 'Map'], ['garage', '🚗', 'Garage'], ['bank', '🏦', 'Bank'], ['camera', '📷', 'Camera'], ['music', '🎵', 'Music'], ['biz', '💼', 'Business'], ['dispatch', '🚨', 'Dispatch'], ['zombie', '🧟', 'Zombie Night'], ['daily', '📅', 'Daily']];
 /* ---------- calls: they pick up, and you talk ----------
    A call rings, then they answer (what they say first depends on where the story is and how they feel about you). You pick what to say from the
    buttons; each answer can move the relationship, and some set things going (ask Mara out and the dinner is on; say sorry to Rico and you may be
@@ -138,6 +138,7 @@ Phone.render = function () {
   else if (a === 'biz') h = top('Business') + Biz.phoneHtml();
   else if (a === 'dispatch') h = top('Dispatch') + Duty.phoneHtml();
   else if (a === 'zombie') h = top('Zombie Night') + Zom.phoneHtml();
+  else if (a === 'daily') h = top('Daily challenges') + Daily.phoneHtml();
   scr.innerHTML = h;
 };
 Phone.init = function () {

@@ -251,7 +251,8 @@ Para.finish = function (x, h, z, how, why, hurt) {
   if (how === 'dead' || how === 'hurt') { Foot.knock({ vx: P.vx * 0.5, vz: P.vz * 0.5 }, why); if (how === 'dead') Vit.hurt(9999, why); } else if (how === 'roll') { Vit.hurt(hurt || 8, why, true); Foot.dip = 0.22; }
   if (how !== 'dead') {
     if (Para.prox > 0) { const p = Math.round(Para.prox); pay += Math.round(p / 2); lines.push('Proximity ' + p + ' pts'); if (p > R.prox) R.prox = p; }
-    if (Para.dzOn && Para.dz && (how === 'stand' || how === 'roll')) { const d = Math.hypot(x - Para.dz.x, z - Para.dz.z); let i = PARA.DZR.findIndex((r) => d <= r); const p = i >= 0 ? PARA.DZPAY[i] : d < 100 ? 50 : 0; pay += p; lines.push((i === 0 ? 'BULLSEYE! ' : '') + d.toFixed(1) + ' m from the target'); if (R.best == null || d < R.best) R.best = +d.toFixed(1); }
+    if (how === 'stand' || how === 'roll') Daily.ev('skydive');
+    if (Para.dzOn && Para.dz && (how === 'stand' || how === 'roll')) { const d = Math.hypot(x - Para.dz.x, z - Para.dz.z); if (d <= 8) Daily.ev('dzLand'); let i = PARA.DZR.findIndex((r) => d <= r); const p = i >= 0 ? PARA.DZPAY[i] : d < 100 ? 50 : 0; pay += p; lines.push((i === 0 ? 'BULLSEYE! ' : '') + d.toFixed(1) + ' m from the target'); if (R.best == null || d < R.best) R.best = +d.toFixed(1); }
     if (pay > 0) { save.money += pay; lines.push('+' + money(pay)); Snd.win(); }
     UI.banner(how === 'stand' ? 'TOUCHDOWN' : how === 'swim' ? 'SPLASHDOWN' : how === 'roll' ? 'LANDED' : 'OUCH', lines.join(' · '));
   }

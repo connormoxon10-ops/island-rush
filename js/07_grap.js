@@ -115,7 +115,7 @@ Grap.step = function (dt, I, frozen) {
   if (held && dd < 1.9) { if (A.edge) {   /* a roof edge: hands over it, and you pull yourself up and over onto the roof */
       const hl = Math.hypot(ux, uz) || 1, hx = ux / hl, hz = uz / hl; let ok = false;
       for (const k of [1.2, 1.8, 2.6]) { const x = A.x + hx * k, z = A.z + hz * k; if (solidHit(x, A.top - 0.4, z, 0) && !solidHit(x, A.top + 1.0, z, 0.3)) { F.x = x; F.z = z; F.y = A.top; ok = true; break; } }
-      if (ok) { F.vx = hx * 1.5; F.vz = hz * 1.5; F.vy = 0; F.air = false; F.dip = 0.22; Snd.foot(false, 1.2, true); Grap.release(false); } else { F.vx *= 0.5; F.vy *= 0.5; F.vz *= 0.5; } }
+      if (ok) { F.vx = hx * 1.5; F.vz = hz * 1.5; F.vy = 0; F.air = false; F.dip = 0.22; Snd.foot(false, 1.2, true); Grap.release(false); Daily.ev('roof'); } else { F.vx *= 0.5; F.vy *= 0.5; F.vz *= 0.5; } }
     else if (A.v) Grap.release(false); else { F.vx *= 0.5; F.vy *= 0.5; F.vz *= 0.5; } }   /* part way up a wall you hang there on a short rope */
   /* slack on the ground for a while: the rope comes back */
   else if (!F.air && Grap.slackT > 1.2 && !held) Grap.release(false);
