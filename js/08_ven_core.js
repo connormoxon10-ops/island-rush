@@ -29,7 +29,7 @@ const VDEF = [
     desc: 'A velvet-rope billiards club above the financial district. Eight-ball on a full-size table, house rules, one rival at a time. Break, pot your group, sink the eight.',
     souv: { name: 'Club cue chalk', price: 300, ico: '🎱' }, snack: { name: 'Espresso martini', price: 60 } }
 ];
-const VBY = {}; for (const d of VDEF) VBY[d.game] = d; /* club defs (CDEF) live in 08_ven_dance.js and are not part of this lookup */
+const VBY = {}; for (const d of VDEF) VBY[d.game] = d;
 const Ven = { sites: [], ready: false, on: false, near: null, S: null, D: null, g: null, phase: 'off', stake: 0, games: {}, mgroup: null, ptr: { x: 0.5, y: 0.5, down: false, id: -1, moved: 0 }, fx: { speed: 0, damage: 0, chroma: 0, expo: 1 }, expo: 1, cam: null, hudT: 0, hudH: '', botH: '', msg: '', msgT: 0, scenes: {}, lock: 0, t: 0 };
 const venSave = () => save.ven || (save.ven = { rec: {}, souv: {} });
 const venRec = (game) => { const v = venSave(); return v.rec[game] || (v.rec[game] = { w: 0, l: 0, best: 0, n: 0, earned: 0 }); };
@@ -41,16 +41,10 @@ Ven.setup = function () {
     const lx0 = bx0 + 1.5, lz0 = bz0 + 1.5, ls = bs / 2 - 3;
     return { ti, T, R, D, lx0, lz0, ls, x: lx0 + ls / 2, z: lz0 + 6.5, y: T.baseH, bx: lx0 + 4, bz: lz0 + 13, bw: 24, bd: 15, tex: null, mat: null, mk: null };
   });
-  /* the dance club: the neighbouring lot of the same block (08_ven_dance.js) */
-  Ven.clubs = Ven.sites.map((P) => {
-    const sh = (P.T.cell - 14) / 2, D = CDEF[P.ti % CDEF.length];
-    return { ti: P.ti, T: P.T, R: P.R, D, club: true, lx0: P.lx0 + sh, lz0: P.lz0, ls: P.ls, x: P.x + sh, z: P.z, y: P.y, bx: P.bx + sh, bz: P.bz, bw: P.bw, bd: P.bd, tex: null, mat: null, mk: null };
-  });
-  Ven.all = Ven.sites.concat(Ven.clubs);
+  Ven.all = Ven.sites.slice();   /* (the dance clubs that stood on the next lot are gone; an ordinary building stands there now) */
   Ven.ready = true;
 };
 Ven.lot = function (T, i, j, a, b) { return Ven.ready && towns.indexOf(T) < Ven.sites.length && i === VEN_I && j === VEN_J && a === 0 && b === 0; };
-Ven.clubLot = function (T, i, j, a, b) { return Ven.ready && towns.indexOf(T) < Ven.sites.length && i === VEN_I && j === VEN_J && a === 1 && b === 0; };
 
 /* ---------- forecourt markers ---------- */
 Ven.initMarkers = function () {
