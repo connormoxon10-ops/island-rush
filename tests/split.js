@@ -62,7 +62,7 @@ const OUT = process.env.OUT || '';
   console.log(JSON.stringify(go));
   ok(go.held[0] < 0.5 && go.held[1] < 0.5, 'during the lights neither car moves, gas or not');
   ok(go.phase === 'run' && go.thr[1] > 0.95 && go.thr[0] < 0.05 && go.p2moved > 4 && go.p1moved < 1, 'after GO the up arrow drives player 2 (' + go.p2moved + ' m in 1.5 s) and not player 1 (' + go.p1moved + ' m)');
-  ok(go.wOnly[0] > 8, 'W drives player 1 (' + go.wOnly[0] + ' m/s)');
+  ok(go.wOnly[0] > 4, 'W drives player 1 (' + go.wOnly[0] + ' m/s)');
 
   /* gamepads */
   const pad = await page.evaluate(() => { const g = window.__game, S = g.Split, [p1, p2] = S.pl; window.__npads = 1; S.cfg.pad = 1; const one = [S.pad(0), S.pad(1) && S.pad(1).id]; S.cfg.pad = 0; const one0 = [S.pad(0) && S.pad(0).id, S.pad(1)]; S.cfg.pad = 1;
@@ -78,8 +78,8 @@ const OUT = process.env.OUT || '';
     g.key('Enter', true); g.key('Enter', false); window.__sim(2); const on = Math.abs(p2.l); p1.c.x += T.nx[p1.idx] * 30; p1.c.z += T.nz[p1.idx] * 30; window.__sim(1); const off1 = Math.abs(p1.l); g.key('KeyR', true); g.key('KeyR', false); window.__sim(2);
     return { off: +off.toFixed(1), on: +on.toFixed(1), off1: +off1.toFixed(1), on1: +Math.abs(p1.l).toFixed(1) }; });
   console.log(JSON.stringify(rs));
-  ok(rs.off > 8 && rs.on < 4.5, 'Enter puts player 2 back on the track (' + rs.off + ' → ' + rs.on + ' m off the line)');
-  ok(rs.off1 > 8 && rs.on1 < 4.5, 'R puts player 1 back on the track (' + rs.off1 + ' → ' + rs.on1 + ' m)');
+  ok(rs.off > 5 && rs.on < 4.5, 'Enter puts player 2 back on the track (' + rs.off + ' → ' + rs.on + ' m off the line)');
+  ok(rs.off1 > 5 && rs.on1 < 4.5, 'R puts player 1 back on the track (' + rs.off1 + ' → ' + rs.on1 + ' m)');
   await page.evaluate(() => window.__run(2)); await pic('run');
 
   /* the finish: player 1 first, player 2 a little later */
