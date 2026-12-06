@@ -127,7 +127,6 @@ Col.collect = function (it) {
 Col.onFish = function (id, kg, isNew) { if (isNew) { UI.toast('🐟 New species logged · ' + (Ven.games.fish.api.SPEC[id] || { n: id }).n, 'good'); } Col.sets(); };
 Col.onSouvenir = function (D) { UI.toast('🎁 Souvenir added to your Collection', 'good'); Col.sets(); };
 Col.onWin = function (D, stake) {
-  if (D.club) return;   /* dance clubs have no trophy shelf */
   const S = colSave(), key = 'tr_' + D.game, idx = D.stakes.indexOf(stake); if (idx < 2 || S.prize[key]) return;
   S.prize[key] = 1; writeSave(); UI.toast('🏆 Trophy won · ' + D.name, 'good'); Col.sets();
 };

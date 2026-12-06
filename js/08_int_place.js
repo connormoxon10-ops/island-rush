@@ -1,4 +1,4 @@
-/* ================= INTERIORS: the airport terminal, the marina boathouse, the venues and clubs =================
+/* ================= INTERIORS: the airport terminal, the marina boathouse, the venues =================
    These buildings are not town lots, so their doors are listed here (Bld.fixed) and found by the same door check. The airport terminal has
    check-in desks, a departures board, a café, security and a door through to the planes; the marina's boathouse a chandlery, a workshop and
    the harbour master. Every venue (the pool hall, the darts pub, the range, ...) and every dance club now opens into a walkable bar or club
@@ -18,7 +18,7 @@ Bld.prepFixed = function () {
   }
   if (Ven.ready) for (const S of Ven.all) {
     const xm = S.bx + S.bw / 2;
-    L.push({ key: 'ven:' + S.ti + (S.club ? 'c' : 'v'), kind: S.club ? 'club' : 'venue', name: S.D.name, sub: S.D.sub, seed: 900 + S.ti * 7 + (S.club ? 3 : 0), ti: S.ti, reg: S.R.key, x0: S.bx, z0: S.bz, x1: S.bx + S.bw, z1: S.bz + S.bd, y: S.T.baseH, h: 9, cat: 'fixed', W: S.bw, D: S.bd, special: true,
+    L.push({ key: 'ven:' + S.ti + 'v', kind: 'venue', name: S.D.name, sub: S.D.sub, seed: 900 + S.ti * 7, ti: S.ti, reg: S.R.key, x0: S.bx, z0: S.bz, x1: S.bx + S.bw, z1: S.bz + S.bd, y: S.T.baseH, h: 9, cat: 'fixed', W: S.bw, D: S.bd, special: true,
       door: { x: xm, z: S.bz, nx: 0, nz: -1, ox: xm, oz: S.bz - 1.6 }, S });
   }
   Bld.fixed = L; return L;
@@ -74,7 +74,7 @@ INT_KINDS.boathouse = { name: 'Boathouse', rooms: { main(K, rec, r) {
   K.act(K.x0 + 1.2, 0, 1.6, 'Buy a fishing licence', () => intBuy(30, 'a fishing licence', null, 'A fishing licence. The fish are not impressed.'), { cost: 30 });
 } } };
 
-/* ---------- venues and clubs: walk in, play when you are ready ---------- */
+/* ---------- venues: walk in, play when you are ready ---------- */
 INT_KINDS.venue = { name: 'Venue', rooms: { main(K, rec, r) {
   const S = rec.S, D = S.D, g = D.game, col = D.col, W = 22, Dd = 14, warm = g === 'darts' || g === 'pool' || g === 'fish';
   K.shell({ W, D: Dd, H: 4.2, floor: warm ? 0x4a2a18 : 0x2a2c30, wall: warm ? 0x5a3424 : 0x1e2228, ceil: 0x141210, trim: col, lamp: warm ? 0xffc070 : 0xf4f8ff, lightI: 0.6, hemi: 0.45, win: !warm });
@@ -96,21 +96,4 @@ INT_KINDS.venue = { name: 'Venue', rooms: { main(K, rec, r) {
   K.person({ x: px + 1, z: pz + 1.5, kind: 'walk', path: [[px - 2, pz + 1.6, 3], [px + 3, pz + 1.4, 3]] });
   K.act(px, pz + 2.4, 2.4, 'Play: ' + D.sub.replace(/^[^·]*· ?/, '') + ' (pick your stake)', () => intPlayVenue(rec), { wide: true });
   K.act(K.x0 + 2.2, 0.5, 1.6, 'Order: ' + D.snack.name, () => intBuy(D.snack.price, D.snack.name, () => { car.health = Math.min(100, car.health + 25); car.nitro = tune.nitroMax; intBuzz(2); Vit.eat(40, 15); }, D.snack.name + '. Your car feels better already.'), { cost: D.snack.price });
-} } };
-INT_KINDS.club = { name: 'Club', rooms: { main(K, rec, r) {
-  const S = rec.S, D = S.D, col = D.col, W = 22, Dd = 14, show = D.game === 'show';
-  K.shell({ W, D: Dd, H: 4.6, floor: 0x121418, wall: 0x0e1014, ceil: 0x08090c, trim: col, lamp: col, lightI: 0.5, hemi: 0.3, win: false, lights: false });
-  K.light(0, 3.8, -1, col, 1.2, 14); K.light(-6, 3.5, 3, 0xff3aa8, 0.8, 10); K.light(6, 3.5, 3, 0x3ad8ff, 0.8, 10);
-  K.sign(D.name.toUpperCase(), 0, 3.6, K.z0 + 0.04, 9, 0.8, 0, { fg: _hexCss(col) });
-  /* the floor (or the stage) glows in squares; the DJ booth behind */
-  const tiles = []; for (let i = -3; i < 3; i++) for (let j = 0; j < 4; j++) tiles.push([i * 1.2, K.z0 + 2.4 + j * 1.2]);
-  for (const [x, z] of tiles) K.glow(x + 0.04, 0.005, z + 0.04, x + 1.16, 0.02, z + 1.16, [col, 0xff3aa8, 0x3ad8ff, 0xffcf3a][((x * 7 + z * 3) | 0) & 3], 0.55);
-  K.box(-2, 0, K.z0 + 0.3, 2, 1.2, K.z0 + 1.3, 0x1a1c22, true); K.glow(-1.8, 1.21, K.z0 + 0.4, 1.8, 1.22, K.z0 + 1.2, col, 0.8); K.person({ x: 0, z: K.z0 + 0.8, yaw: 0, kind: 'dance', shirt: 0x1a1a1a, pants: 0x1a1a1a, hat: { k: 'cap', c: lc(0x1a1a1a), bc: null } });
-  if (show) { K.box(-3.6, 0, K.z0 + 1.6, 3.6, 0.6, K.z0 + 3.4, 0x2a1a24, true); }
-  for (let k = 0; k < 9; k++) { const t = tiles[(k * 5 + 3) % tiles.length]; K.person({ x: t[0] + 0.6 + (r() - 0.5) * 0.4, z: t[1] + 0.6 + (r() - 0.5) * 0.4, yaw: r() * TAU, kind: 'dance' }); }
-  K.counter(K.x1 - 1.3, -3, K.x1 - 0.5, K.z1 - 2, 0x1a1c22, 0x2a2c34, 1.1); K.glow(K.x1 - 1.32, 0.1, -3, K.x1 - 1.3, 0.15, K.z1 - 2, col, 1.4); intStaff(K, K.x1 - 0.2, 0.2, -Math.PI / 2, 0x1a1a1a, { sleeve: false });
-  for (let k = 0; k < 2; k++) K.sofa(K.x0 + 1, -1 + k * 3, Math.PI / 2, 2.4, 0x3a1a2a);
-  K.act(0, K.z0 + 4.6, 2.6, (show ? 'Watch the show (buy a ticket)' : 'Hit the dance floor (the dance game)'), () => intPlayVenue(rec), { wide: true });
-  K.act(K.x1 - 1.9, 0.2, 1.6, 'Buy a mocktail', () => intBuy(9, 'a mocktail', () => { intBuzz(2); Vit.eat(0, 30); }, 'Something blue with an umbrella in it.'), { cost: 9 });
-  let ph = 0; K.tick((dt) => { ph += dt; });
 } } };
