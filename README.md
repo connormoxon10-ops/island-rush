@@ -152,6 +152,7 @@ node tests/para.js         # skydiving: the Drop Zone, terminal speed and the he
 node tests/grap.js         # the grappling hook: crosshair, firing, reeling up a wall and over onto the roof, swinging on a locked rope, letting go with a kick, towed by a car, nothing in the sky, cut when you get in the car
 node tests/zom.js          # Zombie Night: starts at 22:00 on its own and from the phone, the dead rise and come for you, the streets empty, bites, punches and the car put them down, dawn pays out
 node tests/park.js         # the Solana Fun Park: on Isla Solana near Solana City, level ground and its road; the Solana Screamer (chain lift, 98 km/h drop, the loop, g-forces, arms up, back in the station), the Big Wheel, the Drop, solid supports
+node tests/rex.js          # the surprise: the Paleo Lab outside Verdance (solid hut, fence, egg, footprints), the news breaking once with a waypoint, the ground shaking, a T. rex bursting out behind you, the bite, the mirror line, getting away (paid), on foot, never in a race
 node tests/news.js         # what's new: the card over the loading screen every time the game opens, its contents, Enter/✕/Let's go/Escape/outside put it away, under the password lock until you unlock
 node tests/savekeep.js     # saves keep the businesses you own, dive finds, ghost runs and the car to give back after a shift
 node tests/menutabs.js     # the pause menu: every tab opens from the map; a lost stolen-car record no longer breaks the garage; a page that fails says why

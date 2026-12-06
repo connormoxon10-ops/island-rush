@@ -279,6 +279,7 @@ const _tcol = new THREE.Color(), Y_AXIS = new THREE.Vector3(0, 1, 0);
 function addTree(gbW, gbF, kind, vi, x, y, z, sc, rot, tint, sy, hue, ch) {
   if (Rail.hash && Rail.dist(x, z) < 9 + 3 * sc) return;
   if (Park.s && Park.clear(x, z, 8)) return;   /* nothing grows in the fun park */
+  if (Rex.s && Rex.clear(x, z, 4)) return;   /* or in the Paleo Lab's clearing */
   if (Dunes.s && Dunes.clearTree(x, z)) return;   /* open sand on the Dune Dash */   /* nothing grows up through the railway viaduct */
   if (y < 3.2 && y > -0.5 && kind !== 'palm') return;   /* the beaches stay open sand (palms may lean over them) */
   if (Heist.site && Heist.clearTree(x, z)) return;   /* the Gold Rush run-up and ramp stay clear */

@@ -274,6 +274,7 @@ function genWorld() {
   towns.forEach((T) => { if (T.isle === 2) makeTownStreets(T); });
   Bridge.plan();   /* the Solana Gateway between them (07_bridge.js) */
   Park.pick(); Park.spur();   /* the Solana Fun Park and its road (08_park.js) */
+  Rex.pick();   /* the Paleo Lab, and what got out of it (14_rex.js) */
   buildHash();
 }
 

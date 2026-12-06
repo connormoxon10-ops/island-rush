@@ -5,6 +5,12 @@
    (Automated test browsers skip it unless a test asks for it with window.__newsTest.)
    To announce an update, add an entry at the top of NEWS. */
 const NEWS = [
+  { title: 'The Party Update', when: 'December 2026', items: [
+    ['🥚', 'Something hatched', 'There has been an incident at the Paleo Lab in the rainforest outside Verdance. Keep your engine running.'],
+    ['🏁', 'Split-screen racing', 'Race a friend on one screen at the circuit: E at the race office, then Split screen. Player 2 drives with the arrow keys, or plug in two gamepads.'],
+    ['📅', 'Daily challenges', 'Three new challenges every day, with cash for each and a streak bonus for clearing all three. See the Daily app on your phone.'],
+    ['🪩', 'Dance clubs closed', 'The dance clubs are gone. Ordinary buildings stand on their lots now.']
+  ] },
   { title: 'The Island Rush Mega Update', when: 'December 2026', items: [
     ['🏝', 'Isla Solana', 'A whole second island the size of the first, 12.8 km east: six tropical towns, beaches, rainforest and Monte Verde.'],
     ['🌉', 'The Solana Gateway', 'A 4.8 km bridge from Neo Haven, 52 m over the sea. Your first crossing plays as a film (C skips).'],
