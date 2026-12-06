@@ -118,7 +118,7 @@ Col.sets = function () {
   if (paid) writeSave(); return paid;
 };
 Col.collect = function (it) {
-  const S = colSave(); if (S.got[it.id]) return; const K = COLK[it.k]; S.got[it.id] = 1; S.n = Object.keys(S.got).length; save.money += K.pay;
+  const S = colSave(); if (S.got[it.id]) return; const K = COLK[it.k]; S.got[it.id] = 1; Daily.ev('collect'); S.n = Object.keys(S.got).length; save.money += K.pay;
   const c = Col.count(); UI.toast(K.ico + ' ' + K.name + ' ' + c[it.k] + ' / ' + c[it.k + 's'] + ' · +' + money(K.pay), 'good'); writeSave();
   if (Snd.ok && Snd.ctx) { const t = Snd.ctx.currentTime; [880, 1175, 1568, 2093].forEach((f, i) => Snd.tone(t + i * 0.06, f, 0.28, 'triangle', 0.12, 6000, 0.004, Snd.sfx)); }
   if (typeof emit === 'function' && Part.spark) { const cc = lc(K.col); for (let i = 0; i < 26; i++) { const a = i * 0.9, u = 2 + (i % 5) * 1.2; emit(Part.spark, it.x, it.y, it.z, Math.cos(a) * u, 2 + (i % 4), Math.sin(a) * u, 0.9 + (i % 3) * 0.2, 0.5, 0, cc.r, cc.g, cc.b, 1, -6); } }

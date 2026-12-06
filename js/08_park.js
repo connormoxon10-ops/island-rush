@@ -206,6 +206,7 @@ Park.end = function () {
   if (!Foot.ped) Foot.ped = footNewPed(); Foot.ped.app = footApp(); const x = R.exit.x, z = R.exit.z; groundAt(x, z, _pkg);
   Foot.on = true; Foot.x = x; Foot.z = z; Foot.y = _pkg.h; Foot.vx = Foot.vz = Foot.vy = 0; Foot.air = false; Foot.state = 'walk'; Foot.speed = 0; Foot.dip = 0; Foot.hitCool = 1; Foot.tp = true; Foot.yaw = Foot.body = Foot.dir = Foot.yaw || 0; Foot.pitch = 0;
   camera.up.set(0, 1, 0); camera.fov = save.set.fov; camera.updateProjectionMatrix(); UI.footMode(true); syncPl();
+  if (R.kind === 'coaster') Daily.ev('coaster');
   if (R.kind === 'coaster') UI.banner('WHAT A RIDE', 'Top speed ' + Math.round(toUnit(R.vMax * 3.6)) + ' ' + unitName().toLowerCase() + ' · ' + R.gMax.toFixed(1) + ' g'); else UI.banner(R.kind === 'wheel' ? 'THE BIG WHEEL' : 'THE DROP', R.kind === 'drop' ? 'Free fall from 60 m' : 'One turn above Isla Solana');
 };
 Park.step = function (dt) {
