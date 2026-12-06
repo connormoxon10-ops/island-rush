@@ -9294,7 +9294,7 @@ Bridge.tick = function (dt) {
     if (Bridge.cine) Bridge.cine.u = Bridge.dir > 0 ? u : 1 - u;
   } else if (Bridge.was && !on) {
     Bridge.was = false; const S = Bridge.S(), end = Bridge.dir > 0 ? Bridge.u > 0.9 : Bridge.u < 0.1;
-    if (end) { S.n++; writeSave(); if (Bridge.dir > 0 && S.n === 1 && !Bridge.cine) UI.toast('🌴 Welcome to Isla Solana', 'good'); }
+    if (end) { S.n++; Daily.ev('bridge'); writeSave(); if (Bridge.dir > 0 && S.n === 1 && !Bridge.cine) UI.toast('🌴 Welcome to Isla Solana', 'good'); }
     if (Bridge.cine) Bridge.endCine(end && Bridge.dir > 0);
   }
 };
@@ -11427,7 +11427,7 @@ Grap.step = function (dt, I, frozen) {
   if (held && dd < 1.9) { if (A.edge) {   /* a roof edge: hands over it, and you pull yourself up and over onto the roof */
       const hl = Math.hypot(ux, uz) || 1, hx = ux / hl, hz = uz / hl; let ok = false;
       for (const k of [1.2, 1.8, 2.6]) { const x = A.x + hx * k, z = A.z + hz * k; if (solidHit(x, A.top - 0.4, z, 0) && !solidHit(x, A.top + 1.0, z, 0.3)) { F.x = x; F.z = z; F.y = A.top; ok = true; break; } }
-      if (ok) { F.vx = hx * 1.5; F.vz = hz * 1.5; F.vy = 0; F.air = false; F.dip = 0.22; Snd.foot(false, 1.2, true); Grap.release(false); } else { F.vx *= 0.5; F.vy *= 0.5; F.vz *= 0.5; } }
+      if (ok) { F.vx = hx * 1.5; F.vz = hz * 1.5; F.vy = 0; F.air = false; F.dip = 0.22; Snd.foot(false, 1.2, true); Grap.release(false); Daily.ev('roof'); } else { F.vx *= 0.5; F.vy *= 0.5; F.vz *= 0.5; } }
     else if (A.v) Grap.release(false); else { F.vx *= 0.5; F.vy *= 0.5; F.vz *= 0.5; } }   /* part way up a wall you hang there on a short rope */
   /* slack on the ground for a while: the rope comes back */
   else if (!F.air && Grap.slackT > 1.2 && !held) Grap.release(false);
@@ -13972,6 +13972,7 @@ Ruin.dust = function (L, n, spd) {
 /* ---------- coming down ---------- */
 /* by: 'you' (you hit it: the city sues) or 'quake' (nobody's fault: the city rebuilds it). vx, vz which way the blow went (the lean). */
 Ruin.fall = function (L, by, vx, vz, how) {
+  if (by === 'you') Daily.ev('wreck');
   const R = L.rec; Ruin.verts(L); let d = Math.hypot(vx, vz); if (d < 0.5) { const a = Math.random() * TAU; vx = Math.cos(a); vz = Math.sin(a); d = 1; }
   const lean = Math.min(L.top * 0.22, 7) * (0.6 + Math.random() * 0.4), lx = vx / d * lean, lz = vz / d * lean;
   Ruin.solid(L, false); Ruin.pile(L, lx, lz);
@@ -15927,7 +15928,7 @@ Col.sets = function () {
   if (paid) writeSave(); return paid;
 };
 Col.collect = function (it) {
-  const S = colSave(); if (S.got[it.id]) return; const K = COLK[it.k]; S.got[it.id] = 1; S.n = Object.keys(S.got).length; save.money += K.pay;
+  const S = colSave(); if (S.got[it.id]) return; const K = COLK[it.k]; S.got[it.id] = 1; Daily.ev('collect'); S.n = Object.keys(S.got).length; save.money += K.pay;
   const c = Col.count(); UI.toast(K.ico + ' ' + K.name + ' ' + c[it.k] + ' / ' + c[it.k + 's'] + ' · +' + money(K.pay), 'good'); writeSave();
   if (Snd.ok && Snd.ctx) { const t = Snd.ctx.currentTime; [880, 1175, 1568, 2093].forEach((f, i) => Snd.tone(t + i * 0.06, f, 0.28, 'triangle', 0.12, 6000, 0.004, Snd.sfx)); }
   if (typeof emit === 'function' && Part.spark) { const cc = lc(K.col); for (let i = 0; i < 26; i++) { const a = i * 0.9, u = 2 + (i % 5) * 1.2; emit(Part.spark, it.x, it.y, it.z, Math.cos(a) * u, 2 + (i % 4), Math.sin(a) * u, 0.9 + (i % 3) * 0.2, 0.5, 0, cc.r, cc.g, cc.b, 1, -6); } }
@@ -21513,7 +21514,7 @@ function startMission(def) {
 }
 function endMission(ok, title, lines, reward) {
   if (!Mi || Mi.phase === 'done') return;
-  Mi.phase = 'done'; const def = Mi.def;
+  Mi.phase = 'done'; const def = Mi.def; if (ok) Daily.ev('mission');
   if (ok && def.gateway && GOpen.week()) { reward *= 2; lines.push('🎉 Grand Opening Week: double pay'); }
   if (ok) { const rp = Rel.perk('reward'); if (rp > 0) { const ex = Math.round(reward * rp / 5) * 5; if (ex > 0) { reward += ex; lines.push('Inside tips from friends +' + money(ex)); } } }
   let stars = 0;
@@ -21846,7 +21847,8 @@ Para.finish = function (x, h, z, how, why, hurt) {
   if (how === 'dead' || how === 'hurt') { Foot.knock({ vx: P.vx * 0.5, vz: P.vz * 0.5 }, why); if (how === 'dead') Vit.hurt(9999, why); } else if (how === 'roll') { Vit.hurt(hurt || 8, why, true); Foot.dip = 0.22; }
   if (how !== 'dead') {
     if (Para.prox > 0) { const p = Math.round(Para.prox); pay += Math.round(p / 2); lines.push('Proximity ' + p + ' pts'); if (p > R.prox) R.prox = p; }
-    if (Para.dzOn && Para.dz && (how === 'stand' || how === 'roll')) { const d = Math.hypot(x - Para.dz.x, z - Para.dz.z); let i = PARA.DZR.findIndex((r) => d <= r); const p = i >= 0 ? PARA.DZPAY[i] : d < 100 ? 50 : 0; pay += p; lines.push((i === 0 ? 'BULLSEYE! ' : '') + d.toFixed(1) + ' m from the target'); if (R.best == null || d < R.best) R.best = +d.toFixed(1); }
+    if (how === 'stand' || how === 'roll') Daily.ev('skydive');
+    if (Para.dzOn && Para.dz && (how === 'stand' || how === 'roll')) { const d = Math.hypot(x - Para.dz.x, z - Para.dz.z); if (d <= 8) Daily.ev('dzLand'); let i = PARA.DZR.findIndex((r) => d <= r); const p = i >= 0 ? PARA.DZPAY[i] : d < 100 ? 50 : 0; pay += p; lines.push((i === 0 ? 'BULLSEYE! ' : '') + d.toFixed(1) + ' m from the target'); if (R.best == null || d < R.best) R.best = +d.toFixed(1); }
     if (pay > 0) { save.money += pay; lines.push('+' + money(pay)); Snd.win(); }
     UI.banner(how === 'stand' ? 'TOUCHDOWN' : how === 'swim' ? 'SPLASHDOWN' : how === 'roll' ? 'LANDED' : 'OUCH', lines.join(' · '));
   }
@@ -22143,6 +22145,7 @@ Park.end = function () {
   if (!Foot.ped) Foot.ped = footNewPed(); Foot.ped.app = footApp(); const x = R.exit.x, z = R.exit.z; groundAt(x, z, _pkg);
   Foot.on = true; Foot.x = x; Foot.z = z; Foot.y = _pkg.h; Foot.vx = Foot.vz = Foot.vy = 0; Foot.air = false; Foot.state = 'walk'; Foot.speed = 0; Foot.dip = 0; Foot.hitCool = 1; Foot.tp = true; Foot.yaw = Foot.body = Foot.dir = Foot.yaw || 0; Foot.pitch = 0;
   camera.up.set(0, 1, 0); camera.fov = save.set.fov; camera.updateProjectionMatrix(); UI.footMode(true); syncPl();
+  if (R.kind === 'coaster') Daily.ev('coaster');
   if (R.kind === 'coaster') UI.banner('WHAT A RIDE', 'Top speed ' + Math.round(toUnit(R.vMax * 3.6)) + ' ' + unitName().toLowerCase() + ' · ' + R.gMax.toFixed(1) + ' g'); else UI.banner(R.kind === 'wheel' ? 'THE BIG WHEEL' : 'THE DROP', R.kind === 'drop' ? 'Free fall from 60 m' : 'One turn above Isla Solana');
 };
 Park.step = function (dt) {
@@ -22235,7 +22238,7 @@ Park.drawFull = function (g, k) { const A = Park.s; if (!A) return; const s = FM
      Messages  everything said on the phone and the radio.       Quests  the story's quest log (Story Mode).
      Map, Garage (the pause menu's), Bank (your money and reputation), Camera (saves a picture of the screen), Music (on / off). */
 const Phone = { open: false, app: 'home', el: null, btn: null, call: null, called: {} };
-const PHONE_APPS = [['contacts', '📇', 'Contacts'], ['messages', '💬', 'Messages'], ['quests', '📖', 'Quests'], ['map', '🗺️', 'Map'], ['garage', '🚗', 'Garage'], ['bank', '🏦', 'Bank'], ['camera', '📷', 'Camera'], ['music', '🎵', 'Music'], ['biz', '💼', 'Business'], ['dispatch', '🚨', 'Dispatch'], ['zombie', '🧟', 'Zombie Night']];
+const PHONE_APPS = [['contacts', '📇', 'Contacts'], ['messages', '💬', 'Messages'], ['quests', '📖', 'Quests'], ['map', '🗺️', 'Map'], ['garage', '🚗', 'Garage'], ['bank', '🏦', 'Bank'], ['camera', '📷', 'Camera'], ['music', '🎵', 'Music'], ['biz', '💼', 'Business'], ['dispatch', '🚨', 'Dispatch'], ['zombie', '🧟', 'Zombie Night'], ['daily', '📅', 'Daily']];
 /* ---------- calls: they pick up, and you talk ----------
    A call rings, then they answer (what they say first depends on where the story is and how they feel about you). You pick what to say from the
    buttons; each answer can move the relationship, and some set things going (ask Mara out and the dinner is on; say sorry to Rico and you may be
@@ -22367,6 +22370,7 @@ Phone.render = function () {
   else if (a === 'biz') h = top('Business') + Biz.phoneHtml();
   else if (a === 'dispatch') h = top('Dispatch') + Duty.phoneHtml();
   else if (a === 'zombie') h = top('Zombie Night') + Zom.phoneHtml();
+  else if (a === 'daily') h = top('Daily challenges') + Daily.phoneHtml();
   scr.innerHTML = h;
 };
 Phone.init = function () {
@@ -23203,7 +23207,7 @@ Race.showResults = function () {
   const me = Race.me, N = Race.N, D = RACE_DIFF[Race.cfg.diff], ord = Race.ord, win = ord[0], spd = 40, EL = Race.cfg.fmt === 1;
   const prize = Math.round(RACE_PRIZE[Math.min(RACE_PRIZE.length - 1, me.pos - 1)] * D.mult * (EL ? raceElimM(Race.ents.length - 1) : RACE_LAPM[N]) / 10) * 10;
   let fl = null; for (const e of Race.ents) if (e.best && (!fl || e.best < fl.best)) fl = e; const flBonus = fl && fl.me ? Math.round(300 * D.mult) : 0;
-  const total = prize + flBonus, R = save.race; R.races++; if (me.pos === 1) R.wins++; if (me.pos <= 3) R.podiums++; R.earned += total; if (me.best && (!R.bestLap || me.best < R.bestLap)) R.bestLap = me.best;
+  const total = prize + flBonus, R = save.race; R.races++; if (me.pos === 1) { R.wins++; Daily.ev('raceWin'); } if (me.pos <= 3) R.podiums++; R.earned += total; if (me.best && (!R.bestLap || me.best < R.bestLap)) R.bestLap = me.best;
   if (EL) { const X = raceElimRec(); X.runs++; if (me.pos === 1) X.wins++; X.earned += total; } const key = N + ':' + Race.cfg.diff; if (!EL && me.fin && (!R.best[key] || me.tFin < R.best[key])) R.best[key] = me.tFin; save.money += total; writeSave();
   let rows = ''; ord.forEach((e, i) => { rows += '<tr class="' + (e.me ? 'me' : '') + '"><td>' + (e.out ? e.place : i + 1) + '</td><td>' + esc(e.name) + '<small>' + esc(e.def.name) + '</small></td><td>' + (EL ? (e.out ? 'out lap ' + e.outLap : e.fin ? 'last standing' : 'running') : e.fin ? (i === 0 ? fmtLap(e.tFin) : '+' + (e.tFin - ord[0].tFin).toFixed(2)) : '+' + Math.max(0.1, (Math.min(ord[0].prog, N * Track.L) - e.prog) / spd).toFixed(1) + '~') + '</td><td>' + fmtLap(e.best) + (fl === e ? ' ★' : '') + '</td></tr>'; });
   const title = EL ? (me.pos === 1 ? 'LAST CAR STANDING' : me.out ? 'ELIMINATED' : 'FINISHED') : me.pos === 1 ? 'VICTORY' : me.pos <= 3 ? 'PODIUM' : 'FINISHED';
@@ -24980,7 +24984,7 @@ Ven.start = function () {
   save.money -= Ven.stake; writeSave(); E.venCash.textContent = money(save.money); E.venModal.hidden = true; Ven.phase = 'play'; Ven.hudH = ''; Ven.botH = ''; Ven.msg = '';
   G.begin(Ven, Ven.stake); Snd.beep(700, 0.06);
 };
-Ven.finish = function (win, title, lines, payout) { if (Ven.phase !== 'play') return; Ven.result(win, title, lines, Math.max(0, Math.round(payout || 0))); };
+Ven.finish = function (win, title, lines, payout) { if (Ven.phase !== 'play') return; if (win) Daily.ev('venueWin'); Ven.result(win, title, lines, Math.max(0, Math.round(payout || 0))); };
 Ven.act = function (d) {
   switch (d.act) {
     case 'stake': Ven.stake = +d.s; Snd.beep(520, 0.04); Ven.lobby(); break;
@@ -35045,6 +35049,109 @@ AutoQ.done = function () {
   UI.toast('Graphics set to ' + AQ_NAME[save.set.quality] + ' for this device · Settings › Quality to change it', 'info');
 };
 
+/* ---- js/14_daily.js ---- */
+/* ================= DAILY CHALLENGES =================
+   Three new challenges every day (one easy, one medium, one hard), the same three for everyone on a given date: picked from a pool by the date.
+   They count whatever you do anywhere in the game (driving, drifting, air time, races, missions, collectibles, venues, wrecking a building, the
+   bridge, skydiving, the grappling hook, the coaster, Zombie Night...), and each pays when it is done. Do all three and your streak grows: the
+   streak bonus is $1,000 a day of streak, up to $7,000. Miss a day and the streak starts again.
+   The phone's DAILY app shows the three, their progress and the time until the next ones; a toast tells you when you first open the game each
+   day, a banner when one is done.
+   Progress comes in as events (Daily.ev(kind, n)) from the systems that know (a race result, a landing, a kill...) and, for the continuous
+   ones (distance, top speed, drift, air time, flying), from Daily.tick each frame. */
+const DAILY_POOL = [
+  /* tier 0: easy */
+  { id: 'drive10', t: 0, k: 'driveKm', n: 10, pay: 600, ico: '🚗', txt: 'Drive 10 km' },
+  { id: 'foot1', t: 0, k: 'footKm', n: 1, pay: 500, ico: '🏃', txt: 'Cover 1 km on foot' },
+  { id: 'col2', t: 0, k: 'collect', n: 2, pay: 700, ico: '💎', txt: 'Find 2 collectibles' },
+  { id: 'bridge', t: 0, k: 'bridge', n: 1, pay: 600, ico: '🌉', txt: 'Cross the Solana Gateway' },
+  { id: 'coaster', t: 0, k: 'coaster', n: 1, pay: 600, ico: '🎢', txt: 'Ride the Solana Screamer' },
+  { id: 'mis2', t: 0, k: 'mission', n: 2, pay: 800, ico: '📋', txt: 'Complete 2 missions' },
+  { id: 'venue1', t: 0, k: 'venueWin', n: 1, pay: 700, ico: '🎯', txt: 'Win a game at any venue' },
+  /* tier 1: medium */
+  { id: 'spd220', t: 1, k: 'topSpeed', n: 220, pay: 1500, ico: '⚡', txt: 'Hit 220 km/h' },
+  { id: 'drift800', t: 1, k: 'driftM', n: 800, pay: 1500, ico: '🌀', txt: 'Drift 800 m' },
+  { id: 'air6', t: 1, k: 'airS', n: 6, pay: 1400, ico: '🛫', txt: 'Spend 6 s airborne in a car' },
+  { id: 'race1', t: 1, k: 'raceWin', n: 1, pay: 2000, ico: '🏁', txt: 'Win a race' },
+  { id: 'sky1', t: 1, k: 'skydive', n: 1, pay: 1600, ico: '🪂', txt: 'Land a skydive on your feet' },
+  { id: 'roof3', t: 1, k: 'roof', n: 3, pay: 1500, ico: '🪝', txt: 'Grapple onto 3 roofs' },
+  { id: 'fly3', t: 1, k: 'flyS', n: 180, pay: 1400, ico: '✈️', txt: 'Fly for 3 minutes' },
+  /* tier 2: hard */
+  { id: 'dz8', t: 2, k: 'dzLand', n: 1, pay: 3500, ico: '🎯', txt: 'Land within 8 m of the Drop Zone bullseye' },
+  { id: 'zom25', t: 2, k: 'zombie', n: 25, pay: 4000, ico: '🧟', txt: 'Put down 25 zombies' },
+  { id: 'wreck', t: 2, k: 'wreck', n: 1, pay: 3000, ico: '🏚', txt: 'Bring down a building' },
+  { id: 'mis5', t: 2, k: 'mission', n: 5, pay: 3500, ico: '📋', txt: 'Complete 5 missions' },
+  { id: 'spd300', t: 2, k: 'topSpeed', n: 300, pay: 4000, ico: '🚀', txt: 'Hit 300 km/h' },
+  { id: 'drive50', t: 2, k: 'driveKm', n: 50, pay: 3500, ico: '🛣', txt: 'Drive 50 km' }
+];
+const DAILY = { STREAK: 1000, STREAK_MAX: 7 };
+const Daily = { day: null, list: null, chkT: 0, toastDay: null, today: null };
+
+/* today's date where you are, as YYYY-MM-DD (a test can set Daily.today) */
+Daily.date = function () { if (Daily.today) return Daily.today; const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+Daily.prev = function (ds) { const [y, m, d] = ds.split('-').map(Number), t = new Date(y, m - 1, d - 1); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+/* the day's three: one of each tier, chosen by the date */
+Daily.pick = function (ds) {
+  let h = 2166136261; for (let i = 0; i < ds.length; i++) { h ^= ds.charCodeAt(i); h = Math.imul(h, 16777619); } const r = mulberry32(h >>> 0);
+  return [0, 1, 2].map((t) => { const P = DAILY_POOL.filter((c) => c.t === t); return P[(r() * P.length) | 0].id; });
+};
+Daily.S = function () {
+  if (!save.daily) { let r = null; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); r = s && s.daily; } catch (e) { r = null; }
+    save.daily = { day: (r && r.day) || null, ids: (r && r.ids) || [], prog: (r && r.prog) || [0, 0, 0], done: (r && r.done) || [false, false, false], all: !!(r && r.all), streak: (r && r.streak | 0) || 0, last: (r && r.last) || null, best: (r && r.best | 0) || 0, total: (r && r.total | 0) || 0 }; }
+  return save.daily;
+};
+/* a new day: new challenges (and a streak that missed yesterday goes back to nothing) */
+Daily.roll = function () {
+  const S = Daily.S(), ds = Daily.date(); if (S.day === ds) return false;
+  S.day = ds; S.ids = Daily.pick(ds); S.prog = [0, 0, 0]; S.done = [false, false, false]; S.all = false; if (S.last && S.last !== Daily.prev(ds)) S.streak = 0; writeSave(); return true;
+};
+Daily.defs = function () { const S = Daily.S(); return S.ids.map((id) => DAILY_POOL.find((c) => c.id === id)); };
+
+/* progress: n more of kind k (or, for the "reach" kinds, a new best of n) */
+Daily.ev = function (k, n) {
+  const S = Daily.S(); if (!S.day || App.mode === 'title' || App.mode === 'load') return; if (n == null) n = 1; const D = Daily.defs(); let changed = false;
+  D.forEach((c, i) => { if (!c || c.k !== k || S.done[i]) return; if (k === 'topSpeed') { if (n > S.prog[i]) { S.prog[i] = n; changed = true; } } else { S.prog[i] += n; changed = true; } if (S.prog[i] >= c.n) Daily.complete(i); });
+  if (changed) Daily.dirty = true;
+};
+Daily.complete = function (i) {
+  const S = Daily.S(), c = Daily.defs()[i]; if (S.done[i]) return; S.done[i] = true; S.prog[i] = c.n; save.money += c.pay; S.total++;
+  let msg = c.ico + ' ' + c.txt + ' · +' + money(c.pay);
+  if (S.done.every(Boolean) && !S.all) { S.all = true; S.streak = S.last === Daily.prev(S.day) || S.last === S.day ? S.streak + 1 : 1; S.last = S.day; S.best = Math.max(S.best, S.streak); const bonus = DAILY.STREAK * Math.min(S.streak, DAILY.STREAK_MAX); save.money += bonus;
+    UI.banner('ALL DAILIES DONE', '🔥 ' + S.streak + '-day streak · bonus +' + money(bonus)); }
+  else UI.banner('DAILY CHALLENGE', msg);
+  Snd.win(); writeSave();
+};
+
+/* every frame: the continuous ones, and the date (it may be past midnight) */
+Daily.tick = function (dt) {
+  Daily.chkT -= dt; if (Daily.chkT <= 0) { Daily.chkT = 5; if (Daily.roll() && App.mode === 'play') UI.toast('📅 New daily challenges · phone → Daily', 'info'); }
+  if (App.mode !== 'play') return; const S = Daily.S(); if (!S.day) return;
+  if (Daily.toastDay !== S.day) { Daily.toastDay = S.day; const left = S.done.filter((d) => !d).length; if (left) setTimeout(() => UI.toast('📅 ' + left + ' daily challenge' + (left > 1 ? 's' : '') + ' today · phone → Daily' + (S.streak ? ' · 🔥 ' + S.streak : ''), 'info'), 3500); }
+  if (Fly.on) { if (Fly.p && !Fly.p.gnd) Daily.ev('flyS', dt); }
+  else if (Foot.on) { if (Foot.state === 'walk' && !Foot.air && Foot.speed > 0.5) Daily.ev('footKm', Foot.speed * dt / 1000); }
+  else if (!Boat.on && !Para.on && !Park.ride) {
+    const sp = Math.abs(car.speed); if (sp > 0.5) Daily.ev('driveKm', sp * dt / 1000); Daily.ev('topSpeed', sp * 3.6);
+    if (car.drifting && !car.air) Daily.ev('driftM', sp * dt); if (car.air && sp > 5) Daily.ev('airS', dt);
+  }
+  if (Daily.dirty) { Daily.saveT = (Daily.saveT || 0) - dt; if (Daily.saveT <= 0) { Daily.saveT = 4; Daily.dirty = false; writeSave(); } }
+};
+
+/* the phone app */
+Daily.phoneHtml = function () {
+  Daily.roll(); const S = Daily.S(), D = Daily.defs(), now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), ms = mid - now, hh = Math.floor(ms / 36e5), mm = Math.floor(ms / 6e4) % 60;
+  const tiers = ['Easy', 'Medium', 'Hard'], fmt = (c, v) => c.k === 'driveKm' || c.k === 'footKm' ? v.toFixed(1) + ' / ' + c.n + ' km' : c.k === 'topSpeed' ? Math.round(v) + ' / ' + c.n + ' km/h' : c.k === 'driftM' ? Math.round(v) + ' / ' + c.n + ' m' : c.k === 'airS' ? v.toFixed(1) + ' / ' + c.n + ' s' : c.k === 'flyS' ? Math.floor(v / 60) + ':' + String(Math.floor(v % 60)).padStart(2, '0') + ' / ' + (c.n / 60) + ':00' : Math.floor(v) + ' / ' + c.n;
+  let h = '<div class="dly-top"><span>' + (S.streak ? '🔥 ' + S.streak + '-day streak' : 'No streak yet') + (S.best > S.streak ? ' · best ' + S.best : '') + '</span><small>New ones in ' + hh + 'h ' + mm + 'm</small></div>';
+  D.forEach((c, i) => { if (!c) return; const p = Math.min(1, S.prog[i] / c.n);
+    h += '<div class="dly' + (S.done[i] ? ' done' : '') + '"><span class="dly-i">' + (S.done[i] ? '✅' : c.ico) + '</span><span class="dly-b"><b>' + c.txt + '</b><small>' + tiers[c.t] + ' · ' + money(c.pay) + ' · ' + (S.done[i] ? 'done' : fmt(c, S.prog[i])) + '</small><i><em style="width:' + (p * 100).toFixed(1) + '%"></em></i></span></div>'; });
+  h += '<p class="ph-empty" style="margin:10px 0 0">' + (S.all ? 'All done for today. Come back tomorrow to keep the streak.' : 'Do all three for a streak bonus: ' + money(DAILY.STREAK * Math.min(S.streak + 1, DAILY.STREAK_MAX)) + ' today.') + '</p>';
+  Daily.css(); return h;
+};
+Daily.css = function () {
+  if (Daily.cssOn) return; Daily.cssOn = true; const st = document.createElement('style');
+  st.textContent = '.dly-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-weight:700}.dly-top small{font-weight:400;opacity:.7}.dly{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid rgba(255,255,255,.08)}.dly-i{font-size:22px;width:30px;text-align:center}.dly-b{flex:1}.dly-b b{display:block}.dly-b small{display:block;opacity:.75;margin:2px 0 5px}.dly-b i{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}.dly-b em{display:block;height:100%;background:var(--amber);border-radius:3px}.dly.done .dly-b em{background:#3ddc84}.dly.done b{opacity:.75}';
+  document.head.appendChild(st);
+};
+
 /* ---- js/14_derby.js ---- */
 /* ================= DESTRUCTION DERBY: the Scrapyard Bowl =================
    An enclosed dirt bowl off the island (like the drag strip and the rally stages) where you and a field of AI bangers ram each other until one car is left.
@@ -36032,7 +36139,7 @@ Zom.hitBy = function (z, vx, vz, dmg) {
   for (let i = 0; i < 8; i++) emit(Part.spark, z.x, z.gy + 1, z.z, vx * 0.2 + (Math.random() - 0.5) * 4, 2 + Math.random() * 3, vz * 0.2 + (Math.random() - 0.5) * 4, 0.5, 0.3, 0, 0.35, 0.05, 0.04, 1, 9);
   if (z.hp <= 0) Zom.kill(z, vx, vz, false); else { z.state = 'down'; z.t = 0; z.air = false; z.vx = vx * 0.5; z.vz = vz * 0.5; z.vy = 2.5; }
 };
-Zom.kill = function (z, vx, vz, dawn) { if (z.state === 'dead') return; if (!dawn) Zom.kills++; z.state = 'dead'; z.dawn = !!dawn; z.t = 0; z.vx = vx * 0.6 || (Math.random() - 0.5) * 2; z.vz = vz * 0.6 || (Math.random() - 0.5) * 2; z.vy = 2 + Math.hypot(vx, vz) * 0.15; };
+Zom.kill = function (z, vx, vz, dawn) { if (z.state === 'dead') return; if (!dawn) { Zom.kills++; Daily.ev('zombie'); } z.state = 'dead'; z.dawn = !!dawn; z.t = 0; z.vx = vx * 0.6 || (Math.random() - 0.5) * 2; z.vz = vz * 0.6 || (Math.random() - 0.5) * 2; z.vy = 2 + Math.hypot(vx, vz) * 0.15; };
 /* your punch: whoever is in front of you, within reach */
 Zom.punch = function () {
   const F = Foot, s = Math.sin(F.body), c = Math.cos(F.body), heavy = Fight.heavy || false;
@@ -36288,7 +36395,7 @@ function frame(now) {
   if (save.set.cycle) App.tod = (App.tod + dt * 0.02 * save.set.cycle) % 24;
   App.dmg = Math.max(0, App.dmg - dt * 1.1);
   if (App.mode === 'play') {
-    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); Dive.tick(dt); WxEv.tick(dt); Ghost.tick(dt); Season.tick(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); BDmg.update(dt); Ruin.tick(dt); Quake.tick(dt); Bridge.tick(dt); GOpen.tick(dt); if (Fly.on) Fly.camera(dt); else if (Park.ride) Park.camera(dt); else if (Para.on) Para.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); Grap.tick(dt);   /* (after the camera, so the crosshair and a shot see the same view) */ if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam(); Bridge.cam(dt);
+    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); Dive.tick(dt); WxEv.tick(dt); Ghost.tick(dt); Season.tick(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); BDmg.update(dt); Ruin.tick(dt); Quake.tick(dt); Bridge.tick(dt); GOpen.tick(dt); Daily.tick(dt); if (Fly.on) Fly.camera(dt); else if (Park.ride) Park.camera(dt); else if (Para.on) Para.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); if (Foot.on) Foot.camera(dt); Grap.tick(dt);   /* (after the camera, so the crosshair and a shot see the same view) */ if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam(); Bridge.cam(dt);
     if (!Cam.dragging) { Cam.lookYaw *= Math.exp(-dt * 4); Cam.lookPitch *= Math.exp(-dt * 4); }
   } else { updateTraffic(dt); updatePeds(dt); Rail.update(dt); if (App.mode === 'cut') Cut.frame(dt); else titleCamera(dt); }
   updateMarkerVis(dt, App.time); Story.visual(dt); Phone.tick(); Shop.visual(dt, App.time); Wk.visual(dt, App.time); Ven.visual(dt, App.time); Col.update(dt, App.time); Dunes.visual(dt); Bots.visual(dt); updateParticles(dt); if (Rally.on) Rally.visual(dt); if (Drag.on) Drag.visual(dt); if (Derby.on) Derby.visual(dt); Home.visual(dt); Fly.visual(dt); Boat.visual(dt); VM.visual(dt);
@@ -36358,7 +36465,7 @@ async function boot() {
     console.error(err); E.loadmsg.textContent = 'Could not start the 3D view: ' + (err && err.message ? err.message : err); window.__bootError = String(err && err.stack || err);
   }
 }
-window.__game = { get scene() { return scene; }, Bridge, BRIDGE, Para, PARA, Park, PARK, Grap, GRAP, Dyn, Zom, ZOM, Fight, Air, GOpen, GOPEN, Gate, GATE, News, NEWS, segs, NR, nearestRoad, computeRoute, roadPoint, links, ISLE2, FM, Far, bchSite, Quake, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
+window.__game = { get scene() { return scene; }, Bridge, BRIDGE, Para, PARA, Park, PARK, Grap, GRAP, Dyn, Zom, ZOM, Fight, Air, GOpen, GOPEN, Gate, GATE, Daily, DAILY_POOL, News, NEWS, segs, NR, nearestRoad, computeRoute, roadPoint, links, ISLE2, FM, Far, bchSite, Quake, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, CDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
 boot();
 
 })();
