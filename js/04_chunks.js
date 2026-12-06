@@ -113,7 +113,6 @@ function genTownLots(ch, T, gbB, gbP) {
       if (lcx < x0 || lcx >= x1 || lcz < z0 || lcz >= z1) continue;
       if (Shop.lot(T, i, j, a, b)) { Shop.build(ch, Shop.sites[ri], gbB, gbP); continue; }
       if (Ven.lot(T, i, j, a, b)) { Ven.build(ch, Ven.sites[ri], gbB, gbP); continue; }
-      if (Ven.clubLot(T, i, j, a, b)) { Ven.buildClub(ch, Ven.clubs[ri], gbB, gbP); continue; }
       if (Colo.lot(T, i, j)) { if (a === 0 && b === 0) Colo.build(ch, T, gbP); continue; }   /* the colosseum fills the whole block (08_int_zcolo.js) */
       const lb0 = ch.cols.b.length, lc0 = ch.cols.c.length;   /* (what this lot adds, for 07_ruin.js) */
       const r = mulberry32((ihash(T.id * 977 + i * 31 + a, j * 57 + b, 11) * 4294967296) >>> 0);   /* (each lot its own seed: ihash is a fraction, mulberry32 wants an integer) */

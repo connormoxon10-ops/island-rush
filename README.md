@@ -74,7 +74,7 @@ Run `bash build.sh`, then open `dist/island-rush.html` in a desktop browser. thr
     - **Clothing shops:** try on and buy outfits.
     - **Car dealerships:** cars are bought here now, from a showroom of real cars, and delivered to the door.
     - **The Island County Jail.**
-  - **Airport, marina and venues:** the airport terminal (check-in, departures, a café, and through to the planes) and the marina boathouse. Every venue and dance club is a bar or club you walk into, then play.
+  - **Airport, marina and venues:** the airport terminal (check-in, departures, a café, and through to the planes) and the marina boathouse. Every venue is a bar or club you walk into, then play.
   - Code: `js/08_int_*.js`.
 - **Custom Car Works** (Fairhaven Custom Works, Redstone Hot Rods, Lakeshore Kit Cars; 🔧 on the map): build your own car from parts at the design station.
   - **Parts:** a shell (13: the road cars' bodies and the traffic bodies), any car's engine and gearbox, rear-, front- or all-wheel drive, suspension (street, lowered, rally, off-road lift, slammed), tyres (street, sport, semi-slick, all-terrain, mud, drag radials), wheels (16" to 33" off-road, six styles), brakes, aero (lip, GT wing, big wing, rally wing), body-kit pieces, paint and a name.
@@ -154,6 +154,7 @@ node tests/zom.js          # Zombie Night: starts at 22:00 on its own and from t
 node tests/park.js         # the Solana Fun Park: on Isla Solana near Solana City, level ground and its road; the Solana Screamer (chain lift, 98 km/h drop, the loop, g-forces, arms up, back in the station), the Big Wheel, the Drop, solid supports
 node tests/rex.js          # the surprise: the Paleo Lab outside Verdance (solid hut, fence, egg, footprints), the news breaking once with a waypoint, the ground shaking, a T. rex bursting out behind you, the bite, the mirror line, getting away (paid), on foot, never in a race
 node tests/news.js         # what's new: the card over the loading screen every time the game opens, its contents, Enter/✕/Let's go/Escape/outside put it away, under the password lock until you unlock
+node tests/noclubs.js      # the dance clubs are gone: seven venues and no clubs, no dance or show game, an ordinary building on each old club lot, no club interiors
 node tests/savekeep.js     # saves keep the businesses you own, dive finds, ghost runs and the car to give back after a shift
 node tests/menutabs.js     # the pause menu: every tab opens from the map; a lost stolen-car record no longer breaks the garage; a page that fails says why
 node tests/autoq.js        # automatic graphics: the step-down and step-up rules, a fresh player settled on Low on this slow machine, choosing by hand turns Auto off
