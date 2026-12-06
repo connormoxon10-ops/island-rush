@@ -245,7 +245,7 @@ Bots.update = function (dt, ref) {
     const cc = b.c; if (cc.nitroUse) cc.nitro = Math.max(0, cc.nitro - 24 * dt); else cc.nitro = Math.min(100, cc.nitro + (cc.drifting ? 14 : 3.2) * dt);
     b.hitT = Math.max(0, b.hitT - dt); if (b.imp > 1.5 && Bots.time - (b.fxT || 0) > 0.25) { b.fxT = Bots.time; b.hitT = 0.6; Crash.fx(b.imp, b.hx, b.c.y + 0.5, b.hz); } b.imp = 0;
     b.wallHit = b.c.crashFlag; b.c.crashFlag = 0;
-    Bots.think(b, dt, others);
+    if (b.ctl) b.ctl(b, dt, others); else Bots.think(b, dt, others);   /* split screen: player 2's car is a bot driven from the keys (08_split.js) */
   }
 };
 Bots.step = function (h) { const bs = Bots.list; for (let i = 0; i < bs.length; i++) { const b = bs[i], c = b.c; stepCar(h * (b.tk || 1), c, b.P, b.T, b.circ); } };

@@ -499,7 +499,8 @@ function onKey(code) {
   if (Surf.key(code)) return;
   if (Dunes.key(code)) return;
   if (Ruin.playKey(code)) return;
-  if (Bridge.key(code)) return;   /* C skips the bridge cinematic */   /* E at a site you owe the city for */
+  if (Bridge.key(code)) return;
+  if (Split.key(code)) return;   /* split-screen racing: R / Enter put a car back on the track (08_split.js) */   /* C skips the bridge cinematic */   /* E at a site you owe the city for */
   switch (code) {
     case 'Escape': case 'KeyP': UI.openMenu('missions'); break;
     case 'KeyM': UI.openMenu('map'); break;
@@ -523,7 +524,7 @@ function onKey(code) {
   }
 }
 function bindInput() {
-  const game = (c) => /^(Arrow|Space|Tab|Key[WASDCEMRTBPFVGQXZHKU]|Shift|Digit[1-9]|Escape|Enter)/.test(c);
+  const game = (c) => /^(Arrow|Space|Tab|Key[WASDCEMRTBPFVGQXZHKU]|Shift|Digit[1-9]|Escape|Enter)/.test(c) || (Split.on && /^(Slash|Period|Backslash|Numpad|Control)/.test(c));
   window.addEventListener('keydown', (e) => {
     const tg = e.target && e.target.tagName; if ((tg === 'INPUT' || tg === 'TEXTAREA') && e.code !== 'Escape') return;
     if (Gate.lock) { if (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Shift|Control|Alt|Meta|CapsLock|Tab)/.test(e.code)) return; e.preventDefault(); if (!e.repeat) Gate.key(e.code); return; }   /* the password lock takes every key (11_gate.js) */
@@ -563,11 +564,11 @@ function bindInput() {
 }
 function approach(v, t, r) { return v < t ? Math.min(t, v + r) : Math.max(t, v - r); }
 function readControls(dt) {
-  const c = car, K = Keys;
-  let st = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0) + TouchIn.l - TouchIn.r;
-  let th = (K.KeyW || K.ArrowUp) ? 1 : 0, br = (K.KeyS || K.ArrowDown) ? 1 : 0, hand = K.Space ? 1 : 0, nit = !!(K.ShiftLeft || K.ShiftRight), back = !!K.KeyB, analog = false;
+  const c = car, K = Keys, A = !Split.on;   /* split screen: the arrows and the right-hand keys belong to player 2 (08_split.js) */
+  let st = ((K.KeyA || (A && K.ArrowLeft)) ? 1 : 0) - ((K.KeyD || (A && K.ArrowRight)) ? 1 : 0) + TouchIn.l - TouchIn.r;
+  let th = (K.KeyW || (A && K.ArrowUp)) ? 1 : 0, br = (K.KeyS || (A && K.ArrowDown)) ? 1 : 0, hand = K.Space ? 1 : 0, nit = !!(K.ShiftLeft || (A && K.ShiftRight)), back = !!K.KeyB, analog = false;
   th = Math.max(th, TouchIn.gas); br = Math.max(br, TouchIn.brk); hand = Math.max(hand, TouchIn.hand); nit = nit || !!TouchIn.nit;
-  let pads = null; try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (er) { pads = null; } let gp = null; if (pads) for (const p of pads) if (p && p.connected) { gp = p; break; }
+  let pads = null; try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (er) { pads = null; } let gp = null; if (Split.on) gp = Split.pad(0); else if (pads) for (const p of pads) if (p && p.connected) { gp = p; break; }
   if (gp) {
     const ax = Math.abs(gp.axes[0]) > 0.1 ? gp.axes[0] : 0; if (ax) { st = -ax; analog = true; }
     const bv = (i) => (gp.buttons[i] ? gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0) : 0);
@@ -576,7 +577,7 @@ function readControls(dt) {
   }
   if (Mi && Mi.phase === 'countdown') { th = 0; br = 1; hand = 1; nit = false; st = 0; }
   if (c.wrecked > 0) { th = 0; br = 1; hand = 1; nit = false; st = 0; }
-  if (Police.hold || Race.hold) { th = 0; br = 1; hand = 1; nit = false; st = 0; }
+  if (Police.hold || Race.hold || Split.hold) { th = 0; br = 1; hand = 1; nit = false; st = 0; }
   if (devOn('free')) { th = 0; br = 0; hand = 0; st = 0; nit = false; }
   if (GAR.edit) { th = 0; br = 1; hand = 1; st = 0; nit = false; }
   const spd = Math.abs(c.speed);
