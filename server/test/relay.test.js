@@ -179,3 +179,15 @@ test('the password and the Turnstile secret never appear in any answer, and comp
 test('the relay\'s source never logs anything', async () => {
   const fs = await import('node:fs'); for (const f of ['index.js', 'room.js', 'guard.js', 'core.js']) assert.ok(!/console\./.test(fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')), f);
 });
+
+test('the browser\'s permission check is answered even when the secrets are missing, so the game can show the real reason', async () => {
+  const S = await setup({ ROOM_PASSWORD: '' });
+  const r = await handle(new Request('https://relay.example/auth', { method: 'OPTIONS', headers: { Origin: ORIGIN, 'Access-Control-Request-Method': 'POST' } }), S.env, S.deps);
+  assert.equal(r.status, 204); assert.equal(r.headers.get('access-control-allow-origin'), ORIGIN);
+  const a = await handle(authReq(good()), S.env, S.deps); assert.equal(a.status, 503); assert.equal(a.headers.get('access-control-allow-origin'), ORIGIN);
+});
+test('a crash inside the relay is answered as a server error the game can read', async () => {
+  const S = await setup(); S.env.GUARD.get = () => { throw new Error('boom'); };
+  const r = await handle(authReq(good()), S.env, S.deps); assert.equal(r.status, 500); assert.equal((await r.json()).err, 'server-error'); assert.equal(r.headers.get('access-control-allow-origin'), ORIGIN);
+  const f = await handle(authReq(good(), { origin: 'https://evil.example' }), S.env, S.deps); assert.equal(f.headers.get('access-control-allow-origin'), null, 'never for other sites');
+});

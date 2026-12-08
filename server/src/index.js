@@ -19,13 +19,20 @@ function json(body, status, origin) {
   return new Response(JSON.stringify(body), { status, headers: h });
 }
 
+/* Every answer to the game's own page carries the header that lets the page read it, refusals and errors included:
+   otherwise the browser hides the answer and the game can only say it could not reach the relay. */
 export async function handle(req, env, deps) {
-  const url = new URL(req.url), origin = req.headers.get('Origin') || '', okOrigin = allowedOrigins(env).includes(origin);
+  const origin = req.headers.get('Origin') || '', okOrigin = allowedOrigins(env).includes(origin);
+  try { return await route(req, env, deps, origin, okOrigin); } catch (e) { return json({ err: 'server-error', detail: String((e && e.message) || e).slice(0, 160) }, 500, okOrigin ? origin : null); }   /* what went wrong, so it can be fixed (an error message, never a secret) */
+}
+async function route(req, env, deps, origin, okOrigin) {
+  const url = new URL(req.url);
   if (!okOrigin) return json({ err: 'origin' }, 403);
+  /* the browser's permission check before a login: always answered, whatever state the relay is in */
+  if (url.pathname === '/auth' && req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600', vary: 'Origin' } });
   if (!env.ROOM_PASSWORD || !env.TURNSTILE_SECRET) return json({ err: 'not-set-up' }, 503, origin);   /* fail closed */
 
   if (url.pathname === '/auth') {
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600', vary: 'Origin' } });
     if (req.method !== 'POST') return json({ err: 'method' }, 405, origin);
     const raw = await req.text(); if (raw.length > LIMITS.BODY_BYTES) return json({ err: 'too-big' }, 413, origin);
     let b; try { b = JSON.parse(raw); } catch (e) { return json({ err: 'bad-request' }, 400, origin); }

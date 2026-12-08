@@ -82,12 +82,14 @@ Net.go = async function (mode) {
 };
 Net.auth = async function (body) {
   let res, j = {};
-  try { res = await fetch(Net.base() + '/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', credentials: 'omit' }); } catch (e) { Net.say('Can\'t reach the online server. It may be resting for the day (until 4 pm Pacific), or you are offline', 'bad'); return null; }
+  try { res = await fetch(Net.base() + '/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', credentials: 'omit' }); } catch (e) {
+    try { console.warn('Online: the request to ' + Net.base() + '/auth failed:', e); } catch (x) { /* ignore */ } Net.say('Can\'t reach the online server. It may be resting for the day (until 4 pm Pacific), or you are offline', 'bad'); return null; }
   try { j = await res.json(); } catch (e) { j = {}; }
   if (res.ok && typeof j.ticket === 'string' && typeof j.code === 'string') return j;
   const E = { 'bad-password': 'Wrong password', 'bad-check': 'Couldn\'t verify you\'re human. Try again', blocked: 'Too many wrong tries. Wait ' + Math.ceil((j.retry || 900) / 60) + ' minutes',
     version: 'This game is a different version from the online server. Refresh the page', 'not-set-up': 'Online play isn\'t set up yet', 'check-unavailable': 'Cloudflare\'s check isn\'t answering. Try again soon',
-    origin: 'Online play only works from the game\'s website', 'bad-code': 'That room code doesn\'t look right' };
+    origin: 'Online play only works from the game\'s website', 'bad-code': 'That room code doesn\'t look right', 'server-error': 'The online server hit a problem. Try again in a minute' };
+  if (j.err === 'server-error' && typeof j.detail === 'string') { Net.say(E[j.err] + ' (' + j.detail.slice(0, 160) + ')', 'bad'); return null; }
   Net.say(E[j.err] || (res.status === 429 || res.status >= 500 ? 'The online server is resting for the day (until 4 pm Pacific) or busy. Try later' : 'Couldn\'t connect (' + res.status + ')'), 'bad');
   return null;
 };
