@@ -23,7 +23,7 @@ function json(body, status, origin) {
    otherwise the browser hides the answer and the game can only say it could not reach the relay. */
 export async function handle(req, env, deps) {
   const origin = req.headers.get('Origin') || '', okOrigin = allowedOrigins(env).includes(origin);
-  try { return await route(req, env, deps, origin, okOrigin); } catch (e) { return json({ err: 'server-error' }, 500, okOrigin ? origin : null); }
+  try { return await route(req, env, deps, origin, okOrigin); } catch (e) { return json({ err: 'server-error', detail: String((e && e.message) || e).slice(0, 160) }, 500, okOrigin ? origin : null); }   /* what went wrong, so it can be fixed (an error message, never a secret) */
 }
 async function route(req, env, deps, origin, okOrigin) {
   const url = new URL(req.url);
