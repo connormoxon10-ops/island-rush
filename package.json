@@ -6,6 +6,7 @@
   "scripts": {
     "build": "bash build.sh",
     "test:physics": "node tests/vac1.js",
+    "test:relay": "node --test server/test/*.test.js",
     "test:regression": "bash tests/regression.sh",
     "test:flights": "bash tests/flight.sh"
   },

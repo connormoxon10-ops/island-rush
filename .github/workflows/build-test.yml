@@ -72,6 +72,10 @@ jobs:
       - name: Physics tests
         run: npm run test:physics
 
+      # The online relay (server/) is tested in Node against a stand-in for Cloudflare's runtime.
+      - name: Relay tests
+        run: npm run test:relay
+
       - uses: actions/upload-artifact@v4
         with:
           name: game
