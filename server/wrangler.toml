@@ -1,0 +1,29 @@
+# Island Rush online relay: deploy from this folder with
+#   npx wrangler login
+#   npx wrangler deploy
+#   npx wrangler logout
+# Two secrets are set afterwards in the Cloudflare dashboard (Settings -> Variables and Secrets), never here:
+#   ROOM_PASSWORD     the group password
+#   TURNSTILE_SECRET  the Turnstile widget's secret key
+# Until both are set the relay refuses everyone.
+name = "island-rush-relay"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[vars]
+# where the game is played from: only pages from these sites may use the relay
+ALLOWED_ORIGINS = "https://connormoxon10-ops.github.io"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "GUARD"
+class_name = "Guard"
+
+# the free plan can only use SQLite-backed Durable Objects
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Guard"]

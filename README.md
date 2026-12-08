@@ -193,6 +193,10 @@ bash tests/regression.sh && bash tests/flight.sh      # the two regression suite
 
 Each suite writes `*.done` and `*.log` files in `tests/` (and `{shot}` steps write PNGs to the current directory); every scenario should exit 0 with no `PAGEERROR` in its log. Note that the suite scripts themselves always exit 0 — the per-scenario exit codes in `tests/regression.done` and `tests/flight.done` are what matter, and that is what CI checks.
 
+## Online relay
+
+`server/` holds the small Cloudflare Worker that will pass messages between two players for online play (the game does not use it yet). It is deployed separately from the game; see [`server/README.md`](server/README.md) for how it works, how to set it up, and its tests (`npm run test:relay`).
+
 ## Deploying
 
 The game is a single static file, so GitHub Pages hosts all of it. Publishing a GitHub

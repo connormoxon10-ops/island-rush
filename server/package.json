@@ -1,0 +1,11 @@
+{
+  "name": "island-rush-relay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The message relay for Island Rush online play (a Cloudflare Worker).",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "deploy": "wrangler deploy"
+  }
+}
