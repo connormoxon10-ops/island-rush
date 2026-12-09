@@ -195,6 +195,7 @@ UI.update = function (dt) {
   else if (!Fly.on && !Boat.on && Park.prompt(pr)) { /* the fun park's rides (08_park.js) */ }
   else if (!Fly.on && !Boat.on && Para.prompt(pr)) { /* skydiving (08_para.js) */ }
   else if (!Fly.on && !Boat.on && Surf.prompt(pr)) { /* Surf Club */ }
+  else if (Foot.on && Guards.prompt(pr)) { /* a takedown (08_basguard.js) */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Dunes.prompt(pr)) { /* Dune Dash */ }
   else if (Fly.on) { Fly.prompt(pr); Fly.hud(dt); }
   else if (Boat.on) { Boat.prompt(pr); Boat.hud(dt); }
@@ -500,6 +501,7 @@ function onKey(code) {
   if (Grap.key(code)) return;   /* the grappling hook (07_grap.js) */
   if (Para.key(code)) return;   /* skydiving, the drop zone (08_para.js) */
   if (Surf.key(code)) return;
+  if (Guards.key(code)) return;
   if (Dunes.key(code)) return;
   if (Ruin.playKey(code)) return;
   if (Bridge.key(code)) return;

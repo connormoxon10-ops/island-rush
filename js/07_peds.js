@@ -331,7 +331,7 @@ function writePeds(time) {
   }
   if (av) pedPose(Foot.ped, time, dt, !Foot.tp, false);
   Beach.pose(time, dt);   /* the people on the beaches */
-  Zom.pose(time, dt);   /* and on a zombie night, the dead (14_zom.js) */
+  Zom.pose(time, dt); Guards.pose(time, dt);   /* and on a zombie night, the dead (14_zom.js) */
   for (const h of HU.live) if (h.seen !== HU.frame) { Human.dispose(h); h.dead = true; HU.live.delete(h); }   /* whoever was not drawn this frame has left */
 }
 /* one leg of the walk at phase f (0 = heel strike): the ankle is carried back along the ground through stance (so the foot is planted, not sliding), peels off heel first,
@@ -461,6 +461,8 @@ function pedPose(p, time, dt, hideHead, far) {
   /* a zombie: arms out, head lolling, lurching (14_zom.js) */
   if (p.zom) { const o = _zo; o.aL = aL; o.aR = aR; o.eL = eL; o.eR = eR; o.spread = spread; o.wrL = wrL; o.wrR = wrR; o.lean = lean; o.hroll = hroll; o.nod = nod; o.gyaw = gyaw; zomPose(p, time, sd, sp1, o);
     aL = o.aL; aR = o.aR; eL = o.eL; eR = o.eR; spread = o.spread; wrL = o.wrL; wrR = o.wrR; lean = o.lean; hroll = o.hroll; nod = o.nod; gyaw = o.gyaw; eyL = eyR = 0; if (p.kind === 'walker') { thR *= 0.55; toR -= 0.25; } }
+  /* a soldier's rifle (08_basguard.js): carried at the low ready, or up and aimed */
+  if (p.rifle && st !== 'down') { const k = clamp(p.aim || 0, 0, 1); aR = lerp(0.55, 1.3, k); eR = lerp(1.3, 0.75, k); eyR = lerp(-0.25, -0.35, k); aL = lerp(0.9, 1.45, k); eL = lerp(1.35, 0.3, k); eyL = lerp(0.75, 0.55, k); spread = lerp(0.1, 0.18, k); wrL = wrR = 0.2; }
   /* landing: the knees and hips give under the impact and straighten again */
   if (p.land > 0.01 && !p.jump) { const c = clamp(p.land * 3.2, 0, 0.75); thL += c * 0.55; thR += c * 0.55; bnL += c * 1.1; bnR += c * 1.1; lean += c * 0.35; if (yHipG > 0) yHipG -= c * 0.17; }
   /* crouched, sneaking: hips and knees deeply bent, the body low and leaning forward, arms drawn in, head up to look ahead (07_foot.js) */

@@ -138,7 +138,7 @@ Bastion.layout = function () {
     if (k < 3) B(u, v, w, d, h + 0.5); else B(u, v, w, d, k === 3 ? 2.2 : 1); }
   /* the fence: eight straight runs with a tower at each corner, a gate in the west */
   for (let k = 0; k < 8; k++) { const a0 = (k + 0.5) / 8 * TAU, a1 = (k + 1.5) / 8 * TAU, ua = Math.cos(a0) * F, va = Math.sin(a0) * F, ub = Math.cos(a1) * F, vb = Math.sin(a1) * F;
-    const n = Math.ceil(Math.hypot(ub - ua, vb - va) / 4); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, uu = lerp(ua, ub, t), vv = lerp(va, vb, t); if (uu < -F * 0.9 && Math.abs(vv) < 9) continue; Bastion.addBox(uu, vv, 4.2, 4.2, H, H + 3.4); }
+    const n = Math.ceil(Math.hypot(ub - ua, vb - va) / 4); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, uu = lerp(ua, ub, t), vv = lerp(va, vb, t); if (uu < -F * 0.9 && Math.abs(vv) < 9) continue; Bastion.addBox(uu, vv, 4.2, 4.2, H, H + 3.4); Bastion.boxes[Bastion.boxes.length - 1].see = true; }
     Bastion.addCyl(Math.cos(a0) * F, Math.sin(a0) * F, 2.4, H, H + 9.5); }
   /* the ridge: radar, dish, mast */
   const rh = (u, v) => Bastion.raw(BASTION.X + u, BASTION.Z + v);
