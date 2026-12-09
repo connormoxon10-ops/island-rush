@@ -31932,7 +31932,8 @@ UI.progress = function (f, msg) { E.loadfill.style.width = (f * 100).toFixed(0) 
 UI.openMenu = function (tab) { if (App.mode !== 'play') return; Home.closeEdit(); UI.setMode('pause'); UI.tabTo(tab || App.tab); for (const k in Keys) Keys[k] = false; };
 UI.closeMenu = function () { if (App.mode !== 'pause') return; UI.setMode('play'); writeSave(); };
 UI.tabTo = function (name) {
-  App.tab = name; const tabs = [['missions', 'Missions'], ['map', 'Map'], ['garage', 'Garage'], ['tuning', 'Tuning'], ['people', 'People'], ['collection', 'Collection'], ['settings', 'Settings'], ['controls', 'Controls']]; if (Story.on) tabs.unshift(['quests', 'Story']); if (save.set.dev) tabs.push(['dev', 'Dev']);
+  App.tab = name; UI._paneTab = null;   /* opening a page (or the menu) starts it at the top */
+  const tabs = [['missions', 'Missions'], ['map', 'Map'], ['garage', 'Garage'], ['tuning', 'Tuning'], ['people', 'People'], ['collection', 'Collection'], ['settings', 'Settings'], ['controls', 'Controls']]; if (Story.on) tabs.unshift(['quests', 'Story']); if (save.set.dev) tabs.push(['dev', 'Dev']);
   E.tabs.innerHTML = tabs.map((t) => '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === name) + '">' + t[1] + '</button>').join('');
   UI.renderPane();
 };
@@ -32020,7 +32021,9 @@ UI.renderPane0 = function () {
     if (save.set.dev) rows.push(['Debug overlay', '` (backquote)'], ['Show hitboxes', 'Y'], ['Free camera', 'V · WASD fly, Space / Z up / down, Shift fast']);
     h += '<div class="ctl">' + rows.map((r) => '<div><span>' + r[0] + '</span><span>' + r[1] + '</span></div>').join('') + '</div>';
   }
-  p.innerHTML = h; p.scrollTop = 0;
+  /* redrawing the same page (picking a paint, buying an upgrade) keeps your place on it; a different page starts at the top */
+  const keep = UI._paneTab === App.tab ? p.scrollTop : 0; UI._paneTab = App.tab;
+  p.innerHTML = h; p.scrollTop = keep;
   p.querySelectorAll('[data-val]').forEach((el) => UI.sliderLabel(el.getAttribute('data-val'), el));
   if (App.tab === 'map') { FM.zoom = 1; FM.cx = c.x; FM.cz = c.z; requestAnimationFrame(() => UI.mapDraw()); }
 };
