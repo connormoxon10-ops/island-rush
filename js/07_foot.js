@@ -25,15 +25,15 @@ function footNewPed() {
 }
 
 /* ---------- input ---------- */
-const _fi = { f: 0, r: 0, turn: 0, run: false, jump: false, lx: 0, ly: 0 };
+const _fi = { f: 0, r: 0, turn: 0, run: false, jump: false, lx: 0, ly: 0, crouch: false };
 function footInput() {
   const K = Keys, T = TouchIn, I = _fi;
   I.f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + T.gas - T.brk; I.r = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) + T.r - T.l; I.turn = (K.ArrowLeft ? 1 : 0) - (K.ArrowRight ? 1 : 0);
-  I.run = !!(K.ShiftLeft || K.ShiftRight) || !!T.nit; I.jump = !!K.Space || !!T.hand; I.lx = I.ly = 0;
+  I.run = !!(K.ShiftLeft || K.ShiftRight) || !!T.nit; I.jump = !!K.Space || !!T.hand; I.lx = I.ly = 0; I.crouch = !!(K.ControlLeft || K.ControlRight) || !!Foot.sneakT;
   let pads = null; try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (e) { pads = null; }
   if (pads) for (const p of pads) if (p && p.connected) {
     const dz = (v) => (Math.abs(v) > 0.15 ? v : 0), bv = (i) => (p.buttons[i] ? p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0) : 0);
-    I.r += dz(p.axes[0]); I.f -= dz(p.axes[1]); I.lx = dz(p.axes[2] || 0); I.ly = dz(p.axes[3] || 0); I.jump = I.jump || bv(0) > 0.5; I.run = I.run || bv(1) > 0.5 || bv(5) > 0.5;
+    I.r += dz(p.axes[0]); I.f -= dz(p.axes[1]); I.lx = dz(p.axes[2] || 0); I.ly = dz(p.axes[3] || 0); I.jump = I.jump || bv(0) > 0.5; I.run = I.run || bv(1) > 0.5 || bv(5) > 0.5; I.crouch = I.crouch || bv(11) > 0.5;
     if (Pad.menu) break;   /* a panel or the phone is up: 11_pad.js has the buttons */
     const up = bv(12) > 0.5; if (up && !padPrev[12]) onKey('KeyF'); padPrev[12] = up;
     const pu = bv(2) > 0.5; if (pu && !padPrev[2]) Fight.punch(); padPrev[2] = pu;
@@ -150,7 +150,9 @@ Foot.knock = function (d, why) {
 Foot.step = function (dt) {
   const F = Foot, P = F.ped; if (!F.on) return;
   F.t += dt; F.hitCool -= dt; Fight.update(dt);
-  const frozen = Talk.on || GAR.edit || App.mode !== 'play' || Police.hold || Jack.busy || Vit.dead, I = frozen ? { f: 0, r: 0, turn: 0, run: false, jump: false, lx: 0, ly: 0 } : footInput();
+  const frozen = Talk.on || GAR.edit || App.mode !== 'play' || Police.hold || Jack.busy || Vit.dead, I = frozen ? { f: 0, r: 0, turn: 0, run: false, jump: false, lx: 0, ly: 0, crouch: F.ck > 0.5 } : footInput();
+  /* sneaking: Ctrl (or X) held crouches you down; slower, quieter and much harder for guards to spot (08_base.js) */
+  F.ck = (F.ck || 0) + (((I.crouch && !F.air && F.state === 'walk' && !Grap.on) ? 1 : 0) - (F.ck || 0)) * Math.min(1, dt * 9); F.sneak = F.ck > 0.5;
   if (!frozen) Vit.walk(I);   /* winded: no running; drunk: you wander */
   /* look */
   if (I.turn) F.yaw += I.turn * 2.2 * dt; if (I.lx) F.yaw -= I.lx * 2.6 * dt; if (I.ly) F.pitch = clamp(F.pitch - I.ly * 1.8 * dt, -1.35, 1.2);
@@ -178,7 +180,7 @@ Foot.step = function (dt) {
   /* walking */
   const s = Math.sin(F.yaw), c = Math.cos(F.yaw);
   let mx = s * I.f - c * I.r, mz = c * I.f + s * I.r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
-  const run = I.run && I.f > -0.2 && ml > 0.1, vmax = (run ? 5.6 * intRunK() : 2.4) * (I.f < -0.3 && !I.r ? 0.6 : 1);
+  const run = I.run && I.f > -0.2 && ml > 0.1 && !F.sneak, vmax = (run ? 5.6 * intRunK() : lerp(2.4, 1.35, F.ck || 0)) * (I.f < -0.3 && !I.r ? 0.6 : 1);
   /* velocity moves toward where you are steering at a steady rate (as in GDQuest's 3D platformer controller): quicker to brake and turn than to
      build speed, barely steerable in the air, and below a walking pace with nothing held you simply stop. A start, a stop or a cut takes a
      believable moment instead of snapping. The body faces where you are heading (Foot.sync) */
@@ -197,7 +199,7 @@ Foot.step = function (dt) {
   /* vertical */
   groundAt(F.x, F.z, _fg); const gh = F.supp > _fg.h ? F.supp : _fg.h, onRoad = _fg.road;
   if (!F.air) {
-    if (I.jump && !frozen && Vit.st >= VIT.jump) { Vit.st -= VIT.jump; F.vy = 4.7; F.air = true; Snd.foot(onRoad, 1.6, true); }
+    if (I.jump && !frozen && !F.sneak && Vit.st >= VIT.jump) { Vit.st -= VIT.jump; F.vy = 4.7; F.air = true; Snd.foot(onRoad, 1.6, true); }
     else if (gh < F.y - 0.5) { F.air = true; F.vy = 0; }
     else { F.y += (gh - F.y) * Math.min(1, dt * 18); }
   }
@@ -218,7 +220,7 @@ Foot.step = function (dt) {
   }
   Foot.sync(dt, sp);
   /* a footstep sounds as each foot lands in the gait (a contact every half cycle of the phase) */
-  if (F.state === 'walk') { const k = Math.floor(P.ph / Math.PI - 0.5); if (k !== F.stepK) { const was = F.stepK != null; F.stepK = k; if (was && !F.air && sp > 0.5) Snd.foot(onRoad, 0.85 + 0.4 * pedRunK(P.v), false, gh); } }
+  if (F.state === 'walk') { const k = Math.floor(P.ph / Math.PI - 0.5); if (k !== F.stepK) { const was = F.stepK != null; F.stepK = k; if (was && !F.air && sp > 0.5 && !F.sneak) Snd.foot(onRoad, 0.85 + 0.4 * pedRunK(P.v), false, gh); } }
 };
 /* keep the visible body (pedestrian-rig) in step with the walker */
 Foot.sync = function (dt, sp) {
@@ -230,8 +232,8 @@ Foot.sync = function (dt, sp) {
     else if (F.tp && Talk.on) F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 6);
     P.yaw = F.body; P.v += (sp - P.v) * Math.min(1, dt * 10);
     P.ph += TAU * P.v / pedCyc(P.v, P.app) * dt;
-    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.hook = Grap.on || Grap.fly ? Grap.armAim(P) : null; P.state = sp > 0.25 ? 'walk' : 'stand'; if (P.wave > 0) P.wave -= dt;
-  } else { P.yaw = F.body; P.state = F.state; P.jump = false; }
+    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.hook = Grap.on || Grap.fly ? Grap.armAim(P) : null; P.state = sp > 0.25 ? 'walk' : 'stand'; P.crouch = F.ck || 0; if (P.wave > 0) P.wave -= dt;
+  } else { P.yaw = F.body; P.state = F.state; P.jump = false; P.crouch = 0; }
   if (P.state === 'stand' && !P.wave) P.phone = false;
 };
 Foot.wave = function () { Foot.ped.wave = 2.2; };
@@ -245,7 +247,7 @@ Foot.camera = function (dt) {
   const sh = save.set.shake ? Cam.shake : 0, gp = F.ped, gv = gp ? gp.v : 0, rk = sm01(pedRunK(gv)), gD = pedCyc(Math.max(gv, 0.5), gp && gp.app) / ((gp && gp.app && gp.app.s) || 1);
   const phm = TAU * (lerp(0.62, pedRunFs(gD), rk) / 2 + 0.25), on = F.air || F.state !== 'walk' ? 0 : Math.min(1, gv / 1.2), gph = gp ? gp.ph : 0;
   const bob = on * lerp(0.018, -0.032, rk) * Math.cos(2 * (gph - phm)), sway = on * 0.015 * Math.cos(gph - phm);
-  const ps = F.ped; let eye = F.y + (F.state === 'walk' ? 1.64 : 0.5) - F.dip + bob;
+  const ps = F.ped; let eye = F.y + (F.state === 'walk' ? 1.64 - 0.62 * (F.ck || 0) : 0.5) - F.dip + bob;
   if (F.state === 'down' || F.state === 'rise') eye = F.y + 0.35 + (F.state === 'rise' ? Math.min(1.2, F.downT * 1.4) : 0);
   const talkLook = Talk.on && Talk.p ? Math.atan2(Talk.p.x - F.x, Talk.p.z - F.z) : null;
   if (talkLook !== null) { F.yaw += angDiff(F.yaw, talkLook) * Math.min(1, dt * 4); F.pitch += (0.02 - F.pitch) * Math.min(1, dt * 4); }
@@ -257,7 +259,7 @@ Foot.camera = function (dt) {
   } else {
     const tk = Talk.on && Talk.p; F.talkOff = (F.talkOff || 0) + ((tk ? 1 : 0) - (F.talkOff || 0)) * Math.min(1, dt * 3);
     if (tk) { F.tkx = (Talk.p.x - F.x) * 0.42; F.tkz = (Talk.p.z - F.z) * 0.42; }
-    const to = F.talkOff, vy = F.yaw + to * 0.95, tx = F.x + (F.tkx || 0) * to, ty = F.y + 1.45, tz = F.z + (F.tkz || 0) * to, cp = Math.cos(F.pitch), fx = Math.sin(vy) * cp, fy = Math.sin(F.pitch), fz = Math.cos(vy) * cp;
+    const to = F.talkOff, vy = F.yaw + to * 0.95, tx = F.x + (F.tkx || 0) * to, ty = F.y + 1.45 - 0.5 * (F.ck || 0), tz = F.z + (F.tkz || 0) * to, cp = Math.cos(F.pitch), fx = Math.sin(vy) * cp, fy = Math.sin(F.pitch), fz = Math.cos(vy) * cp;
     let want = Cam.dist * 0.55 - 0.9 * to, dmax = want;
     for (let t = 0.6; t <= want; t += 0.4) { const x = tx - fx * t, z = tz - fz * t; if (footBlockedAt(x, z) && Math.abs(terrainHeight(x, z) - F.y) < 3.5) { dmax = Math.max(0.5, t - 0.5); break; } }
     F.camD += (dmax - F.camD) * Math.min(1, dt * (dmax < F.camD ? 14 : 3));

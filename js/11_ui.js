@@ -508,6 +508,7 @@ function onKey(code) {
     case 'Escape': case 'KeyP': UI.openMenu('missions'); break;
     case 'KeyM': UI.openMenu('map'); break;
     case 'KeyC': UI.cycleView(); break;
+    case 'KeyN': if (Foot.on) { Foot.sneakT = !Foot.sneakT; UI.toast(Foot.sneakT ? 'Sneaking · N to stand up' : 'Standing', 'info'); } break;
     case 'Backquote': if (save.set.dev) Dev.hud = !Dev.hud; break;
     case 'KeyF': if (Race.on) { UI.toast('Finish the race or quit it first', 'info'); break; } if (Fly.on) Fly.exit(); else if (Boat.on) Boat.exit(); else if (Foot.on) { if (Jack.busy) break; if (Jack.tgt) Jack.begin(); else if (Fly.near) Fly.useNear(); else if (Boat.near) Boat.useNear(); else if (Foot.carNear) Foot.board(); else if (GAR.nearId) Home.drive(GAR.nearId); else UI.toast('Walk up to your car first', 'info'); } else Foot.exit(); break;
     case 'KeyG': if (!Fly.on && !Boat.on) Home.openEdit(); break;

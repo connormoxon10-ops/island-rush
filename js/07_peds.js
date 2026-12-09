@@ -463,6 +463,9 @@ function pedPose(p, time, dt, hideHead, far) {
     aL = o.aL; aR = o.aR; eL = o.eL; eR = o.eR; spread = o.spread; wrL = o.wrL; wrR = o.wrR; lean = o.lean; hroll = o.hroll; nod = o.nod; gyaw = o.gyaw; eyL = eyR = 0; if (p.kind === 'walker') { thR *= 0.55; toR -= 0.25; } }
   /* landing: the knees and hips give under the impact and straighten again */
   if (p.land > 0.01 && !p.jump) { const c = clamp(p.land * 3.2, 0, 0.75); thL += c * 0.55; thR += c * 0.55; bnL += c * 1.1; bnR += c * 1.1; lean += c * 0.35; if (yHipG > 0) yHipG -= c * 0.17; }
+  /* crouched, sneaking: hips and knees deeply bent, the body low and leaning forward, arms drawn in, head up to look ahead (07_foot.js) */
+  if (p.crouch > 0.01 && !p.jump) { const c = p.crouch; thL += c * 0.8; thR += c * 0.8; bnL += c * 1.45; bnR += c * 1.45; lean += c * 0.55; nod -= c * 0.4; toL -= c * 0.25; toR -= c * 0.25;
+    aL = lerp(aL, 0.45 + aL * 0.4, c); aR = lerp(aR, 0.45 + aR * 0.4, c); eL = lerp(eL, 1.25, c); eR = lerp(eR, 1.25, c); spread = lerp(spread, 0.16, c); if (yHipG > 0) yHipG -= c * 0.34; }
   if (p.wave > 0) { aR = 2.75; eR = 0.35 + 0.5 * Math.sin(time * 10); eyR = 0; spread = 0.2; }
   if (p.pn > 0) {
     /* punch: rest -> guard -> strike -> hold -> back; the other fist stays up, the torso twists into it */
