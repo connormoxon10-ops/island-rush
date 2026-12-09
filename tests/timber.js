@@ -1,4 +1,4 @@
-/* Trees shatter: a car closing on a trunk fast enough breaks it (logs, splinters, leaves; a stump left; the car carries on, slower);
+/* Trees shatter on Rumble Rock (and only there): a car closing on a trunk fast enough breaks it (logs, splinters, leaves; a stump left; the car carries on, slower);
    too slow and it is still a wall; a big tree needs more speed than a small one; broken trees stay broken when their chunk is rebuilt.
    usage: node tests/timber.js ; env OUT=dir for pictures */
 const { chromium } = require('playwright'); const path = require('path');
@@ -14,9 +14,9 @@ const OUT = process.env.OUT || '';
   let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
   await page.evaluate(() => { const g = window.__game; g.App.start(); window.requestAnimationFrame = () => 0; window.__now = performance.now(); window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 33; g.frame(window.__now); } }; g.App.tod = 13; g.Cam.view = 2;
     /* a lone tree out in the country: a recorded tree with open ground 30 m behind it along some line */
-    window.__pick = (rmin, rmax) => { const g = window.__game, T = g.Chunks; let best = null;
+    window.__pick = (rmin, rmax, off) => { const g = window.__game, T = g.Chunks; let best = null;
       for (const ch of [...T.map.values()]) for (const r of ch.trees || []) {
-        if (r.dead || !r.mw || r.r < rmin || r.r > rmax) continue; const crowd = ch.trees.some((o) => o !== r && Math.hypot(o.x - r.x, o.z - r.z) < 9); if (crowd) continue; best = r; break; }
+        if (r.dead || !r.mw || r.r < rmin || r.r > rmax || g.Rumble.on(r.x, r.z) === !!off) continue; const crowd = ch.trees.some((o) => o !== r && Math.hypot(o.x - r.x, o.z - r.z) < 9); if (crowd) continue; best = r; break; }
       return best; };
     /* set the car 25 m from the tree, aimed at it, at speed v; drive 2.5 s; report */
     window.__ram = (r, v, side) => { const g = window.__game, c = g.car; let a = side || 0, ok = false;
@@ -26,6 +26,11 @@ const OUT = process.env.OUT || '';
       for (let i = 0; i < 70; i++) { window.__run(1); minD = Math.min(minD, Math.hypot(c.x - r.x, c.z - r.z)); }
       return { dead: r.dead, minD: +minD.toFixed(1), speed: +Math.abs(c.speed).toFixed(1), past: Math.sin(a) * (c.x - r.x) + Math.cos(a) * (c.z - r.z) > 2 }; };
   });
+  /* trees only shatter on Rumble Rock: first one on the main island, which must stay a wall */
+  const main = await page.evaluate(() => { const r = window.__pick(0.15, 0.6, true); if (!r) return null; const o = window.__ram(r, 24); return Object.assign(o, { r: r.r }); });
+  console.log(JSON.stringify(main)); ok(main && !main.dead && !main.past, 'off Rumble Rock a tree is a wall even at 86 km/h');
+  /* then go to the island (the rest of the test is there) */
+  await page.evaluate(() => { const g = window.__game, RU = g.RUMBLE; g.spawnAt(RU.X - 200, RU.Z + 300, 0); for (let i = 0; i < 6; i++) { g.loadAround && g.loadAround(g.car.x, g.car.z, true); window.__run(10); } });
   const info = await page.evaluate(() => { const g = window.__game, T = g.Chunks; let n = 0, ok = 0, empty = 0; for (const ch of T.map.values()) for (const r of ch.trees || []) if (r.w1 === r.w0) empty++;  for (const ch of [...T.map.values()]) for (const r of ch.trees || []) { n++; if (r.mw && r.col && r.col.tr === r) ok++; } return { n, ok, empty }; });
   console.log(JSON.stringify(info)); ok(info.n > 50 && info.ok / info.n > 0.95, 'the chunks record their trees and where they were baked (' + info.ok + ' of ' + info.n + ')');
   /* slow: a wall */
@@ -45,7 +50,7 @@ const OUT = process.env.OUT || '';
   const big = await page.evaluate(() => { const r = window.__pick(0.65, 3); if (!r) return { none: true }; const a = window.__ram(r, 13); const b = r.dead ? null : window.__ram(r, 26); return { r: +r.r.toFixed(2), at13: a.dead, at26: r.dead }; });
   console.log(JSON.stringify(big)); ok(big.none || (!big.at13 && big.at26), 'a big trunk (' + big.r + ' m) holds at 47 km/h but breaks at 94');
   /* debris settles and goes */
-  const gone = await page.evaluate(() => { window.__run(220); const P = window.__game.Timber.P; return P.reduce((s, L) => s + L.filter((p) => p.live).length, 0); });
+  const gone = await page.evaluate(() => { const g = window.__game, c = g.car; g.spawnAt(c.x, c.z, c.yaw); window.__run(220); const P = window.__game.Timber.P; return P.reduce((s, L) => s + L.filter((p) => p.live).length, 0); });
   ok(gone === 0, 'the debris settles and is cleared away after a few seconds');
   /* rebuilt chunk: still broken */
   const re = await page.evaluate((f) => { const g = window.__game; g.spawnAt(f.x + 5000, f.z + 5000, 0); window.__run(30); g.spawnAt(f.x - 30, f.z - 30, 0.7); window.__run(30);

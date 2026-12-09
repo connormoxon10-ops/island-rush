@@ -67,6 +67,7 @@ function collideStatic(c, P, circ) {
     if (Drag.on) { Drag.collide(c, px, pz, R, P); continue; }
     if (Derby.on) { Derby.collide(c, px, pz, R, P); continue; }
     if (Track.s) Track.collide(c, px, pz, R, P);
+    if (Rumble.s) Rumble.collide(c, px, pz, R, P);
     const ccx = Math.floor(px / CHUNK), ccz = Math.floor(pz / CHUNK);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const ch = Chunks.get(ccx + dx, ccz + dz); if (!ch) continue;
