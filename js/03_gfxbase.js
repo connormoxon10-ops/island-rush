@@ -305,7 +305,7 @@ class GB {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     if (this.u) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
     g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, mat); m.castShadow = !!shadowCast; m.receiveShadow = shadowRecv !== false; return m;
+    const m = new THREE.Mesh(g, mat); m.castShadow = !!shadowCast; m.receiveShadow = shadowRecv !== false; this.out = m; return m;   /* (out: the mesh it became, so a tree baked into it can find its vertices: 07_timber.js) */
   }
 }
 const _n3 = new THREE.Matrix3(), _v3 = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p3 = new THREE.Vector3(), _s3 = new THREE.Vector3(), _e = new THREE.Euler();

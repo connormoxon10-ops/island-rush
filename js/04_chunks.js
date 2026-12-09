@@ -32,6 +32,7 @@ function terrainColor(x, z, h, slope, dRoad, halfW, out, k) {
   volcTint(x, z, h, slope, _tc);   /* Mount Cinder: ash and lava rock */
   if (Dunes.s) { const ds = Dunes.sand(x, z); if (ds > 0) { _tc.lerp(cSa, ds * 0.96); const ck = Dunes.course(x, z); if (ck > 0) _tc.multiplyScalar(1 - 0.2 * ck * ds); } }   /* the Dune Dash: all sand, the course darker where it is packed */
   if (Gorge.s) Gorge.tint(x, z, h, slope, _tc);   /* the Gorge Trail: dirt, rock walls, ravine beds */
+  if (Rumble.s) Rumble.tint(x, z, h, slope, _tc);   /* Rumble Rock: mud, dirt and the mega ramps' packed run-ups */
   if (h < 0) _tc.lerp(PAL.seabed, sstep(0, 6, -h) * 0.8);
   const vv = 1 + n3 * 0.09; _tc.r *= vv; _tc.g *= vv * (1 + n2 * 0.03); _tc.b *= vv;
   if (Air.s) { const aw = Air.grassW(x, z); if (aw > 0) { _tc.lerp(AIRGRASS, aw * 0.6); } }
@@ -339,6 +340,7 @@ function buildChunk(cx, cz) {
         const ri = pickRock(), nSat = rand() < 0.65 ? 1 + ((rand() * 3) | 0) : 0;
         const put = (px, pz, ss, vi, rt) => {
           if (Gorge.s && Gorge.clearTree(px, pz)) return;   /* no boulders on the Gorge Trail */
+          if (Rumble.s && Rumble.clearTree(px, pz)) return;   /* no boulders on Rumble Rock's ramps and run-ups */
           _q.setFromEuler(_e.set((rand() - 0.5) * 0.5, rt, (rand() - 0.5) * 0.5)); _p3.set(px, hAt(px, pz) + ss * 0.1, pz); _s3.set(ss * (1 + rand() * 0.35), ss * (0.8 + rand() * 0.45), ss * (0.85 + rand() * 0.3)); _m4.compose(_p3, _q, _s3);
           const rcy = _p3.y, rsx = _s3.x, rsy = _s3.y, rsz = _s3.z, k = 0.8 + rand() * 0.4; _tcol.setRGB(k, k, k); const rkk = TREE.rock[vi]; gbP.geo(rkk.g, _m4, _tcol, 0);
           rockSolid(ch, rkk, px, pz, rcy - ss * 0.1, rcy, rsx, rsy, rsz);
@@ -390,7 +392,7 @@ function buildChunk(cx, cz) {
       const wm = new THREE.Mesh(wg, MAT.water); wm.renderOrder = 3; ch.group.add(wm);
     }
   }
-  ch.gbF = null;
+  ch.gbF = null; Timber.chunk(ch);   /* find each tree in the meshes it was baked into (07_timber.js) */
   ch.group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
   ch.group.matrixAutoUpdate = false; ch.group.updateMatrix();
   Home.cols(ch); Air.cols(ch); Dock.cols(ch); Track.cols(ch); Ruin.chunk(ch); Bridge.cols(ch); if (Park.s && (Park.built || Park.clear(ch.x0 + CHUNK / 2, ch.z0 + CHUNK / 2, CHUNK))) { Park.build(); Park.cols(ch); }

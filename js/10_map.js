@@ -9,7 +9,7 @@ WorldMap.slice = function (ms) {
   const S = WorldMap.S, SX = WorldMap.SX, H = WorldMap.H, t0 = performance.now();
   while (WorldMap.row < S && performance.now() - t0 < ms) {
     const j = WorldMap.row++, z = WorldMap.Z0 + (j + 0.5) / S * WorldMap.D;
-    for (let i = 0; i < SX; i++) { const x = WorldMap.X0 + (i + 0.5) / SX * WorldMap.W; H[j * SX + i] = isleOf(x, z) === 2 ? (Math.abs(x - ISLE2.X) > ISLE2.C1 + 900 ? -24 : terrainHeight(x, z)) : (Math.abs(x) > 5400 ? -24 : terrainHeight(x, z)); }
+    for (let i = 0; i < SX; i++) { const x = WorldMap.X0 + (i + 0.5) / SX * WorldMap.W; H[j * SX + i] = isleOf(x, z) === 2 ? (Math.abs(x - ISLE2.X) > ISLE2.C1 + 900 ? -24 : terrainHeight(x, z)) : (Math.abs(x) > 5400 && !(Rumble.s && Math.hypot(x - RUMBLE.X, z - RUMBLE.Z) < RUMBLE.R + 700) ? -24 : terrainHeight(x, z)); }
   }
   if (WorldMap.row < S) return false;
   const im = WorldMap.g.createImageData(SX, S), d = im.data;
