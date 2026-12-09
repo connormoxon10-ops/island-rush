@@ -1,13 +1,9 @@
-/* ================= GRAND OPENING: Isla Solana is open! =================
-   The first time you play after the update, a full-screen celebration: the title bouncing in, confetti and fireworks across the screen, a
-   fanfare, what is new (the island, the bridge, six towns, five races), and a gift: the Solana Sunburst, an exclusive tropical supercar,
-   yours for playing the grand opening and nobody else's. "Drive there now" puts you in it at the Neo Haven end of the Solana Gateway for
-   the ribbon-cutting: a red ribbon across the deck, crowds and bunting along the approach, confetti cannons, fireworks bursting over the
-   pylons. Drive through the ribbon to open the bridge (it snaps, the sky lights up, and the crossing film rolls).
-   Grand Opening Week (seven days from when you first see it): a $25,000 bonus for your first crossing, and the Gateway Grand Prix over the
-   bridge pays double. A chip on screen counts it down.
-   The Sunburst: the Vanta S chassis, retuned, in a one-off hand-painted finish: a sunset fade from hot pink at the nose through orange and
-   gold to turquoise at the tail, palm fronds along the sills and hibiscus flowers on the hood and doors, with magenta underglow. */
+/* ================= GRAND OPENING (over) and the FEATURED BANNER =================
+   Isla Solana's grand opening has finished: its celebration no longer shows, Grand Opening Week and its bonus are over, and nobody can get the
+   Solana Sunburst any more (players who were given it keep it, still in its hand-painted sunset finish, below).
+   The full-screen banner it used now features the Ravine Run instead (14_ravine.js): the first time you play after the update, a celebration with
+   the stage and its prize car, the Ironback; "Race it now" takes you to the race office with the stage picked. The ribbon-cutting code stays for
+   reference but nothing starts it any more. */
 const GOPEN = { ID: 'sunburst', BONUS: 25000, DAYS: 7 };
 const GOpen = { el: null, cv: null, cx: null, P: [], fw: [], t: 0, open: false, cer: null, chipT: 0, raf: 0 };
 
@@ -39,25 +35,19 @@ GOpen.paintGeo = function (geo, hl, hw, y0, y1) {
   }
   C.needsUpdate = true;
 };
-/* it comes with its own magenta underglow */
-GOpen.gift = function () {
-  const S = GOpen.S(); if (S.gift) return false; S.gift = true; save.owned[GOPEN.ID] = true;
-  try { const cs = cosSave(); cs.own = cs.own || {}; cs.own['glow:mag'] = 1; cs.car = cs.car || {}; cs.car[GOPEN.ID] = Object.assign({ glow: 'glow:mag' }, cs.car[GOPEN.ID] || {}); } catch (e) { /* ignore */ }
-  GAR.dirty = true; writeSave(); return true;
-};
 
 /* ---------- state ---------- */
 GOpen.S = function () {
   if (save.gopen) return save.gopen; let r = null; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); r = s && s.gopen; } catch (e) { r = null; }
-  save.gopen = { seen: !!(r && r.seen), gift: !!(r && r.gift), at: (r && +r.at) || 0, cut: !!(r && r.cut), bonus: !!(r && r.bonus) }; return save.gopen;
+  save.gopen = { seen: !!(r && r.seen), gift: !!(r && r.gift), at: (r && +r.at) || 0, cut: !!(r && r.cut), bonus: !!(r && r.bonus), rav: !!(r && r.rav) }; return save.gopen;
 };
-GOpen.week = function () { const S = GOpen.S(); return S.at > 0 && Date.now() - S.at < GOPEN.DAYS * 864e5; };
+GOpen.week = function () { return false; };   /* Grand Opening Week is over */
 GOpen.left = function () { const S = GOpen.S(); return Math.max(0, S.at + GOPEN.DAYS * 864e5 - Date.now()); };
 
 /* ---------- every frame of play ---------- */
 GOpen.tick = function (dt) {
   const S = GOpen.S(); GOpen.t += dt;
-  if (!S.seen && !GOpen.open && App.mode === 'play' && GOpen.t > 1.2 && Bridge.r && !Mi && (!navigator.webdriver || window.__gopenTest)) GOpen.show();   /* (automated test browsers only see it when a test asks) */
+  if (!S.rav && !GOpen.open && App.mode === 'play' && GOpen.t > 1.2 && !Mi && (!navigator.webdriver || window.__gopenTest)) GOpen.show();   /* (automated test browsers only see it when a test asks) */
   if (GOpen.cer) GOpen.ceremony(dt);
   GOpen.fireworks(dt);
   /* the first crossing in the week pays the bonus */
@@ -75,16 +65,16 @@ GOpen.chip = function () {
 
 /* ---------- the banner ---------- */
 GOpen.show = function () {
-  const S = GOpen.S(); S.seen = true; if (!S.at) S.at = Date.now(); GOpen.gift(); writeSave(); GOpen.open = true; GOpen.css();
-  const el = GOpen.el = document.createElement('div'); el.id = 'goBan';
-  const T = 'ISLA SOLANA IS OPEN!', letters = [...T].map((c, i) => '<span style="animation-delay:' + (0.4 + i * 0.05).toFixed(2) + 's">' + (c === ' ' ? '&nbsp;' : c) + '</span>').join('');
-  let thumb = ''; try { thumb = carThumb(CAR_BY_ID[GOPEN.ID], 0) || ''; } catch (e) { thumb = ''; }
+  const S = GOpen.S(); S.rav = true; writeSave(); GOpen.open = true; GOpen.css();
+  const el = GOpen.el = document.createElement('div'); el.id = 'goBan'; el.className = 'rav';
+  const T = 'THE RAVINE RUN', letters = [...T].map((c, i) => '<span style="animation-delay:' + (0.4 + i * 0.05).toFixed(2) + 's">' + (c === ' ' ? '&nbsp;' : c) + '</span>').join('');
+  let thumb = ''; try { thumb = carThumb(CAR_BY_ID[RAVINE.ID], curPaint(RAVINE.ID)) || ''; } catch (e) { thumb = ''; }
   el.innerHTML = '<canvas id="goFx"></canvas><div class="goIn">' +
-    '<div class="goKick">🌴 NEW ISLAND UNLOCKED 🌴</div><h1>' + letters + '</h1>' +
-    '<div class="goChips"><span>🏝 A whole new island</span><span>🌉 The Solana Gateway</span><span>🏙 6 new towns</span><span>🏁 5 new races</span><span>🌋 Monte Verde</span></div>' +
-    '<div class="goGift"><div class="goCar">' + (thumb ? '<img src="' + thumb + '" alt="">' : '🏎') + '</div><div><b>🎁 EXCLUSIVE GIFT</b><h2>Solana Sunburst</h2><p>A one-off tropical supercar: sunset paint, palm fronds, hibiscus and neon underglow. Yours for being here on opening day. Nobody else can get one.</p></div></div>' +
-    '<div class="goBtns"><button class="go1" type="button" data-go="now">🚗 DRIVE THERE NOW!</button><button class="go2" type="button" data-go="later">Later</button></div>' +
-    '<div class="goWeek">🎉 GRAND OPENING WEEK: ' + money(GOPEN.BONUS) + ' for your first crossing · the Gateway Grand Prix pays double</div></div>';
+    '<div class="goKick">🏁 NEW RALLY STAGE 🏁</div><h1>' + letters + '</h1>' +
+    '<div class="goChips"><span>🪨 Five ravines to clear</span><span>🕳 The Maw: the widest gap on the island</span><span>🏜 A canyon floor</span><span>🧱 Plank gates</span></div>' +
+    '<div class="goGift"><div class="goCar">' + (thumb ? '<img src="' + thumb + '" alt="">' : '🚙') + '</div><div><b>🏆 WIN IT</b><h2>Ironback</h2><p>A lifted military-style 4x4 with an armoured nose, a roll cage and huge knobby tyres. Nobody can buy one: beat the Ravine Run to take it home.</p><small>' + Ravine.how + '.</small></div></div>' +
+    '<div class="goBtns"><button class="go1" type="button" data-go="now">🏁 RACE IT NOW!</button><button class="go2" type="button" data-go="later">Later</button></div>' +
+    '<div class="goWeek">Find it any time in the rally lobby at the race office</div></div>';
   document.body.appendChild(el); document.body.classList.add('goOn'); el.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) GOpen.close(b.dataset.go); });
   GOpen.cv = el.querySelector('#goFx'); GOpen.cx = GOpen.cv.getContext('2d'); GOpen.P = []; GOpen.fxT = 0; GOpen.loop(); GOpen.fanfare();
   Court.clearInput(); App.mode = 'gopen';
@@ -92,7 +82,7 @@ GOpen.show = function () {
 GOpen.key = function (code) { if (!GOpen.open) return false; if (code === 'Enter' || code === 'Space') GOpen.close('now'); else if (code === 'Escape') GOpen.close('later'); return true; };
 GOpen.close = function (how) {
   if (!GOpen.open) return; GOpen.open = false; cancelAnimationFrame(GOpen.raf); const el = GOpen.el; el.classList.add('out'); setTimeout(() => el.remove(), 600); document.body.classList.remove('goOn'); App.mode = 'play'; Court.clearInput();
-  if (how === 'now') GOpen.go(); else UI.toast('🎁 Your Solana Sunburst is waiting in your garage · the bridge is open from Neo Haven', 'good');
+  if (how === 'now') Ravine.go(); else UI.toast('🏁 The Ravine Run is in the rally lobby at the race office', 'good');
 };
 /* confetti and fireworks on the banner's own canvas */
 GOpen.loop = function () {
@@ -165,7 +155,8 @@ GOpen.fireworks = function (dt) {
 /* ---------- styles ---------- */
 GOpen.css = function () {
   if (GOpen.cssOn) return; GOpen.cssOn = true; const st = document.createElement('style');
-  st.textContent = '#goBan{position:fixed;inset:0;z-index:60;display:flex;overflow:auto;background:linear-gradient(135deg,rgba(255,45,135,.88),rgba(255,122,47,.85) 35%,rgba(255,210,58,.82) 60%,rgba(34,214,196,.88));background-size:300% 300%;animation:goBg 6s ease infinite;transition:opacity .6s}#goBan.out{opacity:0}' +
+  st.textContent = '#goBan.rav{background:linear-gradient(135deg,rgba(110,34,8,.92),rgba(190,84,28,.88) 40%,rgba(230,150,60,.86) 70%,rgba(64,36,18,.92));background-size:300% 300%}#goBan.rav h1{text-shadow:0 6px 0 #6b2a0a,0 10px 30px rgba(0,0,0,.4)}#goBan.rav .goGift{border-color:#ffb020}' +
+    '#goBan{position:fixed;inset:0;z-index:60;display:flex;overflow:auto;background:linear-gradient(135deg,rgba(255,45,135,.88),rgba(255,122,47,.85) 35%,rgba(255,210,58,.82) 60%,rgba(34,214,196,.88));background-size:300% 300%;animation:goBg 6s ease infinite;transition:opacity .6s}#goBan.out{opacity:0}' +
     '@keyframes goBg{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}#goFx{position:fixed;inset:0;pointer-events:none}' +
     '#goBan .goIn{position:relative;margin:auto;text-align:center;color:#fff;padding:20px 16px;max-width:900px;animation:goPop .8s cubic-bezier(.2,1.6,.4,1)}@keyframes goPop{0%{transform:scale(.4);opacity:0}100%{transform:none;opacity:1}}' +
     '#goBan .goKick{font-weight:900;letter-spacing:.3em;font-size:clamp(12px,2vw,18px);text-shadow:0 2px 10px rgba(0,0,0,.35);animation:goPulse 1s ease-in-out infinite}@keyframes goPulse{50%{transform:scale(1.08)}}' +

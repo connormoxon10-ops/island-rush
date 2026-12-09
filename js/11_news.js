@@ -5,6 +5,11 @@
    (Automated test browsers skip it unless a test asks for it with window.__newsTest.)
    To announce an update, add an entry at the top of NEWS. */
 const NEWS = [
+  { title: 'The Ravine Update', when: 'December 2026', items: [
+    ['🏁', 'The Ravine Run', 'A new rally stage down a canyon floor with five ravines to clear, including the Maw, the widest gap on the island. Find it in the rally lobby at the race office.'],
+    ['🚙', 'Win the Ironback', 'Beat the Ravine Run (win against Pro or Elite rivals, or take gold) to win the Ironback, a lifted military-style 4x4 nobody can buy.'],
+    ['🌴', 'Grand opening over', 'Isla Solana\'s grand opening has finished, and the Solana Sunburst can no longer be won. If you have one, it\'s still yours.']
+  ] },
   { title: 'The Party Update', when: 'December 2026', items: [
     ['🥚', 'Something hatched', 'There has been an incident at the Paleo Lab in the rainforest outside Verdance. Keep your engine running.'],
     ['🏁', 'Split-screen racing', 'Race a friend on one screen at the circuit: E at the race office, then Split screen. Player 2 drives with the arrow keys, or plug in two gamepads.'],

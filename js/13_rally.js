@@ -297,7 +297,7 @@ Rally.paint = function () {
   E.rlFoot.innerHTML = '<button class="btn" type="button" data-act="rback">◂ Back</button><button class="btn primary" type="button" data-act="rstart">Start stage</button>';
   const par = RY.stagePar(si), med = [par * RY_MEDAL[0], par * RY_MEDAL[1], par * RY_MEDAL[2]].map((v) => fmtLap(v));
   E.rlBody.innerHTML = '<div class="rlrow"><label>Stage</label>' + seg('stage', RY_STAGES.map((s, i) => [i, s.name]), si) + '</div>' +
-    '<p class="rlp">' + ST.info + ' ' + ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][ST.walls.length] + ' plank walls block the road: drive straight through them. Pace notes call the road ahead. Three rival drivers start beside you.</p>' +
+    '<p class="rlp">' + ST.info + ' ' + ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][ST.walls.length] + ' plank walls block the road: drive straight through them. Pace notes call the road ahead. Three rival drivers start beside you.</p>' + (ST.id === RAVINE.STAGE ? Ravine.lobby() : '') +
     '<div class="rlrow"><label>Car</label>' + seg('car', RY_CARS, Rally.carId()) + '</div>' +
     '<div class="rlrow"><label>Light</label>' + seg('tod', RY_TODS.map((t, i) => [i, t.n]), Rally.tod) + '</div>' +
     '<div class="rlrow"><label>Rivals</label>' + seg('rivals', [[0, 'None'], [1, 'Rookie'], [2, 'Pro'], [3, 'Elite']], Rally.rivalLevel()) + '</div>' +
@@ -447,6 +447,7 @@ Rally.finish = function () {
   Rally.phase = 'done'; Rally.doneT = 0; Rally.doneS = Rally.s;
   const medal = t <= par * RY_MEDAL[2] ? 3 : t <= par * RY_MEDAL[1] ? 2 : t <= par * RY_MEDAL[0] ? 1 : 0, pb = !(B.best > 0) || t < B.best, prev = B.best;
   const rr = RR.on ? RR.results() : null, place = rr ? rr.findIndex((o) => o.me) + 1 : 0, pbonus = rr ? Math.round([900, 450, 220, 0][place - 1] * RR_TIERS[RR.tier].prize / 10) * 10 : 0, ord = ['', '1st', '2nd', '3rd', '4th'];
+  const ravNote = Ravine.finish(medal, rr ? place : 0, rr ? Rally.rivalLevel() : 0);   /* the Ravine Run's prize car (14_ravine.js) */
   const reward = Math.round((500 + medal * 450 + Math.min(300, Rally.sim.mine * 8) + (pb ? 150 : 0) + pbonus) / 10) * 10;
   if (rr && place === 1) R.wins = (R.wins || 0) + 1;
   R.runs++; R.gates += Rally.sim.mine; R.jump = Math.max(R.jump, Rally.jumpBest); R.earned += reward; save.money += reward;
@@ -460,7 +461,7 @@ Rally.finish = function () {
     '<tr class="me"><td>Finish</td><td>' + fmtLap(t) + '</td><td>' + (prev > 0 ? (t - prev <= 0 ? '−' : '+') + Math.abs(t - prev).toFixed(2) : '–') + '</td></tr></table>' +
     (rr ? '<table><tr><th>Pos</th><th>Driver</th><th>Time</th></tr>' + rr.map((o, i) => '<tr' + (o.me ? ' class="me"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(o.name) + '</td><td>' + (o.est ? '~' : '') + fmtLap(o.t) + '</td></tr>').join('') + '</table>' : '') +
     '<p class="rlp dim" style="margin:10px 0">Planks smashed <b>' + Rally.sim.mine + ' / ' + Rally.sim.total + '</b> · longest jump <b>' + Math.round(Rally.jumpBest) + ' m</b> · resets <b>' + Rally.resets + '</b> (+' + Rally.resets * 3 + ' s)</p>' +
-    '<div class="racts"><button class="btn" type="button" data-ry="done">Leave stage</button><button class="btn primary" type="button" data-ry="again">Run it again</button></div></div>';
+    ravNote + '<div class="racts"><button class="btn" type="button" data-ry="done">Leave stage</button><button class="btn primary" type="button" data-ry="again">Run it again</button></div></div>';
   Rally.pop('FINISH', 'big');
 };
 

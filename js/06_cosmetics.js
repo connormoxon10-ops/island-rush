@@ -90,7 +90,7 @@ function cosView(rec, preview) {
   if (rec && rec.kit) for (const sl in rec.kit) { const it = ok(rec.kit[sl]); if (it) V.kits.push(it); }
   return V;
 }
-function curColor(id) { id = id || save.car; if (CAR_BY_ID[id] && CAR_BY_ID[id].prize != null) return HEIST_PRIZES[CAR_BY_ID[id].prize].col; if (CAR_BY_ID[id] && CAR_BY_ID[id].sunburst) return 0xffffff;   /* the Sunburst's colours are painted into the body (14_gopen.js) */ const V = cosView(cosSave().car[id]); return V.paint ? V.paint.val.hex : PAINTS[curPaint(id)]; }
+function curColor(id) { id = id || save.car; if (CAR_BY_ID[id] && CAR_BY_ID[id].prize != null) return HEIST_PRIZES[CAR_BY_ID[id].prize].col; if (CAR_BY_ID[id] && CAR_BY_ID[id].sunburst) return 0xffffff;   /* the Sunburst's colours are painted into the body (14_gopen.js) */ const V = cosView(cosSave().car[id]); if (!V.paint && CAR_BY_ID[id] && CAR_BY_ID[id].olive && save.cc[id] == null) return CAR_BY_ID[id].olive;   /* the Ironback comes in olive drab until you pick a paint (14_ravine.js) */ return V.paint ? V.paint.val.hex : PAINTS[curPaint(id)]; }
 function cosSig(id) { id = id || save.car; const r = cosSave().car[id]; if (!r) return ''; const V = cosView(r), a = []; for (const k of COS.CAR) if (k !== 'kit' && V[k]) a.push(V[k].id); for (const it of V.kits) a.push(it.id); return a.join(','); }
 /* body flags for the car builder */
 function cosDef(d, V) {
@@ -108,7 +108,7 @@ function cosOpts(V, studio, stat) {
   return { cos: c, studio: !!studio, static: !!(studio || stat) };
 }
 function buildPlayerCar(d, id, studio, rec, stat) {
-  id = id || d.id; const V = cosView(rec || cosSave().car[id], !!rec), hex = V.paint ? V.paint.val.hex : (rec && rec.cc != null ? PAINTS[rec.cc] : PAINTS[curPaint(id)]);
+  id = id || d.id; const V = cosView(rec || cosSave().car[id], !!rec), hex = V.paint ? V.paint.val.hex : (rec && rec.cc != null ? PAINTS[rec.cc] : !rec && d.olive && save.cc[id] == null ? d.olive : PAINTS[curPaint(id)]);   /* (the Ironback's olive drab until you pick a paint) */
   const m = buildCarModel(cosDef(d, V), hex, cosOpts(V, studio, stat)); m.userData.cosV = V; return m;
 }
 
