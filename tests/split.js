@@ -39,11 +39,18 @@ const OUT = process.env.OUT || '';
   ok(lob.car0 !== lob.car1 && lob.back === lob.car0 && lob.riv === 2 && lob.laps === 1, 'player 2 picks a car (' + lob.car0 + ' → ' + lob.car1 + '), 1 lap, 2 AI rivals');
 
   /* start */
+  /* both cars stock: give player 1 maxed upgrades and a car of their own first, and check none of it comes to the race */
+  const fair0 = await page.evaluate(() => { const g = window.__game, S = g.Split; Object.assign(g.save.up, { eng: 5, tire: 5, nit: 4 }); const before = g.save.car; document.querySelector('[data-sp="p+"]').click(); const pick = S.car1();
+    return { before, pick: pick.id, pickName: pick.name, lobbyShows: document.querySelector('#rl').textContent.includes('P1 · ' + pick.name), upTmax: g.tune.Tmax }; });
   const st = await page.evaluate(() => { const g = window.__game, S = g.Split; document.querySelector('[data-sp=start]').click(); window.__run(3);
     const [p1, p2] = S.pl; return { on: S.on, mode: g.App.mode, bots: g.Bots.list.length, human: !!S.b2.human, view: g.Cam.view, split: document.body.classList.contains('split'), hud: !document.getElementById('spHud').hidden,
       gap: +Math.hypot(p1.c.x - p2.c.x, p1.c.z - p2.c.z).toFixed(1), pos: [p1.pos, p2.pos], hold: S.hold }; });
   console.log(JSON.stringify(st));
   ok(st.on && st.mode === 'play' && st.bots === 3 && st.human && st.split && st.hud, 'the race starts: player 2\'s car and two rivals on the grid, the split HUD up');
+  const fair = await page.evaluate(() => { const g = window.__game, t = g.tune, d = g.CUR; return { cur: d.id, Tmax: t.Tmax, stockT: d.t.Tmax, mu: t.mu, stockMu: d.t.mu, nit: t.nitroMax, car: g.save.car, p2T: g.Split.b2.T.Tmax, p2def: g.Split.b2.def.t.Tmax }; });
+  console.log(JSON.stringify({ fair0, fair }));
+  ok(fair0.lobbyShows && fair.cur === fair0.pick && fair.Tmax === fair.stockT && fair.mu === fair.stockMu && fair.nit === 100, 'player 1 races the stock ' + fair0.pickName + ' picked in the lobby, with maxed upgrades owned: stock torque, grip and nitro (' + fair.Tmax + ', ' + fair.mu + ', ' + fair.nit + ')');
+  ok(fair.p2T === fair.p2def && fair.car === fair0.before, 'player 2 is stock too, and player 1\'s own car stays their car in the save');
   ok(st.gap > 3 && st.gap < 9 && st.view === 2, 'the two players share the front row (' + st.gap + ' m apart), player 1 in the chase view');
   /* the picture: two different halves, with a seam */
   const shot = await page.evaluate(() => { const g = window.__game; window.__run(1); const cv = document.getElementById('gl'), w = 160, h = 90, c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const x = c2.getContext('2d'); x.drawImage(cv, 0, 0, w, h);
@@ -95,6 +102,8 @@ const OUT = process.env.OUT || '';
     document.querySelector('#spHud [data-sp=quit]').click(); window.__run(2); return { a, on: S.on, bots: g.Bots.list.length, split: document.body.classList.contains('split'), hud: document.getElementById('spHud').hidden, view: g.Cam.view, botsOn: g.Bots.on }; });
   console.log(JSON.stringify(again));
   ok(again.a.on && again.a.phase === 'grid' && again.a.bots === 3 && !again.a.res, 'Rematch lines everyone up again');
+  const back = await page.evaluate(() => { const g = window.__game; return { cur: g.CUR.id, car: g.save.car, Tmax: g.tune.Tmax, stockT: g.CUR.t.Tmax, stock: g.tune.stock }; });
+  ok(back.cur === fair0.before && back.car === fair0.before && !back.stock && back.Tmax > back.stockT, 'afterwards player 1 is back in their own car with their upgrades (' + back.cur + ')');
   ok(!again.on && again.bots === 0 && !again.split && again.hud && !again.botsOn, 'Quit puts it all away: no second car, no split, the old camera view (' + again.view + ')');
   /* the record survives a save written before the lobby is opened */
   const keep = await page.evaluate(() => { const g = window.__game; g.writeSave && g.writeSave(); const s = JSON.parse(localStorage.getItem('island-rush-v1')); return s && s.split; });

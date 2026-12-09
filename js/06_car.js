@@ -1,10 +1,11 @@
 /* ================= CAR: PHYSICS, MODELS, CAMERA, PARTICLES ================= */
 const CARP = { m: 1400, a: 1.2, b: 1.4, L: 2.6, Iz: 2300, rw: 0.33, fd: 3.42, gears: [3.62, 2.19, 1.54, 1.2, 0.97, 0.78], idle: 900, red: 7400, track: 1.56, cgh: 0.5, rd: 0.95, awd: false, rsf: 0.5, ab: 0.5, cf: 10.2, cr: 12.2 };
 const PAINTS = [0xd62828, 0x1f6feb, 0xf5b700, 0x2a9d4a, 0xf2f2f2, 0x15171c, 0xff6a13, 0x8a3ffc];
-const tune = { Tmax: 470, mu: 1.15, nitroMax: 100, dmg: 1, cd: 0.5, cl: 0, brk: 1, off: 1 };
+const tune = { Tmax: 470, mu: 1.15, nitroMax: 100, dmg: 1, cd: 0.5, cl: 0, brk: 1, off: 1, stock: false };   /* stock: the car exactly as the dealer sells it, no upgrades or setup (split-screen races, 08_split.js) */
 function refreshTune() {
   const t = (typeof CUR !== 'undefined' && CUR.t) || { Tmax: 470, mu: 1.15, cd: 0.5, cl: 0, brk: 1, off: 1 };
   tune.cd = t.cd; tune.cl = t.cl || 0; tune.brk = t.brk; tune.off = t.off;
+  if (tune.stock) { tune.Tmax = t.Tmax; tune.mu = t.mu; tune.nitroMax = 100; tune.dmg = 1; return; }
   tune.Tmax = t.Tmax * (1 + 0.07 * save.up.eng) * (save.set.dev ? Dev.power : 1); tune.mu = t.mu * (1 + 0.035 * save.up.tire) * (save.set.dev ? Dev.grip : 1); tune.nitroMax = 100 + 25 * save.up.nit; tune.dmg = 1 - 0.12 * save.up.arm;
   Setup.apply();   /* the player's tuning setup for this car, on top of the stock numbers and the upgrades (06_tuning.js) */
 }
