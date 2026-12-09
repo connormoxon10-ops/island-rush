@@ -146,6 +146,7 @@ function groundAt(x, z, o) {
   if (Dunes.s) Dunes.ground(x, z, o);
   if (Rumble.s) Rumble.ground(x, z, o);
   if (Bastion.s) Bastion.ground(x, z, o);
+  if (Tank.barge) Tank.ground(x, z, o);   /* the landing barge's deck (08_bastank.js) */
 }
 
 /* ---------------- roads ---------------- */

@@ -168,7 +168,7 @@ Guards.fire = function (g, T, dt) {
 };
 Guards.hitPlayer = function (T, dmg) {
   if (T.k === 'foot') { Vit.hurt(dmg, 'Knocked out by Fort Bastion\'s guards'); Cam.shake = Math.max(Cam.shake, 0.4); }
-  else if (T.k === 'car') { if (Bastion.tankOn && Bastion.tankOn()) Tank.hit(dmg * 0.15, 'rifle'); else { car.health -= dmg * 0.5; if (car.health <= 0) { car.wrecked = 3; Vit.hurt(100, 'Knocked out by Fort Bastion\'s guards'); } } }
+  else if (T.k === 'car') { if (Tank.mine()) Tank.hit(dmg * 0.15, 'rifle'); else { car.health -= dmg * 0.5; if (car.health <= 0) { car.wrecked = 3; Vit.hurt(100, 'Knocked out by Fort Bastion\'s guards'); } } }
   else if (T.k === 'air' && Fly.p) { Fly.p.bdmg = (Fly.p.bdmg || 0) + dmg * 0.25; if (Fly.p.bdmg > 100) Fly.crash('Shot down by Fort Bastion\'s guards', false); }
   if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.05, 0.4, 2000, 8000, Snd.sfx);
 };

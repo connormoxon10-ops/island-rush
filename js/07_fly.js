@@ -56,7 +56,7 @@ Fly.scan = function () {
   }
 };
 Fly.useNear = function () {
-  const P = Fly.near; if (!P) return;
+  const P = Fly.near; if (!P) return; if (P.locked) { UI.toast('It\'s locked down · hold E to break the lock', 'bad'); return; }
   if (!Fly.owned(P.id)) {
     if (save.money < P.spec.cost) { UI.toast('You need ' + money(P.spec.cost) + ' to buy the ' + P.spec.name, 'bad'); return; }
     save.money -= P.spec.cost; save.air.own[P.id] = true; writeSave(); Fly.tags(); UI.toast('Bought the ' + P.spec.name + ' · ' + money(P.spec.cost), 'good'); Snd.win();
