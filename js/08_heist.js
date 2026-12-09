@@ -161,7 +161,7 @@ Heist.update = function (dt) {
   const c = car, ph = Heist.phase; Heist.msgT -= dt;
   Heist.sites.forEach((q, k) => { Heist.markers[k].visible = ph === 'idle' && !save.owned[HEIST_PRIZES[k].id]; });
   if (ph === 'idle') {
-    if (Foot.on || Fly.on || Boat.on || Mi || Race.on || Dunes.on || c.wrecked > 0 || App.mode !== 'play') return;
+    if (Foot.on || Fly.on || Boat.on || Mi || Race.on || Dunes.on || Gorge.on || c.wrecked > 0 || App.mode !== 'play') return;
     Heist.sites.forEach((q, k) => { if (Heist.phase === 'idle' && !save.owned[HEIST_PRIZES[k].id] && Math.hypot(Pl.x - q.sx, Pl.z - q.sz) < 9) Heist.start(k); }); return;
   }
   const S = Heist.site, P = Heist.P(), t = Heist.wagon();

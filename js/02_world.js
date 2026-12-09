@@ -83,6 +83,7 @@ function terrainNoRoad(x, z) {
   if (Track.s) h = Track.flat(x, z, h);
   if (Dock.s) h = Dock.flat(x, z, h);
   if (Park.s) h = Park.flat(x, z, h);
+  if (Gorge.s) h = Gorge.shape(x, z, h);   /* the Gorge Trail and its ravines on Isla Solana (08_gorge.js) */
   if (Rumble.s) h = Rumble.shape(x, z, h);   /* Rumble Rock, the off-road island (08_rumble.js) */
   return Dunes.s ? Dunes.shape(x, z, h) : h;   /* the Dune Dash dunes */
 }
@@ -143,6 +144,7 @@ function groundAt(x, z, o) {
   if (towns.length) { mu *= road ? Biome.mod(x, z, 'grip') : Biome.mod(x, z, 'gripOff'); if (!road && Biome.w0 < 0.9) rr *= 1 + (1 - Biome.mod(x, z, 'gripOff')) * 0.8; }
   o.h = h; o.mu = mu; o.rr = rr; o.rough = rough; o.road = road; o.water = h < -0.4;
   if (Dunes.s) Dunes.ground(x, z, o);
+  if (Gorge.s) Gorge.ground(x, z, o);
   if (Rumble.s) Rumble.ground(x, z, o);
 }
 
@@ -251,8 +253,8 @@ function makeTownStreets(T) {
   }
 }
 
-function buildHash() {
-  for (let si = 0; si < segs.length; si++) {
+function buildHash(from) {
+  for (let si = from || 0; si < segs.length; si++) {
     const s = segs[si]; const infl = s.halfW + 34;
     const x0 = Math.min(s.ax, s.ax + s.dx) - infl, x1 = Math.max(s.ax, s.ax + s.dx) + infl;
     const z0 = Math.min(s.az, s.az + s.dz) - infl, z1 = Math.max(s.az, s.az + s.dz) + infl;
@@ -279,6 +281,7 @@ function genWorld() {
   Rex.pick();   /* the Paleo Lab, and what got out of it (14_rex.js) */
   Rumble.plan(); Rumble.spur();   /* Rumble Rock and the road to its mega ramp (08_rumble.js) */
   buildHash();
+  Gorge.plan(); if (Gorge.s) Gorge.spur();   /* the Gorge Trail round Isla Solana and its road (08_gorge.js) */
 }
 
 /* nearest road point anywhere (ring search through the hash) */
