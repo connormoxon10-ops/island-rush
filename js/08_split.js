@@ -17,11 +17,16 @@ const _spIn = { st: 0, th: 0, br: 0, hand: 0, nit: false, analog: false, reset: 
 Split.S = function () {
   if (save.split) return save.split;
   let r = null; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); r = s && s.split; } catch (e) { r = null; }
-  save.split = { races: (r && r.races | 0) || 0, p1: (r && r.p1 | 0) || 0, p2: (r && r.p2 | 0) || 0, best: (r && +r.best) || 0, car2: r && typeof r.car2 === 'string' ? r.car2 : '' };
+  save.split = { races: (r && r.races | 0) || 0, p1: (r && r.p1 | 0) || 0, p2: (r && r.p2 | 0) || 0, best: (r && +r.best) || 0, car2: r && typeof r.car2 === 'string' ? r.car2 : '', car1: r && typeof r.car1 === 'string' ? r.car1 : '' };
   return save.split;
 };
 /* the cars player 2 can take: every dealership car with four wheels */
 Split.cars = function () { const out = []; for (let i = 0; i < BASE_N; i++) if (!isBike(CARS[i])) out.push(CARS[i]); return out; };
+/* player 1 also races a stock dealership car, picked in the lobby: none of their upgrades, tuning or own cars, so it is a fair fight */
+Split.car1 = function () {
+  const L = Split.cars(), id = Split.S().car1, d = id && L.find((c) => c.id === id);
+  if (d) return d; return L.indexOf(CUR) >= 0 ? CUR : L[0];
+};
 Split.car2 = function () {
   const L = Split.cars(), id = Split.S().car2, d = id && L.find((c) => c.id === id);
   if (d) return d; return L.indexOf(CUR) >= 0 ? CUR : L[0];
@@ -33,16 +38,17 @@ Split.pad = function (who) { const P = Split.pads(); if (P.length >= 2) return P
 /* ---------- the lobby (inside the race office's panel) ---------- */
 Split.open = function () { if (App.mode !== 'rlobby') return; Split.lobby = true; Split.paint(); Snd.beep(620, 0.06); };
 Split.paint = function () {
-  const R = Split.S(), c = Split.cfg, d2 = Split.car2(), np = Split.pads().length;
+  const R = Split.S(), c = Split.cfg, d1 = Split.car1(), d2 = Split.car2(), np = Split.pads().length;
   const seg = (k, opts) => '<div class="rseg" data-k="' + k + '">' + opts.map(([v, l]) => '<button type="button" class="' + (c[k] === v ? 'on' : '') + '" data-v="' + v + '">' + l + '</button>').join('') + '</div>';
   E.rlTitle.textContent = 'Split-screen race'; E.rlCash.textContent = money(save.money); E.rlSub.textContent = 'Two players · one screen'; E.rlPanel.classList.remove('jk');
   E.rlFoot.innerHTML = '<button class="btn" type="button" data-sp="back">◂ Circuit</button><button class="btn primary" type="button" data-sp="start">Start the race</button>';
-  E.rlBody.innerHTML = '<p class="rlp">Race a friend on the grand-prix circuit, side by side on one screen. Player 1 gets the top half, player 2 the bottom. Same physics, same contact, no mercy.</p>' +
+  E.rlBody.innerHTML = '<p class="rlp">Race a friend on the grand-prix circuit, side by side on one screen. Player 1 gets the top half, player 2 the bottom. Both cars are stock, straight from the dealer: no upgrades, no tuning. Same physics, same contact, no mercy.</p>' +
     '<div class="rlrow"><label>Laps</label>' + seg('laps', SPLIT.LAPS.map((n) => [n, String(n)])) + '</div>' +
     '<div class="rlrow"><label>AI rivals</label>' + seg('riv', SPLIT.RIV.map((n) => [n, n ? String(n) : 'None'])) + '</div>' +
+    '<div class="rlrow"><label>P1 car</label><div class="rseg spcar"><button type="button" data-sp="p-" aria-label="Previous car for player 1">◂</button><button type="button" class="on" disabled>' + esc(d1.name) + '</button><button type="button" data-sp="p+" aria-label="Next car for player 1">▸</button></div></div>' +
     '<div class="rlrow"><label>P2 car</label><div class="rseg spcar"><button type="button" data-sp="c-" aria-label="Previous car">◂</button><button type="button" class="on" disabled>' + esc(d2.name) + '</button><button type="button" data-sp="c+" aria-label="Next car">▸</button></div></div>' +
     (np === 1 ? '<div class="rlrow"><label>Gamepad</label>' + seg('pad', [[0, 'Player 1'], [1, 'Player 2']]) + '</div>' : '') +
-    '<div class="spkeys"><div style="--pc:' + SPLIT.COL[0] + '"><b>P1 · ' + esc(CUR.name) + '</b><span>W A S D to drive</span><span>Space handbrake · left Shift nitro</span><span>R back on the track</span></div>' +
+    '<div class="spkeys"><div style="--pc:' + SPLIT.COL[0] + '"><b>P1 · ' + esc(d1.name) + '</b><span>W A S D to drive</span><span>Space handbrake · left Shift nitro</span><span>R back on the track</span></div>' +
     '<div style="--pc:' + SPLIT.COL[1] + '"><b>P2 · ' + esc(d2.name) + '</b><span>Arrow keys to drive</span><span>right Ctrl or / handbrake · right Shift or . nitro</span><span>Enter back on the track</span></div></div>' +
     '<p class="rlp dim">' + (np >= 2 ? 'Two gamepads found: pad 1 drives player 1, pad 2 player 2.' : np === 1 ? 'One gamepad found: it drives ' + (c.pad ? 'player 2' : 'player 1') + ', the other player uses the keyboard.' : 'Plug in a gamepad or two if you like: triggers for throttle and brake, A handbrake, B nitro.') + '</p>' +
     '<div class="rlrec"><span>Races <b>' + R.races + '</b></span><span>Player 1 wins <b>' + R.p1 + '</b></span><span>Player 2 wins <b>' + R.p2 + '</b></span><span>Best lap <b>' + fmtLap(R.best) + '</b></span></div>';
@@ -51,6 +57,7 @@ Split.lobbyClick = function (b) {
   const a = b.dataset.sp;
   if (a === 'back') { Split.lobby = false; Race.paint(); Snd.beep(420, 0.05); return; }
   if (a === 'start') { Split.start(); return; }
+  if (a === 'p-' || a === 'p+') { const L = Split.cars(), i = L.indexOf(Split.car1()), j = (i + (a === 'p+' ? 1 : -1) + L.length) % L.length; Split.S().car1 = L[j].id; writeSave(); Split.paint(); Snd.beep(560, 0.04); return; }
   if (a === 'c-' || a === 'c+') { const L = Split.cars(), i = L.indexOf(Split.car2()), j = (i + (a === 'c+' ? 1 : -1) + L.length) % L.length; Split.S().car2 = L[j].id; writeSave(); Split.paint(); Snd.beep(560, 0.04); return; }
   if (b.parentNode && b.parentNode.dataset.k && b.dataset.v != null) { Split.cfg[b.parentNode.dataset.k] = +b.dataset.v; Split.paint(); Snd.beep(520, 0.04); }
 };
@@ -91,7 +98,9 @@ Split.start = function () {
   Split.dom(); const cfg = Split.cfg, N = cfg.laps, D = RACE_DIFF[0];
   Bots.clear(); Split.rv = [];
   /* player 2: a bot with the AI switched off */
-  const def2 = Split.car2(), p1hex = PAINTS[curPaint()] != null ? PAINTS[curPaint()] : PAINTS[0], hexes = PAINTS.filter((h) => h !== p1hex);
+  /* player 1 swaps into a stock car for the race; their own car, health and upgrades come back when it ends */
+  const def1 = Split.car1(); Split.mine = { id: save.car, hp: car.health }; tune.stock = true; applyCar(def1.id, true); save.car = Split.mine.id;
+  const def2 = Split.car2(), p1hex = PAINTS[curPaint(def1.id)] != null ? PAINTS[curPaint(def1.id)] : PAINTS[0], hexes = PAINTS.filter((h) => h !== p1hex);
   const b2 = Bots.make(def2, hexes[1 % hexes.length], SPLIT.NAME[1], 1, 90);
   scene.remove(b2.mesh); disposeCar(b2.mesh); b2.mesh = buildCarModel(def2, b2.hex); scene.add(b2.mesh);   /* full detail: it is right in front of player 2's camera */
   b2.ctl = Split.drive; b2.human = true; Split.b2 = b2;
@@ -105,7 +114,7 @@ Split.start = function () {
     Track.slot(2 + k, _spO); Bots.place(b, _spO); b.slot = 2 + k; Bots.list.push(b);
     Split.rv.push({ name: b.name, bot: b, c: b.c, prog: b.prog, k: -1, cross: [], laps: [], best: 0, fin: false, tFin: 0, pos: 0, col: '#' + hex.toString(16).padStart(6, '0') });
   }
-  loadAround(o1.x, o1.z, 14); spawnAt(o1.x, o1.z, o1.yaw); car.nitro = tune.nitroMax;
+  loadAround(o1.x, o1.z, 14); spawnAt(o1.x, o1.z, o1.yaw); car.nitro = tune.nitroMax; car.health = 100;
   Track.locate(car.x, car.z, o1.i, _spL);
   const mk = (i, c, b) => ({ i, name: SPLIT.NAME[i], c, bot: b || null, idx: _spL.i, sPrev: _spL.s, prog: _spL.s > Track.L / 2 ? _spL.s - Track.L : _spL.s, k: -1, cross: [], laps: [], best: 0, fin: false, tFin: 0, pos: 0, wrongT: 0, offT: 0, l: 0, col: SPLIT.COL[i] });
   const p1 = mk(0, car); Track.locate(b2.c.x, b2.c.z, b2.idx, _spL); const p2 = mk(1, b2.c, b2); b2.prog = p2.prog;
@@ -320,7 +329,9 @@ Split.end = function (quit, again) {
   if (!Split.on) return;
   Bots.clear(); Split.on = false; Split.phase = 'off'; Split.hold = false; Split.b2 = null; Split.pl = []; Split.rv = []; Split.res = null;
   Cam.view = Split.v0; document.body.classList.remove('split'); if (Split.el) Split.el.root.hidden = true; E.rres.hidden = true; Track.setLights(0, false);
+  tune.stock = false; if (Split.mine) { applyCar(Split.mine.id, true); save.car = Split.mine.id; }
   const x = Track.s.cx + TRK.OFFICE[0], z = Track.s.cz + TRK.OFFICE[1] - 16; loadAround(x, z, 12); spawnAt(x, z, Math.PI);
+  if (Split.mine) { car.health = Split.mine.hp; Split.mine = null; }
   if (quit) UI.toast('Split-screen race abandoned', 'bad');
   if (again) { Split.again = true; Split.start(); }
 };
