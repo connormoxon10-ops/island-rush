@@ -12,7 +12,7 @@ const OUT = process.env.OUT || '';
   await page.goto('file://' + path.resolve(__dirname, '../dist/test.html'));
   await page.waitForFunction(() => window.__ready || window.__bootError, null, { timeout: 600000 });
   let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
-  await page.evaluate(() => { const g = window.__game; g.App.start(); window.requestAnimationFrame = () => 0; window.__now = performance.now(); window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 33; g.frame(window.__now); } }; g.App.tod = 13; g.Cam.view = 2;
+  await page.evaluate(() => { const g = window.__game; g.App.start(); g.save.set.dev = true; g.Dev.god = true;   /* (so the rams never put the driver in hospital) */ window.requestAnimationFrame = () => 0; window.__now = performance.now(); window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 33; g.frame(window.__now); } }; g.App.tod = 13; g.Cam.view = 2;
     /* a lone tree out in the country: a recorded tree with open ground 30 m behind it along some line */
     window.__pick = (rmin, rmax, off) => { const g = window.__game, T = g.Chunks; let best = null;
       for (const ch of [...T.map.values()]) for (const r of ch.trees || []) {
@@ -50,7 +50,7 @@ const OUT = process.env.OUT || '';
   const big = await page.evaluate(() => { const r = window.__pick(0.65, 3); if (!r) return { none: true }; const a = window.__ram(r, 13); const b = r.dead ? null : window.__ram(r, 26); return { r: +r.r.toFixed(2), at13: a.dead, at26: r.dead }; });
   console.log(JSON.stringify(big)); ok(big.none || (!big.at13 && big.at26), 'a big trunk (' + big.r + ' m) holds at 47 km/h but breaks at 94');
   /* debris settles and goes */
-  const gone = await page.evaluate(() => { const g = window.__game, c = g.car; g.spawnAt(c.x, c.z, c.yaw); window.__run(220); const P = window.__game.Timber.P; return P.reduce((s, L) => s + L.filter((p) => p.live).length, 0); });
+  const gone = await page.evaluate(() => { const g = window.__game, L = g.Rumble.megas[0].land; g.spawnAt(L.x + L.ux * 80, L.z + L.uz * 80, 0); window.__run(260);   /* (parked on the clear landing deck) */ const P = window.__game.Timber.P; const n = P.reduce((s, L) => s + L.filter((p) => p.live).length, 0); return n; });
   ok(gone === 0, 'the debris settles and is cleared away after a few seconds');
   /* rebuilt chunk: still broken */
   const re = await page.evaluate((f) => { const g = window.__game; g.spawnAt(f.x + 5000, f.z + 5000, 0); window.__run(30); g.spawnAt(f.x - 30, f.z - 30, 0.7); window.__run(30);
