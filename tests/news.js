@@ -22,7 +22,7 @@ const OUT = process.env.OUT || '';
   await page.waitForSelector('#news', { timeout: 120000 }); const s0 = await st(page); const loading = await page.evaluate(() => !document.getElementById('loading').hidden || !window.__ready);
   console.log(JSON.stringify(s0));
   ok(s0.up && loading, 'the card comes up while the island is still loading');
-  ok(/Party Update/.test(s0.title) && s0.items >= 4 && s0.older >= 2 && !s0.olderOpen, '"' + s0.title + '": ' + s0.items + ' things new, older updates folded underneath');
+  ok(/Ravine Update/.test(s0.title) && s0.items >= 3 && s0.older >= 3 && !s0.olderOpen, '"' + s0.title + '": ' + s0.items + ' things new, older updates folded underneath');
   await page.waitForFunction(() => window.__ready || window.__bootError, null, { timeout: 600000 }); await page.waitForTimeout(400);
   const s1 = await st(page); ok(s1.up && s1.mode === 'title', 'it stays up over the title screen until you put it away');
   if (OUT) await page.screenshot({ path: path.join(OUT, 'news.png') });
