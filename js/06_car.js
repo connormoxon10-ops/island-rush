@@ -74,7 +74,7 @@ function collideStatic(c, P, circ) {
       for (let i = 0; i < cc.length; i++) {
         const o = cc[i]; if (o[6] === 1 && P.crawl && o[4] - o[3] <= P.crawl) continue;   /* a rock low enough to climb: the wheels ride over it (rockGround) */
         const ddx = px - o[0], ddz = pz - o[1], rr = o[2] + R; const d2 = ddx * ddx + ddz * ddz;
-        if (d2 < rr * rr && !(c.y > o[4] + 0.4 || c.y + 3 < o[3])) {   /* only what is actually at the car's height */ const d = Math.sqrt(d2) || 0.01; contact(c, px, pz, ddx / d, ddz / d, rr - d, 0, 0, P); }
+        if (d2 < rr * rr && !(c.y > o[4] + 0.4 || c.y + 3 < o[3])) {   /* only what is actually at the car's height */ const d = Math.sqrt(d2) || 0.01; if (o.tr && Timber.hit(c, o.tr, ddx / d, ddz / d)) continue; contact(c, px, pz, ddx / d, ddz / d, rr - d, 0, 0, P); }   /* a tree hit hard enough shatters (07_timber.js) */
       }
       for (let i = 0; i < bb.length; i++) {
         const o = bb[i]; if (px < o[0] - R || px > o[2] + R || pz < o[1] - R || pz > o[3] + R || c.y > o[4] + 0.4 || c.y + 3 < o[5]) continue;
