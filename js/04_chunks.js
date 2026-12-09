@@ -388,7 +388,7 @@ function buildChunk(cx, cz) {
       const wm = new THREE.Mesh(wg, MAT.water); wm.renderOrder = 3; ch.group.add(wm);
     }
   }
-  ch.gbF = null; Timber.chunk(ch);   /* find each tree in the meshes it was baked into (07_timber.js) */
+  ch.gbF = null;
   ch.group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
   ch.group.matrixAutoUpdate = false; ch.group.updateMatrix();
   Home.cols(ch); Air.cols(ch); Dock.cols(ch); Track.cols(ch); Ruin.chunk(ch); Bridge.cols(ch); if (Park.s && (Park.built || Park.clear(ch.x0 + CHUNK / 2, ch.z0 + CHUNK / 2, CHUNK))) { Park.build(); Park.cols(ch); }

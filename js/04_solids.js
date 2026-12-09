@@ -18,15 +18,6 @@ function treeSolid(ch, kind, vi, x, y, z, sc, sy) {
   const c = s.can; if (c) ch.cols.t.push([x, z, y + c[0] * sc * sy, y + c[1] * sc * sy, c[2] * sc, c[3] * sc, c[4]]);
 }
 
-/* ---------- breakable trees (07_timber.js) ----------
-   Each tree a chunk bakes is recorded: where its wood and leaves sit in the chunk's merged geometry, and its trunk collider, so a car hitting it
-   fast enough can shatter it. Trees broken this session stay broken when their chunk is rebuilt. (Plain functions: the bake runs before 07_ loads.) */
-function timberKey(x, z) { return Math.round(x * 4) + ',' + Math.round(z * 4); }
-function timberGone(key) { return !!(timberGone.set && timberGone.set.has(key)); }
-function timberRec(ch, key, gw, w0, w1, gf, f0, f1, kind, x, y, z, col, can) {
-  if (!col) return; (ch.trees || (ch.trees = [])).push({ key, gw, w0, w1, gf, f0, f1, kind, x, y, z, lx: x - ch.x0, lz: z - ch.z0, r: col[2], top: col[4] - col[3], col, can, dead: false });
-}
-
 /* mean silhouette of a rock model, measured once from its mesh */
 function rockStat(rk) {
   if (rk.rad) return rk; const p = rk.g.attributes.position, n = p.count; let s2 = 0, top = -1e9;
