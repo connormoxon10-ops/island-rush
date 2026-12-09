@@ -83,6 +83,7 @@ function terrainNoRoad(x, z) {
   if (Track.s) h = Track.flat(x, z, h);
   if (Dock.s) h = Dock.flat(x, z, h);
   if (Park.s) h = Park.flat(x, z, h);
+  if (Rumble.s) h = Rumble.shape(x, z, h);   /* Rumble Rock, the off-road island (08_rumble.js) */
   return Dunes.s ? Dunes.shape(x, z, h) : h;   /* the Dune Dash dunes */
 }
 
@@ -142,6 +143,7 @@ function groundAt(x, z, o) {
   if (towns.length) { mu *= road ? Biome.mod(x, z, 'grip') : Biome.mod(x, z, 'gripOff'); if (!road && Biome.w0 < 0.9) rr *= 1 + (1 - Biome.mod(x, z, 'gripOff')) * 0.8; }
   o.h = h; o.mu = mu; o.rr = rr; o.rough = rough; o.road = road; o.water = h < -0.4;
   if (Dunes.s) Dunes.ground(x, z, o);
+  if (Rumble.s) Rumble.ground(x, z, o);
 }
 
 /* ---------------- roads ---------------- */
@@ -275,6 +277,7 @@ function genWorld() {
   Bridge.plan();   /* the Solana Gateway between them (07_bridge.js) */
   Park.pick(); Park.spur();   /* the Solana Fun Park and its road (08_park.js) */
   Rex.pick();   /* the Paleo Lab, and what got out of it (14_rex.js) */
+  Rumble.plan(); Rumble.spur();   /* Rumble Rock and the road to its mega ramp (08_rumble.js) */
   buildHash();
 }
 
