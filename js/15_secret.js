@@ -208,13 +208,14 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   return function (grp, sus, cs, dt) {
     const P = grp.userData.parts; if (!P) return; const U = grp.userData, t = (U.t = (U.t || 0) + (dt || 0)), v = cs === car ? Math.abs(car.speed) : (U.v || 0);
     const A = cs === car && typeof AF !== 'undefined' ? AF : null, k = A ? A.k : 0, e = k * k * (3 - 2 * k);   /* flight: the wings slide out and the halo lies down flat */
-    const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, sbh = A ? A.sbh || 0 : 0, mkh = A ? A.mkh || 0 : 0, hbh = A ? A.hbh || 0 : 0, sph = A ? A.sph || 0 : 0, mx = Math.max(hh, bh, ss, sbh, mkh, hbh, sph);   /* one form changes at a time: hypercar, boat or suit */
+    const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, sbh = A ? A.sbh || 0 : 0, mkh = A ? A.mkh || 0 : 0, hbh = A ? A.hbh || 0 : 0, sph = A ? A.sph || 0 : 0, blh = A ? A.blh || 0 : 0, mx = Math.max(hh, bh, ss, sbh, mkh, hbh, sph, blh);   /* one form changes at a time: hypercar, boat or suit */
     /* the shell: powers up (lifts); for the hypercar and the boat it sinks and flattens into the body forming round it; for the suit it stands up on end
        and shrinks into the chest */
     const sk = Math.max(hh, bh, sbh), lift = sg(0, 0.1, mx) * (1 - sg(0.2, 0.45, mx)) * 0.28, sink = eio(sg(0.14, 0.5, sk)), up = eio(sg(0.1, 0.42, ss));
     P.hull.position.y = lerp(lerp(1.3 + Math.sin(t * 2.2) * 0.07 * (1 - e) * (1 - sg(0, 0.1, mx)), bh > 0 || sbh > 0 ? 0.5 : 0.74, sink), 1.95, up) + lift; P.hull.position.z = lerp(0, 0.1, up);
     P.hull.rotation.z = Math.sin(t * 1.3) * 0.015 * (1 - e) * (1 - sink) * (1 - up); P.hull.rotation.x = -up * Math.PI / 2;
     sc(P.hull, lerp(lerp(1, 0.7, sink), 0.3, up), lerp(lerp(1, 0.36, sink), 0.3, up), lerp(lerp(1, 0.92, sink), 0.3, up)); vis(P.hull, sk < 0.66 && ss < 0.46);
+    if (blh > 0) { const ru = eio(sg(0.05, 0.4, blh)); P.hull.position.y = lerp(1.3 + lift, 1.05, ru); P.hull.position.z = 0; P.hull.position.x = 0; P.hull.rotation.z = 0; sc(P.hull, lerp(1, 0.001, ru)); vis(P.hull, ru < 0.98); }   /* the ball: the shell shrinks into its core */
     if (sph > 0) { const ru = eio(sg(0.1, 0.5, sph)); P.hull.position.y = lerp(1.3 + lift, 1.3 + (A ? A.spBob || 0 : 0), ru); P.hull.position.z = 0; sc(P.hull, lerp(1, 0.62, ru)); vis(P.hull, true); P.hull.rotation.z = 0; }   /* the spider: the shell is its body */
     if (hbh > 0) { const nr = eio(sg(0.1, 0.55, hbh)); P.hull.position.y = lerp(1.3 + lift, 0.62, nr); P.hull.position.z = 0; sc(P.hull, lerp(1, 0.3, nr), lerp(1, 0.55, nr), lerp(1, 0.8, nr)); vis(P.hull, true); P.hull.rotation.z = 0; }
     if (mkh > 0) { const ru = eio(sg(0.08, 0.45, mkh)), wk = A && A.mk ? A.mkBob || 0 : 0; P.hull.position.y = lerp(1.3 + lift, 4.25, ru) + wk - (A ? A.stompK || 0 : 0) * 0.5; P.hull.position.z = lerp(0, 0.1, ru); sc(P.hull, lerp(1, 0.78, ru)); vis(P.hull, true); P.hull.rotation.z = 0; }
