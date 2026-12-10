@@ -33,18 +33,22 @@ const OUT = process.env.OUT || '';
   ok(tw.over, 'flying over someone (' + tw.overH + ' m above them) doesn\'t hit them');
   ok(tw.dead && tw.free && tw.burn > 0 && tw.char > 0.8, 'three hits blow a car up: it\'s wrecked, burning and charred');
   await shot('anom_town.jpg', side);
-  /* the hypercar: H shapeshifts it; faster than The Anomaly's own car form; the wheels flip flat; no force field */
+  /* the hypercar: H shapeshifts it; faster than The Anomaly's own car form; the wheels flip flat; a tight force field; Space jumps */
   const hy = await page.evaluate(() => { const g = window.__game, A = g.AF, c = g.car; g.Wanted.stars = 0; g.save.set.traffic = 'off'; g.save.set.peds = 'off';
     const x = g.Air.s.cx - 300, z = g.Air.s.cz - 30; g.loadAround(x, z, 40); const run = (n) => { g.spawnAt(x, z, Math.PI / 2); window.__run(10); g.key('KeyW', true); window.__run(n); g.key('KeyW', false); return c.speed; };
     const v0 = run(150), r = {}; g.spawnAt(x, z, Math.PI / 2); window.__run(5); g.key('KeyH', true); g.key('KeyH', false); window.__run(50); r.hy = A.hy; r.hh = A.hh;
     const P = A.grp.userData.parts; r.tilt = +Math.abs(P.wt0.rotation.z).toFixed(2); r.wheels = P.wt0.visible && P.wt3.visible; r.ring = P.hull.visible; r.body = P.hcar.visible; r.shield = A.grp.userData.afShield.visible; r.bar = document.getElementById('ffM').hidden;
-    r.v1 = run(150); r.v0 = v0; c.health = 100; r.abs = A.absorb(c, 20); r.Tk = +(g.tune.Tmax / A.hyB.Tmax).toFixed(2);
+    const sm = A.grp.userData.afShield; r.sx = +sm.scale.x.toFixed(2); r.sy = +sm.scale.y.toFixed(2); r.sz = +sm.scale.z.toFixed(2);
+    g.spawnAt(x, z, Math.PI / 2); window.__run(10); const y0 = c.y; let top = 0, air = 0; g.key('Space', true); for (let i = 0; i < 60; i++) { window.__run(1); top = Math.max(top, c.y - y0); if (c.air) air++; if (i === 2) r.hand = c.hand; } g.key('Space', false); window.__run(20);
+    r.jump = +top.toFixed(1); r.airT = +(air / 30).toFixed(1); r.landed = !c.air; r.hpJ = Math.round(c.health); window.__shotHy = true;
+    r.v1 = run(150); r.v0 = v0; c.health = 100; r.abs = A.absorb(c, 20); r.hpA = Math.round(c.health); A.restore(''); r.Tk = +(g.tune.Tmax / A.hyB.Tmax).toFixed(2);
     g.key('KeyH', true); g.key('KeyH', false); window.__run(50); r.back = !A.hy && A.hh === 0 && !A.hyB; r.shield2 = A.grp.userData.afShield.visible;
     return r; });
   console.log(JSON.stringify(hy));
   ok(hy.hy && hy.hh === 1 && hy.wheels && hy.tilt > 1.5 && !hy.ring && hy.body, 'H: it shapeshifts into the hypercar, its car body out, the anti-gravity wheels out and flipped flat');
   ok(hy.v1 > hy.v0 * 1.05, 'the hypercar is faster: ' + Math.round(hy.v1 * 3.6) + ' km/h after 5 s, against ' + Math.round(hy.v0 * 3.6));
-  ok(!hy.shield && hy.bar && !hy.abs, 'no force field in hypercar form (crashes reach the car)');
+  ok(hy.shield && !hy.bar && hy.abs && hy.hpA === 100 && hy.sx < 1.7 && hy.sy < 1.1 && hy.sz < 3.1, 'a force field wraps the hypercar tight (' + hy.sx + ' x ' + hy.sy + ' x ' + hy.sz + ' m) and takes the hits');
+  ok(hy.jump > 3 && hy.landed && hy.hpJ === 100 && !hy.hand, 'Space jumps it ' + hy.jump + ' m (' + hy.airT + ' s in the air), not the handbrake, and it lands unhurt');
   ok(hy.back && hy.shield2, 'H again: back to The Anomaly, force field up');
   console.log(logs.length ? logs.join('\n') : 'no page errors'); if (logs.length) fails++;
   console.log(fails ? fails + ' FAILED' : 'ALL OK'); await browser.close(); process.exit(fails ? 1 : 0);
