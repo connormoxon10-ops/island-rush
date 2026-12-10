@@ -2,21 +2,24 @@
    X turns The Anomaly into a jet: the wings slide out of the hull, the halo ring lies down flat and it lifts off. W is thrust, S slows you, A/D bank and turn,
    Space climbs and Z dives (slow or stopped, they lift you and sink you straight up and down), Shift boosts. X again and it sets down and folds back into a car.
    It wears a force field: a bubble of translucent blue hexagons that takes every hit for you. Each crash cracks the hexagons where you hit (the harder, the
-   bigger the cracks), the worst hit pop out and leave holes, and when it has taken enough the whole bubble shatters in a shower of glass hexagons. It rebuilds itself 30 seconds later, or at once in your garage.
+   bigger the cracks), the worst hit pop out and leave holes, and when it has taken enough the whole bubble shatters in a shower of glass hexagons. While it's
+   up nothing can wreck the car; once it has shattered the car takes every hit, and more of it than a normal car would (x1.6). A bar above the health bar shows it. It rebuilds itself 30 seconds later, or at once in your garage.
+   H shapeshifts it into a hypercar: long and low on four hover wheels that flip flat and glow, faster than its own car form, with no force field.
    A twin-barrelled turret on the nose follows your aim (drag the view) and locks on to a target close to it; hold B or the mouse button to fire plasma bolts. */
-const AFC = { VMAX: 125, BOOST: 215, ACC: 28, BRK: 42, CLIMB: 0.7, DIVE: -0.85, HOVER: 14, MORPH: 1.1, SH: 100, REGEN: 30, BOLT_V: 320, RATE: 0.13, LIFE: 1.6, AIM: 0.32, RANGE: 450 };
-const AF = { mode: 'car', fly: false, k: 0, spd: 0, fp: 0, bank: 0, vv: 0, sh: AFC.SH, shOn: true, regenT: 0, grow: 1, flash: 0, tY: 0, tP: 0, rel: 0, side: 1, bolts: [], shards: [], hintT: 0, hp0: 100, was: false, mouse: false, grp: null, wetT: 0, camP: null };
+const AFC = { VMAX: 125, BOOST: 215, ACC: 28, BRK: 42, CLIMB: 0.7, DIVE: -0.85, HOVER: 14, MORPH: 1.1, SH: 100, REGEN: 30, BOLT_V: 320, RATE: 0.13, LIFE: 1.6, AIM: 0.32, RANGE: 450, WEAK: 1.6 };
+const AF = { mode: 'car', fly: false, k: 0, hy: false, hh: 0, hyB: null, spd: 0, fp: 0, bank: 0, vv: 0, sh: AFC.SH, shOn: true, regenT: 0, grow: 1, flash: 0, tY: 0, tP: 0, rel: 0, side: 1, bolts: [], shards: [], hintT: 0, hp0: 100, was: false, mouse: false, grp: null, wetT: 0, camP: null };
 const _afC = new THREE.Color(), _afV = new THREE.Vector3(), _afW = new THREE.Vector3(), _afG = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 
 AF.mine = () => !!(typeof CUR !== 'undefined' && CUR && CUR.id === ANOM.ID);
 AF.free = () => !Race.on && !Rally.on && !Derby.on && !Drag.on && !Split.on;
 AF.ok = () => AF.mine() && !Foot.on && !Fly.on && !Boat.on && App.mode === 'play' && AF.free() && car.wrecked <= 0;
-AF.up = () => AF.mine() && AF.shOn && !Foot.on && !Rally.on && !Derby.on && !Drag.on;
+AF.up = () => AF.mine() && AF.shOn && !AF.hy && !Foot.on && !Rally.on && !Derby.on && !Drag.on;
 
 /* ---------- keys and the mouse ---------- */
 AF.key = function (code) {
   if (!AF.mine() || Foot.on || Fly.on || Boat.on || App.mode !== 'play') return false;
-  if (code === 'KeyX') { if (!AF.ok()) return false; if (AF.mode === 'car') AF.takeOff(); else if (AF.mode === 'down') { AF.mode = 'fly'; UI.toast('Flying on', 'info'); } else AF.setDown(); return true; }
+  if (code === 'KeyH' && AF.mode === 'car' && !(typeof Duty !== 'undefined' && Duty.on)) { if (!AF.ok()) return false; AF.shift(!AF.hy); AF.hintT = 8; return true; }
+  if (code === 'KeyX') { if (!AF.ok()) return false; if (AF.mode === 'car') { if (AF.hy) AF.shift(false, true); AF.takeOff(); } else if (AF.mode === 'down') { AF.mode = 'fly'; UI.toast('Flying on', 'info'); } else AF.setDown(); return true; }
   if (code === 'KeyB') { if (AF.free()) AF.fire(); return true; }
   return false;
 };
@@ -28,6 +31,33 @@ AF.takeOff = function () {
   const c = car; AF.mode = 'up'; AF.fly = true; AF.spd = Math.max(0, c.speed); AF.fp = 0.25; AF.bank = 0; AF.vv = 10; AF.hintT = 14; c.air = true; c.vyPrev = 0;
   UI.toast('Jet mode · W thrust · A/D bank · Space climbs · Z dives · X sets down', 'good');
   if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.9, 0.35, 300, 3000, Snd.sfx); [220, 330, 440, 660].forEach((f, i) => Snd.tone(t + i * 0.09, f, 0.3, 'sawtooth', 0.05, 2500, 0.01, Snd.sfx)); }
+};
+/* ---------- the hypercar: H shapeshifts it (and back). Long and low on four hover wheels that flip flat; faster than its own car form: 1.7x the power,
+   half the drag, longer gearing, more grip and downforce. No force field in this form ---------- */
+AF.shift = function (on, quiet) {
+  AF.hy = on; AF.hyPhys(); if (quiet) return;
+  if (on) UI.toast('HYPERCAR · faster still · no force field in this form · H to change back', 'good'); else UI.toast('Back to The Anomaly · force field ' + (AF.shOn ? 'up' : 'still rebuilding'), 'info');
+  if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.6, 0.3, 500, 6000, Snd.sfx); (on ? [392, 523, 784, 1046] : [784, 523, 392]).forEach((f, i) => Snd.tone(t + i * 0.07, f, 0.25, 'square', 0.04, 3000, 0.005, Snd.sfx)); }
+  for (let i = 0; i < 30; i++) emit(Part.spark, car.x, car.y + 0.8, car.z, (Math.random() - 0.5) * 8, Math.random() * 3, (Math.random() - 0.5) * 8, 0.4, 0.3, 0.5, 0.5, 0.8, 1, 1, 4);
+};
+/* the hover wheels' glow on the road under them, and a blue trail at speed */
+AF.wheelGlow = function (grp, dt) {
+  const P = grp.userData.parts, n = car.kmh > 40 ? 2 : 1; for (let i = 0; i < 4; i++) { const w = P['wt' + i]; if (!w || Math.random() > dt * 40) continue;
+    w.getWorldPosition(_afV); for (let k = 0; k < n; k++) emit(Part.fire, _afV.x + (Math.random() - 0.5) * 0.5, _afV.y - 0.25, _afV.z + (Math.random() - 0.5) * 0.5, -car.vx * 0.05, 0.3, -car.vz * 0.05, 0.12 + Math.min(0.25, car.kmh * 0.0008), 0.55, 1.4, 0.35, 0.8, 1, 0.9, 0); }
+};
+AF.HY = { Tmax: 1.7, mu: 1.2, cd: 0.5, cl: 1.5, fd: 0.7 };
+AF.hyPhys = function () {
+  const want = AF.hy && AF.mine();
+  if (want) {
+    if (!AF.hyB || tune.Tmax !== AF.hyMark) {   /* first time, or the tune was rebuilt underneath (an upgrade, the garage): take the new numbers as the base */
+      const fd = AF.hyB && CARP.fd === AF.hyFd ? AF.hyB.fd : CARP.fd;
+      AF.hyB = { Tmax: tune.Tmax, mu: tune.mu, cd: tune.cd, cl: tune.cl || 0, fd };
+      tune.Tmax = AF.hyB.Tmax * AF.HY.Tmax; tune.mu = AF.hyB.mu * AF.HY.mu; tune.cd = AF.hyB.cd * AF.HY.cd; tune.cl = Math.max(0.5, AF.hyB.cl) * AF.HY.cl; CARP.fd = fd * AF.HY.fd; AF.hyMark = tune.Tmax; AF.hyFd = CARP.fd;
+    }
+  } else if (AF.hyB) {
+    if (AF.mine() && tune.Tmax === AF.hyMark) { tune.Tmax = AF.hyB.Tmax; tune.mu = AF.hyB.mu; tune.cd = AF.hyB.cd; tune.cl = AF.hyB.cl; }
+    if (AF.mine() && CARP.fd === AF.hyFd) CARP.fd = AF.hyB.fd; AF.hyB = null;
+  }
 };
 AF.setDown = function () { AF.mode = 'down'; UI.toast('Setting down · X to keep flying', 'info'); if (Snd.ok) Snd.whoosh(); };
 AF.touch = function (c) {
@@ -81,18 +111,21 @@ AF.post = function (c, th, br) {
 AF.update = function (dt) {
   const mine = AF.mine() && !Foot.on && !Fly.on && !Boat.on;
   if (AF.fly && (!mine || car.wrecked > 0 || !AF.free())) AF.land();
-  if (!AF.mine()) { AF.was = false; AF.k = 0; AF.stepBolts(dt); AF.stepShards(dt); AF.hud(false); return; }
+  AF.stepBurning(dt);
+  if (!AF.mine()) { AF.hy = false; AF.hh = 0; AF.hyB = null; AF.was = false; AF.k = 0; AF.stepBolts(dt); AF.stepShards(dt); AF.hud(false); return; }
+  AF.hh = approach(AF.hh, AF.hy ? 1 : 0, dt / 1.2); AF.hyPhys();
   /* the wings and halo: out while flying, in while setting down */
   AF.k = approach(AF.k, AF.mode === 'up' || AF.mode === 'fly' ? 1 : 0, dt / AFC.MORPH); if (AF.mode === 'up' && AF.k >= 1) AF.mode = 'fly';
   if (AF.fly) AF.jetFx(dt); else if (Snd.ok && AF.k > 0) Snd.loopSet('afjet', 60, 0, 'sawtooth', 600);
   /* the shield: anything that got past it this frame (gunfire, shells) it takes instead */
   if (AF.was && AF.up() && car.health < AF.hp0 - 0.01 && car.wrecked <= 0 && !devOn('god')) { const d = AF.hp0 - car.health; car.health = AF.hp0; AF.damage(d * 1.4, null); }
+  if (AF.was && !AF.shOn && !AF.hy && !Foot.on && car.health < AF.hp0 - 0.01 && car.wrecked <= 0 && !devOn('god')) car.health -= (AF.hp0 - car.health) * (AFC.WEAK - 1);   /* shattered: every hit does more */
   if (!AF.shOn) { AF.regenT -= dt; if (AF.regenT <= 0) AF.restore('Force field rebuilt'); }
   if (GAR.ok && GAR.inside && (!AF.shOn || AF.sh < AFC.SH)) AF.restore('Force field repaired');
   AF.flash = Math.max(0, AF.flash - dt * 1.6); AF.grow = Math.min(1, AF.grow + dt * 1.8); AF.hintT = Math.max(0, AF.hintT - dt);
   if (!AF.was) { AF.was = true; AF.hintT = 10; }
   AF.aim(dt); AF.rel = Math.max(0, AF.rel - dt); if ((Keys.KeyB || AF.mouse) && AF.rel <= 0 && !Foot.on && !Fly.on && !Boat.on && AF.free() && App.mode === 'play') AF.fire();
-  AF.stepBolts(dt); AF.stepShards(dt); AF.shieldLook(dt); AF.hud(!Foot.on && !Fly.on && !Boat.on);
+  AF.stepBolts(dt); AF.stepShards(dt); AF.shieldLook(dt); AF.hud(!Foot.on && !Fly.on && !Boat.on && !AF.hy);
   AF.hp0 = car.health;
 };
 AF.jetFx = function (dt) {
@@ -118,7 +151,15 @@ AF.camera = function (dt) {
 };
 
 /* ---------- the turret ---------- */
-AF.targets = function () { return typeof Tank !== 'undefined' && Tank.targets ? Tank.targets() : []; };
+const AF_UP = (p) => p.state !== 'down' && p.state !== 'rise' && p.state !== 'gone' && p.state !== 'dead';
+AF.targets = function () {
+  const L = typeof Tank !== 'undefined' && Tank.targets ? Tank.targets() : [];
+  if (typeof Peds !== 'undefined') for (const p of Peds.list) if (AF_UP(p)) L.push({ x: p.x, z: p.z, y: p.y + 1, vx: (p.vx || 0), vz: (p.vz || 0), k: 'ped', o: p });
+  if (typeof Zom !== 'undefined' && Zom.on && Zom.list) for (const z of Zom.list) if (z.state !== 'dead' && z.state !== 'down') L.push({ x: z.x, z: z.z, y: (z.gy || 0) + 1, k: 'zom', o: z });
+  for (const d of Dyn.list) if (!d.afDead) L.push({ x: d.x, z: d.z, y: d.y + 0.8, vx: d.free ? d.vx : d.dx * d.v, vz: d.free ? d.vz : d.dz * d.v, k: 'car', o: d });
+  if (typeof Police !== 'undefined') for (const u of Police.units) if (u.mode !== 'dead' && !u.blk) L.push({ x: u.x, z: u.z, y: (u.y || 0) + 0.8, vx: Math.sin(u.yaw) * (u.v || 0), vz: Math.cos(u.yaw) * (u.v || 0), k: 'pcar', o: u });
+  return L;
+};
 AF.aim = function (dt) {
   const c = car, look = Cam.dragging || Math.abs(Cam.lookYaw) > 0.05 ? Cam.lookYaw : 0, yaw = c.yaw + look; let ay = look, ap = 0; AF.lock = null;
   const tg = AF.targets().map((t) => { const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); return { t, d, da: Math.abs(angDiff(yaw, Math.atan2(dx, dz))) }; }).filter((q) => q.da < AFC.AIM && q.d > 6 && q.d < AFC.RANGE).sort((a, b) => a.da - b.da)[0];
@@ -126,8 +167,10 @@ AF.aim = function (dt) {
   ay = clamp(ay, -2.2, 2.2); ap = clamp(ap, -0.35, 0.6);
   AF.tY += clamp(angDiff(AF.tY, ay), -dt * 4, dt * 4); AF.tP += clamp(ap - AF.tP, -dt * 2.5, dt * 2.5);
 };
+const AF_R = { boat: 6, cg: 4, guard: 1.2, ped: 0.9, zom: 0.9, car: 2.4, pcar: 2.5 }, AF_DY = { guard: 1.4, ped: 1.2, zom: 1.2, car: 1.4, pcar: 1.4 };
 let _afBoltGeo = null, _afBoltMat = null, _afCoreMat = null;
 AF.fire = function () {
+  if (AF.hh > 0.3) return;   /* the turret lives on The Anomaly's shell: folded away in hypercar form */
   if (AF.rel > 0 || !AF.grp || !AF.grp.userData.parts || !AF.grp.userData.parts.gun) return; AF.rel = AFC.RATE;
   const g = AF.grp.userData.parts.gun.userData.inner; AF.grp.updateMatrixWorld(true); AF.side = -AF.side;
   const m = g.localToWorld(_afV.set(AF.side * 0.09, 1.99, 2.86)).clone(), f = g.localToWorld(_afW.set(AF.side * 0.09, 1.99, 3.86)).sub(m).normalize();
@@ -143,13 +186,18 @@ AF.fire = function () {
 };
 AF.placeBolt = function (B) { B.mesh.position.set(B.x, B.y, B.z); B.mesh.lookAt(B.x + B.vx, B.y + B.vy, B.z + B.vz); };
 AF.stepBolts = function (dt) {
+  const TG = AF.bolts.length ? AF.targets() : null;
   for (const B of AF.bolts) {
     const n = 5, h = dt / n;
     for (let i = 0; i < n && !B.dead; i++) {
-      B.x += B.vx * h; B.y += B.vy * h; B.z += B.vz * h; B.t += h;
-      if (B.y < Math.max(terrainHeight(B.x, B.z), 0)) { AF.boom(B.x, Math.max(B.y, terrainHeight(B.x, B.z), 0.2), B.z, terrainHeight(B.x, B.z) < 0); B.dead = true; break; }
-      if (solidHit(B.x, B.y, B.z, 0.1)) { AF.boom(B.x, B.y, B.z); B.dead = true; break; }
-      for (const T of AF.targets()) { const r = T.k === 'boat' ? 6 : T.k === 'cg' ? 4 : 1.4; if (Math.hypot(T.x - B.x, T.z - B.z) < r && Math.abs((T.y || 1) - B.y) < (T.k === 'guard' ? 1.6 : 4)) { AF.boom(B.x, B.y, B.z); B.dead = true; break; } }
+      const x0 = B.x, y0 = B.y, z0 = B.z; B.x += B.vx * h; B.y += B.vy * h; B.z += B.vz * h; B.t += h;
+      /* anyone or anything along this step of its path (a bolt covers a couple of metres a step: test the whole segment, not just where it ends up) */
+      const sx = B.x - x0, sz = B.z - z0, sl = sx * sx + sz * sz || 1e-6;
+      for (const T of TG) { const u = clamp(((T.x - x0) * sx + (T.z - z0) * sz) / sl, 0, 1), px = x0 + sx * u, pz = z0 + sz * u, py = y0 + (B.y - y0) * u;
+        if (Math.hypot(T.x - px, T.z - pz) < (AF_R[T.k] || 1.4) && Math.abs((T.y || 1) - py) < (AF_DY[T.k] || 4)) { B.x = px; B.y = py; B.z = pz; AF.boom(px, py, pz, false, B); B.dead = true; break; } }
+      if (B.dead) break;
+      if (B.y < Math.max(terrainHeight(B.x, B.z), 0)) { AF.boom(B.x, Math.max(B.y, terrainHeight(B.x, B.z), 0.2), B.z, terrainHeight(B.x, B.z) < 0, B); B.dead = true; break; }
+      if (solidHit(B.x, B.y, B.z, 0.1)) { AF.boom(B.x, B.y, B.z, false, B); B.dead = true; break; }
       if (B.t > AFC.LIFE) B.dead = true;
     }
     if (B.dead) { scene.remove(B.mesh); continue; }
@@ -157,8 +205,15 @@ AF.stepBolts = function (dt) {
   }
   AF.bolts = AF.bolts.filter((B) => !B.dead);
 };
-/* a bolt bursting: a violet flash and sparks; it knocks down guards, sinks a patrol boat and wears down a coastal gun */
-AF.boom = function (x, y, z, water) {
+/* a bolt bursting: a violet flash and sparks. Anyone close is knocked off their feet (no blood: they go down like they'd been hit by a car, and get up
+   again); a car it hits is damaged, and the third hit blows it up. It also sinks Fort Bastion's patrol boats and wears down its coastal guns. */
+AF.boom = function (x, y, z, water, B) {
+  AF.lastBoom = { x, y, z };
+  const ux = B ? B.vx : 0, uz = B ? B.vz : 0, ul = Math.hypot(ux, uz) || 1;
+  if (typeof Peds !== 'undefined') for (const p of Peds.list) if (AF_UP(p) && Math.hypot(p.x - x, p.z - z) < 2.6 && Math.abs(p.y + 1 - y) < 2.5) AF.knock(p, p.x - x + ux / ul * 1.5, p.z - z + uz / ul * 1.5);
+  if (typeof Zom !== 'undefined' && Zom.on && Zom.list) for (const zz of Zom.list) if (zz.state !== 'dead' && Math.hypot(zz.x - x, zz.z - z) < 2.6) Zom.hitBy(zz, (zz.x - x) * 4 + ux * 0.03, (zz.z - z) * 4 + uz * 0.03, 120);
+  for (const d of Dyn.list) if (!d.afDead && Math.hypot(d.x - x, d.z - z) < 3.2 && Math.abs(d.y + 0.8 - y) < 2.5) AF.carHit(d, x, z, ux / ul, uz / ul);
+  if (typeof Police !== 'undefined') for (const u of Police.units) if (u.mode !== 'dead' && !u.blk && Math.hypot(u.x - x, u.z - z) < 3.3) AF.copCarHit(u, x, z);
   if (water) for (let i = 0; i < 10; i++) emit(Part.smoke, x, 0.3, z, (Math.random() - 0.5) * 3, 3 + Math.random() * 5, (Math.random() - 0.5) * 3, 0.9, 0.6, 1.6, 0.92, 0.95, 1, 0.8, 9);
   else { for (let i = 0; i < 16; i++) emit(Part.fire, x, y, z, (Math.random() - 0.5) * 12, Math.random() * 8, (Math.random() - 0.5) * 12, 0.2 + Math.random() * 0.2, 0.9, 1.8, 0.75, 0.4, 1, 1, 2); for (let i = 0; i < 6; i++) emit(Part.smoke, x, y, z, (Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3, 1.2, 1, 2.5, 0.3, 0.25, 0.35, 0.5, -0.2); sparks(x, y, z, 8, 5); }
   const d = Math.hypot(x - Pl.x, z - Pl.z); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.25, 0.35 * clamp(1.2 - d / 300, 0.05, 1), 200, 5000, Snd.sfx);
@@ -166,6 +221,52 @@ AF.boom = function (x, y, z, water) {
   for (const b of Tank.boats) if (b.hp > 0 && Math.hypot(b.x - x, b.z - z) < 7) Tank.sink(b);
   for (const g of Tank.cg) if (g.hp > 0 && Math.hypot(g.x - x, g.z - z) < 6) { g.hp--; if (g.hp <= 0) UI.toast('Coastal gun destroyed', 'good'); }
   for (const g of Guards.list) if (g.mode !== 'down' && Math.hypot(g.x - x, g.z - z) < 3.5 && Math.abs(g.y + 1 - y) < 3) { g.mode = 'down'; g.downT = BSG.DOWN_T; g.state = 'down'; g.vx = (g.x - x) * 0.8; g.vz = (g.z - z) * 0.8; g.vy = 2; }
+};
+
+/* a person knocked off their feet: the same fall as being hit by a car (07_peds.js), no blood; they get up again after a while. An officer goes down too.
+   It's a crime, of course: the police come for you */
+AF.knock = function (p, dx, dz) {
+  const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  if (p.cop) { Police.copDown(p, dx, dz); Wanted.crime('Shooting at an officer', 3); return; }
+  if (typeof Fight !== 'undefined') Fight.clear(p); if (p.reg && typeof Rel !== 'undefined') Rel.hurt(p.reg.id, 25, 'you knocked them down with your turret', 1800);
+  p.state = 'down'; p.t = 0; p.air = true; p.vx = dx * 4 + (Math.random() - 0.5); p.vz = dz * 4 + (Math.random() - 0.5); p.vy = 3.2 + Math.random(); p.spin = (Math.random() < 0.5 ? -1 : 1) * 5; p.tilt = 0; p.crossing = false; p.onRoad = false;
+  p.report = Math.random() < 0.5; Wanted.crime('Shooting at people', 2, p);
+};
+/* a car hit by bolts: it lurches and smokes; the third hit blows it up, tips it over and leaves it a burnt-out shell */
+AF.CHAR = null;
+AF.carHit = function (d, x, z, ux, uz) {
+  d.afHp = (d.afHp == null ? 3 : d.afHp) - 1; d.stun = Math.max(d.stun || 0, 2.5); sparks(x, d.y + 1, z, 10, 4);
+  if (d.afHp > 0) { emit(Part.smoke, d.x, d.y + 1.2, d.z, 0, 1.5, 0, 1.5, 0.8, 2.5, 0.15, 0.15, 0.15, 0.6, -0.3); return; }
+  d.afDead = true; if (!d.free) Crash.wreck(d, { x: d.x, z: d.z, vx: (d.free ? d.vx : d.dx * d.v) + ux * 7, vz: (d.free ? d.vz : d.dz * d.v) + uz * 7, w: (Math.random() - 0.5) * 4, imp: 12, hx: x, hz: z });
+  AF.blow(d.mesh, d.x, d.y, d.z, { d }); Wanted.crime('Blowing up a car', 2);
+};
+AF.copCarHit = function (u, x, z) {
+  u.hp -= 40; sparks(x, (u.y || 0) + 1, z, 10, 4); Wanted.crime('Shooting at police', 3);
+  if (u.hp > 0) return; u.mode = 'dead'; u.deadT = 0; for (const p of u.cops) Fight.release(p); u.cops.length = 0; Wanted.crime('Wrecked a patrol car', 3);
+  AF.blow(u.g, u.x, u.y || 0, u.z, { u }); UI.toast('Patrol car destroyed', 'info');
+};
+/* the blast: a fireball, smoke and debris; the car jumps, rolls (sometimes onto its roof) and burns, its paint charred black */
+AF.burning = [];
+AF.blow = function (mesh, x, y, z, ref) {
+  if (!AF.CHAR) AF.CHAR = new THREE.MeshStandardMaterial({ color: lc(0x1c1a19), roughness: 0.95, metalness: 0.1 });
+  if (mesh) mesh.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.material && !(o.material.transparent && o.material.blending === THREE.AdditiveBlending)) o.material = AF.CHAR; });
+  for (let i = 0; i < 70; i++) emit(Part.fire, x, y + 1, z, (Math.random() - 0.5) * 16, Math.random() * 12, (Math.random() - 0.5) * 16, 0.4 + Math.random() * 0.5, 2.6, 4.5, 1, 0.5 + Math.random() * 0.3, 0.15, 1, 2);
+  for (let i = 0; i < 40; i++) emit(Part.smoke, x, y + 1, z, (Math.random() - 0.5) * 8, 2 + Math.random() * 6, (Math.random() - 0.5) * 8, 3 + Math.random() * 2, 2.5, 6, 0.1, 0.09, 0.08, 0.85, -0.3);
+  sparks(x, y + 1, z, 30, 9); const dd = Math.hypot(x - Pl.x, z - Pl.z); Cam.shake = Math.max(Cam.shake, clamp(1.8 - dd / 50, 0, 1.8));
+  if (Snd.ok) { const t = Snd.ctx.currentTime, kk = clamp(1.3 - dd / 400, 0.1, 1); Snd.noiseHit(t, 1.4, 0.9 * kk, 0, 300, Snd.sfx); Snd.noiseHit(t + 0.04, 0.5, 0.5 * kk, 300, 4000, Snd.sfx); }
+  const flip = Math.random() < 0.45; AF.burning.push(Object.assign({ mesh, t: 0, hy: 0, vy: 6 + Math.random() * 3, roll: 0, rollT: flip ? Math.PI * (Math.random() < 0.5 ? -1 : 1) : (Math.random() - 0.5) * 0.5, lift: 0 }, ref));
+};
+AF.stepBurning = function (dt) {
+  for (const b of AF.burning) {
+    b.t += dt; const m = b.mesh; if (!m || !m.parent || b.t > 60) { b.done = true; continue; }
+    if (b.hy > 0 || b.vy > 0) { b.vy -= G * dt; b.hy = Math.max(0, b.hy + b.vy * dt); if (b.hy === 0) b.vy = b.vy < -3 ? -b.vy * 0.25 : 0; }
+    b.roll += (b.rollT - b.roll) * Math.min(1, dt * (b.hy > 0 ? 3 : 8)); const lift = (1 - Math.cos(b.roll)) * 0.72;
+    const base = b.setY != null && Math.abs(m.position.y - b.setY) < 1e-5 ? b.baseY : m.position.y; b.baseY = base; m.position.y = b.setY = base + b.hy + lift; m.rotation.z = b.roll;   /* (the traffic code may or may not have placed it again this frame) */
+    const px = m.position.x, py = m.position.y - lift * 0.5, pz = m.position.z;
+    if (b.t < 25 && Math.random() < dt * 30) emit(Part.fire, px + (Math.random() - 0.5) * 1.6, py + 0.9, pz + (Math.random() - 0.5) * 1.6, 0, 1.5 + Math.random(), 0, 0.5, 1.2, 1.8, 1, 0.45, 0.12, 0.9, -2);
+    if (b.t < 45 && Math.random() < dt * 16) emit(Part.smoke, px, py + 1.3, pz, (Math.random() - 0.5) * 0.6, 2, (Math.random() - 0.5) * 0.6, 3, 1, 3.5, 0.08, 0.08, 0.08, 0.6, -0.4);
+  }
+  AF.burning = AF.burning.filter((b) => !b.done);
 };
 
 /* ---------- the force field ---------- */
@@ -298,28 +399,25 @@ AF.restore = function (msg) {
 };
 /* its look: a blue bubble; it flickers when nearly gone, ripples where it's hit, grows back in when it rebuilds; wider and flatter in jet mode (to cover the wings) */
 AF.shieldLook = function (dt) {
-  const m = AF.grp && AF.grp.userData.afShield; if (!m || !AF.mat) return; m.visible = AF.shOn && !Foot.on;
+  const m = AF.grp && AF.grp.userData.afShield; if (!m || !AF.mat) return; m.visible = AF.shOn && !Foot.on && AF.hh < 0.5;
   const f = AF.sh / AFC.SH, U = AF.mat.uniforms, e = AF.k * AF.k * (3 - 2 * AF.k), gr = 0.35 + 0.65 * AF.grow;
   U.uCol.value.setRGB(0.22, 0.62, 1.0).lerp(_afC.setRGB(0.15, 0.35, 0.95), 1 - f);
   U.uA.value = (0.85 + (1 - f) * 0.2) * (f < 0.3 && Math.random() < 0.25 ? 0.35 : 1) * (0.5 + 0.5 * gr); U.uFlash.value = AF.flash; U.uT.value = App.time;
   m.position.set(0, 1.55 + e * 0.1, 0.15); m.scale.set(lerp(2.95, 4.2, e) * gr, lerp(2.45, 1.7, e) * gr, 3.75 * gr); void dt;
 };
 
-/* ---------- the HUD: a force field bar, and the prompt ---------- */
-AF.hudEl = null;
+/* ---------- the HUD: a force field bar just above the car's health bar (only for this car), and the prompt ---------- */
 AF.hud = function (on) {
-  on = on && App.mode === 'play' && save.set.hud !== false;
-  if (!on) { if (AF.hudEl) AF.hudEl.hidden = true; return; }
-  if (!AF.hudEl) { const el = AF.hudEl = document.createElement('div'); el.id = 'afHud'; el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:40;pointer-events:none;font:700 13px Rajdhani,sans-serif;letter-spacing:2px;color:#fff;text-align:center;text-shadow:0 1px 3px #000;width:220px';
-    el.innerHTML = '<div id="afHudT"></div><div style="height:8px;border-radius:4px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.35);overflow:hidden;margin-top:3px"><b id="afHudB" style="display:block;height:100%;width:100%"></b></div>'; (E.hud || document.body).appendChild(el); }
-  AF.hudEl.hidden = false; const f = AF.sh / AFC.SH, t = AF.shOn ? 'FORCE FIELD ' + Math.round(f * 100) + '%' : 'FORCE FIELD DOWN · ' + Math.ceil(AF.regenT) + ' s', col = !AF.shOn ? '#666' : f > 0.6 ? 'linear-gradient(90deg,#8a5cff,#5fd8ff)' : f > 0.3 ? '#ffa630' : '#ff3d33';
-  const T = document.getElementById('afHudT'), B = document.getElementById('afHudB'); const tt = (AF.fly ? (AF.mode === 'down' ? 'SETTING DOWN · ' : 'JET · ') : '') + t; if (T.textContent !== tt) T.textContent = tt;
-  const w = (AF.shOn ? Math.max(0, f) * 100 : (1 - AF.regenT / AFC.REGEN) * 100).toFixed(1) + '%'; if (B.style.width !== w) B.style.width = w; if (B.style.background !== col) B.style.background = col;
+  const M = document.getElementById('ffM'), B = document.getElementById('ffBar'); if (!M || !B) return;
+  if (!on) { if (!M.hidden) M.hidden = true; return; } if (M.hidden) M.hidden = false;
+  const f = AF.sh / AFC.SH, w = (AF.shOn ? clamp(f, 0, 1) * 100 : (1 - AF.regenT / AFC.REGEN) * 100).toFixed(0) + '%'; if (B.style.width !== w) B.style.width = w;
+  M.classList.toggle('down', !AF.shOn); M.classList.toggle('low', AF.shOn && f < 0.3);
+  const t = AF.shOn ? 'Force field ' + Math.round(f * 100) + '%' : 'Force field down · rebuilding in ' + Math.ceil(AF.regenT) + ' s · the car takes extra damage'; if (M.title !== t) M.title = t;
 };
 AF.prompt = function (pr) {
   if (!AF.mine() || !AF.free()) return false; let h = null; const T = TouchIn.on;
   if (AF.fly) h = AF.mode === 'down' ? '<em>JET</em> Setting down · X to keep flying' : AF.hintT > 0 ? '<em>JET</em> W thrust · S slow · A/D bank · Space climb · Z dive · Shift boost · B fires · X sets down' : '<em>JET</em> ' + Math.round(toUnit(AF.spd * 3.6)) + ' ' + unitName().toLowerCase() + ' · ' + Math.round(car.y - Math.max(terrainHeight(car.x, car.z), 0)) + ' m up · X sets down';
-  else if (AF.hintT > 0) h = '<em>ANOMALY</em> ' + (T ? '' : 'X takes off · ') + 'B or click fires the nose turret (drag the view to aim; it locks on)';
+  else if (AF.hintT > 0) h = AF.hy ? '<em>HYPERCAR</em> No force field or turret in this form · H changes back · X takes off' : '<em>ANOMALY</em> ' + (T ? '' : 'X takes off · H hypercar · ') + 'B or click fires the nose turret (drag the view to aim; it locks on)';
   else if (!AF.shOn) h = '<em>FORCE FIELD</em> Shattered · rebuilding in ' + Math.ceil(AF.regenT) + ' s, or drive into your garage';
   if (!h) return false; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
 };

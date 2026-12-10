@@ -1,6 +1,6 @@
 /* The Anomaly's jet mode, force field and nose turret: no wheels; X takes off (wings out, it rises), W thrust, A/D turn, Space climbs, Z dives, X sets down on land;
    the turret follows the aim and fires bolts with B; crashes crack the shield (not the car), enough of them shatter it into shards, it rebuilds after 30 s;
-   gunfire is taken by the shield too; flown into the ground, the shield takes it.
+   gunfire is taken by the shield too; flown into the ground, the shield takes it; once shattered the car takes more; the FF bar sits above the health bar.
    usage: node tests/anomfly.js ; env OUT=dir for pictures */
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const OUT = process.env.OUT || '';
@@ -20,11 +20,11 @@ const OUT = process.env.OUT || '';
   const a = await page.evaluate(() => { const g = window.__game; g.App.start(); window.requestAnimationFrame = () => 0; window.__now = performance.now(); window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 33; g.frame(window.__now); } }; g.App.tod = 13;
     g.applyCar('anomaly', true); const x = g.Air.s.cx - 300, z = g.Air.s.cz - 30; g.loadAround(x, z, 40); g.spawnAt(x, z, Math.PI / 2); g.Cam.view = 2; window.__run(20);
     let wheels = 0; for (const k in g.Wheels.sets) wheels += g.Wheels.sets[k].n; const sh = g.car.body ? null : null; void sh;
-    const P = g.AF.grp && g.AF.grp.userData.parts; return { cur: g.CUR.id, wheels, nw: !!g.CAR_BY_ID.anomaly.body.noWheels, parts: P ? ['tur', 'gun', 'wL', 'wR'].every((n) => P[n]) : false, shield: !!(g.AF.grp && g.AF.grp.userData.afShield), hud: !!document.getElementById('afHud') && !document.getElementById('afHud').hidden }; });
+    const P = g.AF.grp && g.AF.grp.userData.parts; return { cur: g.CUR.id, wheels, nw: !!g.CAR_BY_ID.anomaly.body.noWheels, parts: P ? ['tur', 'gun', 'wL', 'wR'].every((n) => P[n]) : false, shield: !!(g.AF.grp && g.AF.grp.userData.afShield), hud: (() => { const f = document.getElementById('ffM'), h = document.getElementById('hpM'); return !!f && !f.hidden && f.nextElementSibling === h; })() }; });
   console.log(JSON.stringify(a));
   ok(a.cur === 'anomaly' && a.nw && a.wheels === 0, 'The Anomaly has no wheels at all (0 drawn)');
   ok(a.parts, 'it has a nose turret and folding wings');
-  ok(a.shield && a.hud, 'it wears a force field, with a bar on the HUD');
+  ok(a.shield && a.hud, 'it wears a force field, with its bar just above the health bar');
   await shot('anom_car.jpg', side);
 
   const f = await page.evaluate(() => { const g = window.__game, c = g.car, gh0 = g.terrainHeight(c.x, c.z); g.key('KeyX', true); g.key('KeyX', false); window.__run(45);
@@ -67,10 +67,10 @@ const OUT = process.env.OUT || '';
   ok(s.gun === 100 && s.d2 > s.d1, 'gunfire is taken by the force field too');
   await shot('anom_cracked.jpg', side);
   const sh = await page.evaluate(() => { const g = window.__game, A = g.AF, c = g.car; let hits = 0; while (A.shOn && hits < 20) { c.cx = c.x + (Math.random() - 0.5) * 4; c.cz = c.z + (Math.random() - 0.5) * 6; A.absorb(c, 18); hits++; window.__run(4); }
-    const r = { hits, on: A.shOn, shards: A.shards.reduce((n, q) => n + q.list.length, 0), vis: A.grp.userData.afShield.visible }; window.__run(8); r.taken = A.absorb(c, 20); r.hp = Math.round(c.health); return r; });
+    const r = { hits, on: A.shOn, shards: A.shards.reduce((n, q) => n + q.list.length, 0), vis: A.grp.userData.afShield.visible }; window.__run(8); r.taken = A.absorb(c, 20); c.health = 100; window.__run(2); c.health -= 10; window.__run(2); r.hp = +c.health.toFixed(1); r.bar = document.getElementById('ffM').classList.contains('down'); return r; });
   console.log(JSON.stringify(sh));
   ok(!sh.on && sh.shards > 50 && !sh.vis, 'enough hits and it shatters into ' + sh.shards + ' shards (' + sh.hits + ' more hits)');
-  ok(!sh.taken, 'with it down, crashes hurt the car again');
+  ok(!sh.taken && sh.hp === 84 && sh.bar, 'with it down the car takes the hits, and more of them (a 10-point hit took ' + (100 - sh.hp) + '); the bar shows it down');
   await shot('anom_shatter.jpg', side);
   const rg = await page.evaluate(() => { const g = window.__game, A = g.AF; g.car.health = 100; window.__run(960); return { on: A.shOn, sh: A.sh, vis: A.grp.userData.afShield.visible }; });
   ok(rg.on && rg.sh === 100 && rg.vis, 'it rebuilds itself after 30 s');

@@ -22,13 +22,14 @@ const Crash = { bodies: [], np: 0, fxT: 0, hits: 0, last: 0, lastSev: 0 };
 function crashBody(i) { return Crash.bodies[i] || (Crash.bodies[i] = { cs: null, imp: 0, hx: 0, hz: 0 }); }
 /* mass-and-shape adapters: fill a body from a player/bot state or a traffic car */
 function crashLoadState(B, kind, o, c, P, circ) {
-  B.kind = kind; B.o = o; B.x = c.x; B.z = c.z; B.yaw = c.yaw; B.vx = c.vx; B.vz = c.vz; B.w = c.w; B.m = P.m; B.I = P.Iz; B.cs = circ; B.rad = Math.abs(circ[0][0]) + circ[0][1]; B.imp = 0; B.ip = 1; B.free = true;
+  B.kind = kind; B.o = o; B.x = c.x; B.y = c.y || 0; B.z = c.z; B.yaw = c.yaw; B.vx = c.vx; B.vz = c.vz; B.w = c.w; B.m = P.m; B.I = P.Iz; B.cs = circ; B.rad = Math.abs(circ[0][0]) + circ[0][1]; B.imp = 0; B.ip = 1; B.free = true;
 }
 function crashLoadDyn(B, d) {
-  B.kind = 'dyn'; B.o = d; B.x = d.x; B.z = d.z; B.yaw = d.yaw; B.vx = d.vx; B.vz = d.vz; B.w = d.free ? d.w : 0; B.m = d.mass || 1450; B.I = d.inertia || 2500; B.cs = DYN_CIRC; B.rad = 2.5; B.imp = 0; B.free = !!d.free; B.ip = d.free ? 1 : 0; B.v0x = d.vx; B.v0z = d.vz;
+  B.kind = 'dyn'; B.o = d; B.x = d.x; B.y = d.y || 0; B.z = d.z; B.yaw = d.yaw; B.vx = d.vx; B.vz = d.vz; B.w = d.free ? d.w : 0; B.m = d.mass || 1450; B.I = d.inertia || 2500; B.cs = DYN_CIRC; B.rad = 2.5; B.imp = 0; B.free = !!d.free; B.ip = d.free ? 1 : 0; B.v0x = d.vx; B.v0z = d.vz;
 }
 function crashPair(A, B, mu) {
   const dx = A.x - B.x, dz = A.z - B.z, rr = A.rad + B.rad; if (dx * dx + dz * dz > rr * rr) return;
+  if (Math.abs(A.y - B.y) > 2.0) return;   /* a car's hitbox is only as tall as a car: one flying (or jumping) over another doesn't touch it */
   const sA = Math.sin(A.yaw), cA = Math.cos(A.yaw), sB = Math.sin(B.yaw), cB = Math.cos(B.yaw), iA = 1 / A.m, iB = 1 / B.m;
   for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
     const ca = A.cs[a], cb = B.cs[b], pax = A.x + sA * ca[0], paz = A.z + cA * ca[0], pbx = B.x + sB * cb[0], pbz = B.z + cB * cb[0];
