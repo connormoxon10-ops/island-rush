@@ -208,6 +208,7 @@ AF.stepBolts = function (dt) {
 /* a bolt bursting: a violet flash and sparks. Anyone close is knocked off their feet (no blood: they go down like they'd been hit by a car, and get up
    again); a car it hits is damaged, and the third hit blows it up. It also sinks Fort Bastion's patrol boats and wears down its coastal guns. */
 AF.boom = function (x, y, z, water, B) {
+  AF.lastBoom = { x, y, z };
   const ux = B ? B.vx : 0, uz = B ? B.vz : 0, ul = Math.hypot(ux, uz) || 1;
   if (typeof Peds !== 'undefined') for (const p of Peds.list) if (AF_UP(p) && Math.hypot(p.x - x, p.z - z) < 2.6 && Math.abs(p.y + 1 - y) < 2.5) AF.knock(p, p.x - x + ux / ul * 1.5, p.z - z + uz / ul * 1.5);
   if (typeof Zom !== 'undefined' && Zom.on && Zom.list) for (const zz of Zom.list) if (zz.state !== 'dead' && Math.hypot(zz.x - x, zz.z - z) < 2.6) Zom.hitBy(zz, (zz.x - x) * 4 + ux * 0.03, (zz.z - z) * 4 + uz * 0.03, 120);
