@@ -169,7 +169,8 @@ UI.footPrompt = function () {
   if (Bld.near && !p && !Talk.on && !Ven.near && !Shop.near) parts.push((TouchIn.on ? '<em>ENTER</em> ' : '<em>E</em> Go into ') + esc(Bld.near.name) + ' · ' + esc(Bld.near.sub));
   if (VM.near && !p && !Talk.on) parts.push(TouchIn.on ? '<em>JOBS</em> ' + esc(VM.near.title) : '<em>E</em> ' + esc(VM.near.title) + ' · ' + esc(VM.near.sub));
   if (VM.armed && !Talk.on && !parts.length) parts.push('Job accepted: <em>' + esc(VM.armed.title) + '</em> · ' + (VMK[VM.armed.kind].veh === 'plane' ? 'board a plane (F)' : 'take a boat out (F)'));
-  if (Fly.near && !Talk.on) { const q = Fly.near.spec, own = Fly.owned(q.id), lab = own ? 'Fly the ' + q.name + ' · ' + q.role : 'Buy the ' + q.name + ' · ' + money(q.cost); parts.push(TouchIn.on ? '<em>' + (own ? 'FLY' : 'BUY') + '</em> ' + esc(lab.replace(/^(Fly|Buy) /, '')) : '<em>F</em> ' + esc(lab)); }
+  if (Fly.near && Fly.near.locked && !Talk.on) parts.push(Heli.label());   /* a Fort Bastion helicopter, still locked (08_basheli.js) */
+  else if (Fly.near && !Talk.on) { const q = Fly.near.spec, own = Fly.owned(q.id), lab = own ? 'Fly the ' + q.name + ' · ' + q.role : 'Buy the ' + q.name + ' · ' + money(q.cost); parts.push(TouchIn.on ? '<em>' + (own ? 'FLY' : 'BUY') + '</em> ' + esc(lab.replace(/^(Fly|Buy) /, '')) : '<em>F</em> ' + esc(lab)); }
   else if (Boat.near && !Talk.on) { const q = Boat.near.spec, own = Boat.owned(q.id), lab = own ? 'Take the ' + q.name + ' out · ' + q.role : 'Buy the ' + q.name + ' · ' + money(q.cost); parts.push(TouchIn.on ? '<em>' + (own ? 'BOAT' : 'BUY') + '</em> ' + esc(lab.replace(/^(Take|Buy) (the )?/, '')) : '<em>F</em> ' + esc(lab)); }
   else if (Foot.carNear && !Talk.on && !Jack.tgt) parts.push(TouchIn.on ? '<em>CAR</em> to get in' : '<em>F</em> Get in the ' + esc(CUR.name));
   else if (GAR.nearId && !Talk.on) { const nm = CAR_BY_ID[GAR.nearId].name; parts.push(TouchIn.on ? '<em>DRIVE</em> the ' + esc(nm) : '<em>F</em> Drive the ' + esc(nm)); }
@@ -196,6 +197,8 @@ UI.update = function (dt) {
   else if (!Fly.on && !Boat.on && Park.prompt(pr)) { /* the fun park's rides (08_park.js) */ }
   else if (!Fly.on && !Boat.on && Para.prompt(pr)) { /* skydiving (08_para.js) */ }
   else if (!Fly.on && !Boat.on && Surf.prompt(pr)) { /* Surf Club */ }
+  else if (Foot.on && Guards.prompt(pr)) { /* a takedown (08_basguard.js) */ }
+  else if (!Fly.on && !Boat.on && Tank.prompt(pr)) { /* Fort Bastion's tank (08_bastank.js) */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Dunes.prompt(pr)) { /* Dune Dash */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Gorge.prompt(pr)) { /* Gorge Trail */ }
   else if (Fly.on) { Fly.prompt(pr); Fly.hud(dt); }
@@ -502,6 +505,8 @@ function onKey(code) {
   if (Grap.key(code)) return;   /* the grappling hook (07_grap.js) */
   if (Para.key(code)) return;   /* skydiving, the drop zone (08_para.js) */
   if (Surf.key(code)) return;
+  if (Tank.key(code)) return;
+  if (Guards.key(code)) return;
   if (Dunes.key(code)) return;
   if (Gorge.key(code)) return;
   if (Ruin.playKey(code)) return;
@@ -511,6 +516,7 @@ function onKey(code) {
     case 'Escape': case 'KeyP': UI.openMenu('missions'); break;
     case 'KeyM': UI.openMenu('map'); break;
     case 'KeyC': UI.cycleView(); break;
+    case 'KeyN': if (Foot.on) { Foot.sneakT = !Foot.sneakT; UI.toast(Foot.sneakT ? 'Sneaking · N to stand up' : 'Standing', 'info'); } break;
     case 'Backquote': if (save.set.dev) Dev.hud = !Dev.hud; break;
     case 'KeyF': if (Race.on) { UI.toast('Finish the race or quit it first', 'info'); break; } if (Fly.on) Fly.exit(); else if (Boat.on) Boat.exit(); else if (Foot.on) { if (Jack.busy) break; if (Jack.tgt) Jack.begin(); else if (Fly.near) Fly.useNear(); else if (Boat.near) Boat.useNear(); else if (Foot.carNear) Foot.board(); else if (GAR.nearId) Home.drive(GAR.nearId); else UI.toast('Walk up to your car first', 'info'); } else Foot.exit(); break;
     case 'KeyG': if (!Fly.on && !Boat.on) Home.openEdit(); break;

@@ -282,7 +282,8 @@ function addTree(gbW, gbF, kind, vi, x, y, z, sc, rot, tint, sy, hue, ch) {
   if (Rex.s && Rex.clear(x, z, 4)) return;   /* or in the Paleo Lab's clearing */
   if (Dunes.s && Dunes.clearTree(x, z)) return;
   if (Gorge.s && Gorge.clearTree(x, z)) return;   /* the Gorge Trail, its walls and ravines */   /* open sand on the Dune Dash */   /* nothing grows up through the railway viaduct */
-  if (Rumble.s && Rumble.clearTree(x, z)) return;   /* the ramps, run-ups and smashables on Rumble Rock */   /* open sand on the Dune Dash */   /* nothing grows up through the railway viaduct */
+  if (Rumble.s && Rumble.clearTree(x, z)) return;
+  if (Bastion.s && Bastion.clearTree(x, z)) return;   /* Fort Bastion */   /* the ramps, run-ups and smashables on Rumble Rock */   /* open sand on the Dune Dash */   /* nothing grows up through the railway viaduct */
   if (y < 3.2 && y > -0.5 && kind !== 'palm') return;   /* the beaches stay open sand (palms may lean over them) */
   if (Heist.site && Heist.clearTree(x, z)) return;   /* the Gold Rush run-up and ramp stay clear */
   if (volcClear(x, z)) return;   /* bare ash on Mount Cinder */

@@ -133,7 +133,7 @@ Vit.bail = function (impact) {
 /* ---------- blacking out, and waking up in hospital ---------- */
 Vit.die = function (why) {
   if (Vit.dead) return; Vit.dead = true; Vit.deadT = 0; Vit.hp = 0; Vit.why = why || Vit.last || 'You blacked out';
-  Snd.fail(); UI.banner('WASTED', Vit.why); car.thr = 0; car.nit = false;
+  Snd.fail(); UI.banner(/^Knocked out/.test(Vit.why) ? 'KNOCKED OUT' : 'WASTED', Vit.why); car.thr = 0; car.nit = false;
   if (Mi && Mi.phase !== 'done') endMission(false, 'WASTED', [Vit.why], 0);
 };
 Vit.deadStep = function (dt) {

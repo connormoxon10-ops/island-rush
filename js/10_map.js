@@ -9,7 +9,7 @@ WorldMap.slice = function (ms) {
   const S = WorldMap.S, SX = WorldMap.SX, H = WorldMap.H, t0 = performance.now();
   while (WorldMap.row < S && performance.now() - t0 < ms) {
     const j = WorldMap.row++, z = WorldMap.Z0 + (j + 0.5) / S * WorldMap.D;
-    for (let i = 0; i < SX; i++) { const x = WorldMap.X0 + (i + 0.5) / SX * WorldMap.W; H[j * SX + i] = isleOf(x, z) === 2 ? (Math.abs(x - ISLE2.X) > ISLE2.C1 + 900 ? -24 : terrainHeight(x, z)) : (Math.abs(x) > 5400 && !(Rumble.s && Math.hypot(x - RUMBLE.X, z - RUMBLE.Z) < RUMBLE.R + 700) ? -24 : terrainHeight(x, z)); }
+    for (let i = 0; i < SX; i++) { const x = WorldMap.X0 + (i + 0.5) / SX * WorldMap.W; H[j * SX + i] = isleOf(x, z) === 2 ? (Math.abs(x - ISLE2.X) > ISLE2.C1 + 900 ? -24 : terrainHeight(x, z)) : (Math.abs(x) > 5400 && !(Rumble.s && Math.hypot(x - RUMBLE.X, z - RUMBLE.Z) < RUMBLE.R + 700) && !(Bastion.s && Math.hypot(x - BASTION.X, z - BASTION.Z) < BASTION.R + 700) ? -24 : terrainHeight(x, z)); }
   }
   if (WorldMap.row < S) return false;
   const im = WorldMap.g.createImageData(SX, S), d = im.data;
@@ -117,7 +117,7 @@ WorldMap.drawFull = function (cv) {
     const s = FM.toScreen(T.cx, T.cz), hs = T.half * FM.ppm; g.fillStyle = 'rgba(255,176,46,0.28)'; g.strokeStyle = '#ffb02e'; g.lineWidth = 1.5 * k; g.fillRect(s[0] - hs, s[1] - hs, hs * 2, hs * 2); g.strokeRect(s[0] - hs, s[1] - hs, hs * 2, hs * 2);
     g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 3.5 * k; g.strokeText(T.name.toUpperCase(), s[0], s[1] - hs - 10 * k); g.fillText(T.name.toUpperCase(), s[0], s[1] - hs - 10 * k);
   }
-  Heist.drawFull(g, k); Park.drawFull(g, k); Net.drawFull(g, k); Surf.drawFull(g, k); Dunes.drawFull(g, k); Gorge.drawFull(g, k); Air.drawFull(g, k); Track.drawFull(g, k); Ven.drawFull(g, k); Bld.drawFull(g, k); Col.drawFull(g, k); Dock.drawFull(g, k); Boat.drawFullIcons(g, k); VM.full(g, k);
+  Heist.drawFull(g, k); Park.drawFull(g, k); Net.drawFull(g, k); Surf.drawFull(g, k); Dunes.drawFull(g, k); Bastion.drawFull(g, k); Gorge.drawFull(g, k); Air.drawFull(g, k); Track.drawFull(g, k); Ven.drawFull(g, k); Bld.drawFull(g, k); Col.drawFull(g, k); Dock.drawFull(g, k); Boat.drawFullIcons(g, k); VM.full(g, k);
   if (GAR.ok) { const s = FM.toScreen(GAR.ox, GAR.oz - 15), u = k * 1.1; g.fillStyle = '#ffb02e'; g.strokeStyle = '#06090e'; g.lineWidth = 2.5 * k; g.beginPath(); g.moveTo(s[0] - 9 * u, s[1] + 7 * u); g.lineTo(s[0] - 9 * u, s[1] - 2 * u); g.lineTo(s[0], s[1] - 10 * u); g.lineTo(s[0] + 9 * u, s[1] - 2 * u); g.lineTo(s[0] + 9 * u, s[1] + 7 * u); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#06090e'; g.fillRect(s[0] - 4 * u, s[1] + 0.5 * u, 8 * u, 6.5 * u); if (FM.zoom > 1.8) { g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 3 * k; g.strokeText('HOME', s[0], s[1] + 19 * u); g.fillText('HOME', s[0], s[1] + 19 * u); } } Shop.drawMap(g, k);
   if (GPS.pts && Target.on) { g.strokeStyle = '#33d4ff'; g.lineWidth = 3 * k; g.beginPath(); GPS.pts.forEach((p, i) => { const s = FM.toScreen(p.x, p.z); if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); }); g.stroke(); }
   for (const mk of MView.markers) {

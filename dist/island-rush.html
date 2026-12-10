@@ -1285,7 +1285,8 @@ function terrainNoRoad(x, z) {
   if (Dock.s) h = Dock.flat(x, z, h);
   if (Park.s) h = Park.flat(x, z, h);
   if (Gorge.s) h = Gorge.shape(x, z, h);   /* the Gorge Trail and its ravines on Isla Solana (08_gorge.js) */
-  if (Rumble.s) h = Rumble.shape(x, z, h);   /* Rumble Rock, the off-road island (08_rumble.js) */
+  if (Rumble.s) h = Rumble.shape(x, z, h);
+  if (Bastion.s) h = Bastion.shape(x, z, h);   /* Fort Bastion's island (08_bastion.js) */   /* Rumble Rock, the off-road island (08_rumble.js) */
   return Dunes.s ? Dunes.shape(x, z, h) : h;   /* the Dune Dash dunes */
 }
 
@@ -1347,6 +1348,8 @@ function groundAt(x, z, o) {
   if (Dunes.s) Dunes.ground(x, z, o);
   if (Gorge.s) Gorge.ground(x, z, o);
   if (Rumble.s) Rumble.ground(x, z, o);
+  if (Bastion.s) Bastion.ground(x, z, o);
+  if (Tank.barge) Tank.ground(x, z, o);   /* the landing barge's deck (08_bastank.js) */
 }
 
 /* ---------------- roads ---------------- */
@@ -1480,7 +1483,7 @@ function genWorld() {
   Bridge.plan();   /* the Solana Gateway between them (07_bridge.js) */
   Park.pick(); Park.spur();   /* the Solana Fun Park and its road (08_park.js) */
   Rex.pick();   /* the Paleo Lab, and what got out of it (14_rex.js) */
-  Rumble.plan(); Rumble.spur();   /* Rumble Rock and the road to its mega ramp (08_rumble.js) */
+  Rumble.plan(); Rumble.spur(); Bastion.plan();   /* Rumble Rock and the road to its mega ramp (08_rumble.js) */
   buildHash();
   Gorge.plan(); if (Gorge.s) Gorge.spur();   /* the Gorge Trail round Isla Solana and its road (08_gorge.js) */
 }
@@ -2297,7 +2300,8 @@ function terrainColor(x, z, h, slope, dRoad, halfW, out, k) {
   volcTint(x, z, h, slope, _tc);   /* Mount Cinder: ash and lava rock */
   if (Dunes.s) { const ds = Dunes.sand(x, z); if (ds > 0) { _tc.lerp(cSa, ds * 0.96); const ck = Dunes.course(x, z); if (ck > 0) _tc.multiplyScalar(1 - 0.2 * ck * ds); } }   /* the Dune Dash: all sand, the course darker where it is packed */
   if (Gorge.s) Gorge.tint(x, z, h, slope, _tc);   /* the Gorge Trail: dirt, rock walls, ravine beds */
-  if (Rumble.s) Rumble.tint(x, z, h, slope, _tc);   /* Rumble Rock: mud, dirt and the mega ramps' packed run-ups */
+  if (Rumble.s) Rumble.tint(x, z, h, slope, _tc);
+  if (Bastion.s) Bastion.tint(x, z, h, slope, _tc);   /* Fort Bastion: tarmac, concrete, painted lines */   /* Rumble Rock: mud, dirt and the mega ramps' packed run-ups */
   if (h < 0) _tc.lerp(PAL.seabed, sstep(0, 6, -h) * 0.8);
   const vv = 1 + n3 * 0.09; _tc.r *= vv; _tc.g *= vv * (1 + n2 * 0.03); _tc.b *= vv;
   if (Air.s) { const aw = Air.grassW(x, z); if (aw > 0) { _tc.lerp(AIRGRASS, aw * 0.6); } }
@@ -2605,7 +2609,8 @@ function buildChunk(cx, cz) {
         const ri = pickRock(), nSat = rand() < 0.65 ? 1 + ((rand() * 3) | 0) : 0;
         const put = (px, pz, ss, vi, rt) => {
           if (Gorge.s && Gorge.clearTree(px, pz)) return;   /* no boulders on the Gorge Trail */
-          if (Rumble.s && Rumble.clearTree(px, pz)) return;   /* no boulders on Rumble Rock's ramps and run-ups */
+          if (Rumble.s && Rumble.clearTree(px, pz)) return;
+          if (Bastion.s && Bastion.clearTree(px, pz)) return;   /* no boulders on Rumble Rock's ramps and run-ups */
           _q.setFromEuler(_e.set((rand() - 0.5) * 0.5, rt, (rand() - 0.5) * 0.5)); _p3.set(px, hAt(px, pz) + ss * 0.1, pz); _s3.set(ss * (1 + rand() * 0.35), ss * (0.8 + rand() * 0.45), ss * (0.85 + rand() * 0.3)); _m4.compose(_p3, _q, _s3);
           const rcy = _p3.y, rsx = _s3.x, rsy = _s3.y, rsz = _s3.z, k = 0.8 + rand() * 0.4; _tcol.setRGB(k, k, k); const rkk = TREE.rock[vi]; gbP.geo(rkk.g, _m4, _tcol, 0);
           rockSolid(ch, rkk, px, pz, rcy - ss * 0.1, rcy, rsx, rsy, rsz);
@@ -2657,7 +2662,7 @@ function buildChunk(cx, cz) {
       const wm = new THREE.Mesh(wg, MAT.water); wm.renderOrder = 3; ch.group.add(wm);
     }
   }
-  ch.gbF = null; Timber.chunk(ch);   /* find each tree in the meshes it was baked into (07_timber.js) */
+  ch.gbF = null; Timber.chunk(ch); Bastion.chunk(ch);   /* find each tree in the meshes it was baked into (07_timber.js) */
   ch.group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
   ch.group.matrixAutoUpdate = false; ch.group.updateMatrix();
   Home.cols(ch); Air.cols(ch); Dock.cols(ch); Track.cols(ch); Ruin.chunk(ch); Bridge.cols(ch); if (Park.s && (Park.built || Park.clear(ch.x0 + CHUNK / 2, ch.z0 + CHUNK / 2, CHUNK))) { Park.build(); Park.cols(ch); }
@@ -3019,7 +3024,8 @@ function addTree(gbW, gbF, kind, vi, x, y, z, sc, rot, tint, sy, hue, ch) {
   if (Rex.s && Rex.clear(x, z, 4)) return;   /* or in the Paleo Lab's clearing */
   if (Dunes.s && Dunes.clearTree(x, z)) return;
   if (Gorge.s && Gorge.clearTree(x, z)) return;   /* the Gorge Trail, its walls and ravines */   /* open sand on the Dune Dash */   /* nothing grows up through the railway viaduct */
-  if (Rumble.s && Rumble.clearTree(x, z)) return;   /* the ramps, run-ups and smashables on Rumble Rock */   /* open sand on the Dune Dash */   /* nothing grows up through the railway viaduct */
+  if (Rumble.s && Rumble.clearTree(x, z)) return;
+  if (Bastion.s && Bastion.clearTree(x, z)) return;   /* Fort Bastion */   /* the ramps, run-ups and smashables on Rumble Rock */   /* open sand on the Dune Dash */   /* nothing grows up through the railway viaduct */
   if (y < 3.2 && y > -0.5 && kind !== 'palm') return;   /* the beaches stay open sand (palms may lean over them) */
   if (Heist.site && Heist.clearTree(x, z)) return;   /* the Gold Rush run-up and ramp stay clear */
   if (volcClear(x, z)) return;   /* bare ash on Mount Cinder */
@@ -4166,6 +4172,7 @@ function collideStatic(c, P, circ) {
     if (Track.s) Track.collide(c, px, pz, R, P);
     if (Gorge.s) Gorge.collide(c, px, pz, R, P);
     if (Rumble.s) Rumble.collide(c, px, pz, R, P);
+    if (Tank.barge) Tank.collide(c, px, pz, R, P);
     const ccx = Math.floor(px / CHUNK), ccz = Math.floor(pz / CHUNK);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const ch = Chunks.get(ccx + dx, ccz + dz); if (!ch) continue;
@@ -6987,7 +6994,8 @@ function huGlasses(lens) {
 const HU_HAT = {
   cap: { y: 0.125, z: -0.004, rx: -0.12, sx: 1.03, sy: 1.0, sz: 1.1, br: [0.078, 0.062], by: 0.168, bz: 0.104 }, beanie: { y: 0.11, z: 0, rx: -0.05, sx: 1.08, sy: 1.22, sz: 1.12 },
   hard: { y: 0.125, z: 0, rx: 0, sx: 1.06, sy: 1.08, sz: 1.12, br: [0.1, 0.09], by: 0.15, bz: 0.092 }, straw: { y: 0.135, z: 0, rx: 0, sx: 1.0, sy: 0.72, sz: 1.06, br: [0.24, 0.24], by: 0.158, bz: 0 },
-  cowboy: { y: 0.142, z: 0, rx: 0, sx: 0.98, sy: 0.88, sz: 1.04, br: [0.215, 0.2], by: 0.158, bz: 0.01 }, top: { y: 0.15, z: 0, rx: 0, sx: 0.9, sy: 1.5, sz: 0.95, br: [0.17, 0.17], by: 0.158, bz: 0 }
+  cowboy: { y: 0.142, z: 0, rx: 0, sx: 0.98, sy: 0.88, sz: 1.04, br: [0.215, 0.2], by: 0.158, bz: 0.01 }, top: { y: 0.15, z: 0, rx: 0, sx: 0.9, sy: 1.5, sz: 0.95, br: [0.17, 0.17], by: 0.158, bz: 0 },
+  helmet: { y: 0.122, z: -0.008, rx: -0.06, sx: 1.2, sy: 1.12, sz: 1.24, br: [0.088, 0.096], by: 0.118, bz: -0.004 }
 };
 function huHat(k) {
   const hs = HU_HAT[k] || HU_HAT.cap, key = 't' + k; if (HU.pieces[key]) return HU.pieces[key];
@@ -10674,7 +10682,7 @@ Fly.scan = function () {
   }
 };
 Fly.useNear = function () {
-  const P = Fly.near; if (!P) return;
+  const P = Fly.near; if (!P) return; if (P.locked) { UI.toast('It\'s locked down · hold E to break the lock', 'bad'); return; }
   if (!Fly.owned(P.id)) {
     if (save.money < P.spec.cost) { UI.toast('You need ' + money(P.spec.cost) + ' to buy the ' + P.spec.name, 'bad'); return; }
     save.money -= P.spec.cost; save.air.own[P.id] = true; writeSave(); Fly.tags(); UI.toast('Bought the ' + P.spec.name + ' · ' + money(P.spec.cost), 'good'); Snd.win();
@@ -11091,15 +11099,15 @@ function footNewPed() {
 }
 
 /* ---------- input ---------- */
-const _fi = { f: 0, r: 0, turn: 0, run: false, jump: false, lx: 0, ly: 0 };
+const _fi = { f: 0, r: 0, turn: 0, run: false, jump: false, lx: 0, ly: 0, crouch: false };
 function footInput() {
   const K = Keys, T = TouchIn, I = _fi;
   I.f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + T.gas - T.brk; I.r = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) + T.r - T.l; I.turn = (K.ArrowLeft ? 1 : 0) - (K.ArrowRight ? 1 : 0);
-  I.run = !!(K.ShiftLeft || K.ShiftRight) || !!T.nit; I.jump = !!K.Space || !!T.hand; I.lx = I.ly = 0;
+  I.run = !!(K.ShiftLeft || K.ShiftRight) || !!T.nit; I.jump = !!K.Space || !!T.hand; I.lx = I.ly = 0; I.crouch = !!(K.ControlLeft || K.ControlRight) || !!Foot.sneakT;
   let pads = null; try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (e) { pads = null; }
   if (pads) for (const p of pads) if (p && p.connected) {
     const dz = (v) => (Math.abs(v) > 0.15 ? v : 0), bv = (i) => (p.buttons[i] ? p.buttons[i].value || (p.buttons[i].pressed ? 1 : 0) : 0);
-    I.r += dz(p.axes[0]); I.f -= dz(p.axes[1]); I.lx = dz(p.axes[2] || 0); I.ly = dz(p.axes[3] || 0); I.jump = I.jump || bv(0) > 0.5; I.run = I.run || bv(1) > 0.5 || bv(5) > 0.5;
+    I.r += dz(p.axes[0]); I.f -= dz(p.axes[1]); I.lx = dz(p.axes[2] || 0); I.ly = dz(p.axes[3] || 0); I.jump = I.jump || bv(0) > 0.5; I.run = I.run || bv(1) > 0.5 || bv(5) > 0.5; I.crouch = I.crouch || bv(11) > 0.5;
     if (Pad.menu) break;   /* a panel or the phone is up: 11_pad.js has the buttons */
     const up = bv(12) > 0.5; if (up && !padPrev[12]) onKey('KeyF'); padPrev[12] = up;
     const pu = bv(2) > 0.5; if (pu && !padPrev[2]) Fight.punch(); padPrev[2] = pu;
@@ -11216,7 +11224,9 @@ Foot.knock = function (d, why) {
 Foot.step = function (dt) {
   const F = Foot, P = F.ped; if (!F.on) return;
   F.t += dt; F.hitCool -= dt; Fight.update(dt);
-  const frozen = Talk.on || GAR.edit || App.mode !== 'play' || Police.hold || Jack.busy || Vit.dead, I = frozen ? { f: 0, r: 0, turn: 0, run: false, jump: false, lx: 0, ly: 0 } : footInput();
+  const frozen = Talk.on || GAR.edit || App.mode !== 'play' || Police.hold || Jack.busy || Vit.dead, I = frozen ? { f: 0, r: 0, turn: 0, run: false, jump: false, lx: 0, ly: 0, crouch: F.ck > 0.5 } : footInput();
+  /* sneaking: Ctrl (or X) held crouches you down; slower, quieter and much harder for guards to spot (08_base.js) */
+  F.ck = (F.ck || 0) + (((I.crouch && !F.air && F.state === 'walk' && !Grap.on) ? 1 : 0) - (F.ck || 0)) * Math.min(1, dt * 9); F.sneak = F.ck > 0.5;
   if (!frozen) Vit.walk(I);   /* winded: no running; drunk: you wander */
   /* look */
   if (I.turn) F.yaw += I.turn * 2.2 * dt; if (I.lx) F.yaw -= I.lx * 2.6 * dt; if (I.ly) F.pitch = clamp(F.pitch - I.ly * 1.8 * dt, -1.35, 1.2);
@@ -11244,7 +11254,7 @@ Foot.step = function (dt) {
   /* walking */
   const s = Math.sin(F.yaw), c = Math.cos(F.yaw);
   let mx = s * I.f - c * I.r, mz = c * I.f + s * I.r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
-  const run = I.run && I.f > -0.2 && ml > 0.1, vmax = (run ? 5.6 * intRunK() : 2.4) * (I.f < -0.3 && !I.r ? 0.6 : 1);
+  const run = I.run && I.f > -0.2 && ml > 0.1 && !F.sneak, vmax = (run ? 5.6 * intRunK() : lerp(2.4, 1.35, F.ck || 0)) * (I.f < -0.3 && !I.r ? 0.6 : 1);
   /* velocity moves toward where you are steering at a steady rate (as in GDQuest's 3D platformer controller): quicker to brake and turn than to
      build speed, barely steerable in the air, and below a walking pace with nothing held you simply stop. A start, a stop or a cut takes a
      believable moment instead of snapping. The body faces where you are heading (Foot.sync) */
@@ -11263,7 +11273,7 @@ Foot.step = function (dt) {
   /* vertical */
   groundAt(F.x, F.z, _fg); const gh = F.supp > _fg.h ? F.supp : _fg.h, onRoad = _fg.road;
   if (!F.air) {
-    if (I.jump && !frozen && Vit.st >= VIT.jump) { Vit.st -= VIT.jump; F.vy = 4.7; F.air = true; Snd.foot(onRoad, 1.6, true); }
+    if (I.jump && !frozen && !F.sneak && Vit.st >= VIT.jump) { Vit.st -= VIT.jump; F.vy = 4.7; F.air = true; Snd.foot(onRoad, 1.6, true); }
     else if (gh < F.y - 0.5) { F.air = true; F.vy = 0; }
     else { F.y += (gh - F.y) * Math.min(1, dt * 18); }
   }
@@ -11284,7 +11294,7 @@ Foot.step = function (dt) {
   }
   Foot.sync(dt, sp);
   /* a footstep sounds as each foot lands in the gait (a contact every half cycle of the phase) */
-  if (F.state === 'walk') { const k = Math.floor(P.ph / Math.PI - 0.5); if (k !== F.stepK) { const was = F.stepK != null; F.stepK = k; if (was && !F.air && sp > 0.5) Snd.foot(onRoad, 0.85 + 0.4 * pedRunK(P.v), false, gh); } }
+  if (F.state === 'walk') { const k = Math.floor(P.ph / Math.PI - 0.5); if (k !== F.stepK) { const was = F.stepK != null; F.stepK = k; if (was && !F.air && sp > 0.5 && !F.sneak) Snd.foot(onRoad, 0.85 + 0.4 * pedRunK(P.v), false, gh); } }
 };
 /* keep the visible body (pedestrian-rig) in step with the walker */
 Foot.sync = function (dt, sp) {
@@ -11296,8 +11306,8 @@ Foot.sync = function (dt, sp) {
     else if (F.tp && Talk.on) F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 6);
     P.yaw = F.body; P.v += (sp - P.v) * Math.min(1, dt * 10);
     P.ph += TAU * P.v / pedCyc(P.v, P.app) * dt;
-    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.hook = Grap.on || Grap.fly ? Grap.armAim(P) : null; P.state = sp > 0.25 ? 'walk' : 'stand'; if (P.wave > 0) P.wave -= dt;
-  } else { P.yaw = F.body; P.state = F.state; P.jump = false; }
+    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.hook = Grap.on || Grap.fly ? Grap.armAim(P) : null; P.state = sp > 0.25 ? 'walk' : 'stand'; P.crouch = F.ck || 0; if (P.wave > 0) P.wave -= dt;
+  } else { P.yaw = F.body; P.state = F.state; P.jump = false; P.crouch = 0; }
   if (P.state === 'stand' && !P.wave) P.phone = false;
 };
 Foot.wave = function () { Foot.ped.wave = 2.2; };
@@ -11311,7 +11321,7 @@ Foot.camera = function (dt) {
   const sh = save.set.shake ? Cam.shake : 0, gp = F.ped, gv = gp ? gp.v : 0, rk = sm01(pedRunK(gv)), gD = pedCyc(Math.max(gv, 0.5), gp && gp.app) / ((gp && gp.app && gp.app.s) || 1);
   const phm = TAU * (lerp(0.62, pedRunFs(gD), rk) / 2 + 0.25), on = F.air || F.state !== 'walk' ? 0 : Math.min(1, gv / 1.2), gph = gp ? gp.ph : 0;
   const bob = on * lerp(0.018, -0.032, rk) * Math.cos(2 * (gph - phm)), sway = on * 0.015 * Math.cos(gph - phm);
-  const ps = F.ped; let eye = F.y + (F.state === 'walk' ? 1.64 : 0.5) - F.dip + bob;
+  const ps = F.ped; let eye = F.y + (F.state === 'walk' ? 1.64 - 0.62 * (F.ck || 0) : 0.5) - F.dip + bob;
   if (F.state === 'down' || F.state === 'rise') eye = F.y + 0.35 + (F.state === 'rise' ? Math.min(1.2, F.downT * 1.4) : 0);
   const talkLook = Talk.on && Talk.p ? Math.atan2(Talk.p.x - F.x, Talk.p.z - F.z) : null;
   if (talkLook !== null) { F.yaw += angDiff(F.yaw, talkLook) * Math.min(1, dt * 4); F.pitch += (0.02 - F.pitch) * Math.min(1, dt * 4); }
@@ -11323,7 +11333,7 @@ Foot.camera = function (dt) {
   } else {
     const tk = Talk.on && Talk.p; F.talkOff = (F.talkOff || 0) + ((tk ? 1 : 0) - (F.talkOff || 0)) * Math.min(1, dt * 3);
     if (tk) { F.tkx = (Talk.p.x - F.x) * 0.42; F.tkz = (Talk.p.z - F.z) * 0.42; }
-    const to = F.talkOff, vy = F.yaw + to * 0.95, tx = F.x + (F.tkx || 0) * to, ty = F.y + 1.45, tz = F.z + (F.tkz || 0) * to, cp = Math.cos(F.pitch), fx = Math.sin(vy) * cp, fy = Math.sin(F.pitch), fz = Math.cos(vy) * cp;
+    const to = F.talkOff, vy = F.yaw + to * 0.95, tx = F.x + (F.tkx || 0) * to, ty = F.y + 1.45 - 0.5 * (F.ck || 0), tz = F.z + (F.tkz || 0) * to, cp = Math.cos(F.pitch), fx = Math.sin(vy) * cp, fy = Math.sin(F.pitch), fz = Math.cos(vy) * cp;
     let want = Cam.dist * 0.55 - 0.9 * to, dmax = want;
     for (let t = 0.6; t <= want; t += 0.4) { const x = tx - fx * t, z = tz - fz * t; if (footBlockedAt(x, z) && Math.abs(terrainHeight(x, z) - F.y) < 3.5) { dmax = Math.max(0.5, t - 0.5); break; } }
     F.camD += (dmax - F.camD) * Math.min(1, dt * (dmax < F.camD ? 14 : 3));
@@ -12438,7 +12448,7 @@ function writePeds(time) {
   }
   if (av) pedPose(Foot.ped, time, dt, !Foot.tp, false);
   Beach.pose(time, dt);   /* the people on the beaches */
-  Zom.pose(time, dt);   /* and on a zombie night, the dead (14_zom.js) */
+  Zom.pose(time, dt); Guards.pose(time, dt);   /* and on a zombie night, the dead (14_zom.js) */
   for (const h of HU.live) if (h.seen !== HU.frame) { Human.dispose(h); h.dead = true; HU.live.delete(h); }   /* whoever was not drawn this frame has left */
 }
 /* one leg of the walk at phase f (0 = heel strike): the ankle is carried back along the ground through stance (so the foot is planted, not sliding), peels off heel first,
@@ -12568,8 +12578,13 @@ function pedPose(p, time, dt, hideHead, far) {
   /* a zombie: arms out, head lolling, lurching (14_zom.js) */
   if (p.zom) { const o = _zo; o.aL = aL; o.aR = aR; o.eL = eL; o.eR = eR; o.spread = spread; o.wrL = wrL; o.wrR = wrR; o.lean = lean; o.hroll = hroll; o.nod = nod; o.gyaw = gyaw; zomPose(p, time, sd, sp1, o);
     aL = o.aL; aR = o.aR; eL = o.eL; eR = o.eR; spread = o.spread; wrL = o.wrL; wrR = o.wrR; lean = o.lean; hroll = o.hroll; nod = o.nod; gyaw = o.gyaw; eyL = eyR = 0; if (p.kind === 'walker') { thR *= 0.55; toR -= 0.25; } }
+  /* a soldier's rifle (08_basguard.js): carried at the low ready, or up and aimed */
+  if (p.rifle && st !== 'down') { const k = clamp(p.aim || 0, 0, 1); aR = lerp(0.55, 1.3, k); eR = lerp(1.3, 0.75, k); eyR = lerp(-0.25, -0.35, k); aL = lerp(0.9, 1.45, k); eL = lerp(1.35, 0.3, k); eyL = lerp(0.75, 0.55, k); spread = lerp(0.1, 0.18, k); wrL = wrR = 0.2; }
   /* landing: the knees and hips give under the impact and straighten again */
   if (p.land > 0.01 && !p.jump) { const c = clamp(p.land * 3.2, 0, 0.75); thL += c * 0.55; thR += c * 0.55; bnL += c * 1.1; bnR += c * 1.1; lean += c * 0.35; if (yHipG > 0) yHipG -= c * 0.17; }
+  /* crouched, sneaking: hips and knees deeply bent, the body low and leaning forward, arms drawn in, head up to look ahead (07_foot.js) */
+  if (p.crouch > 0.01 && !p.jump) { const c = p.crouch; thL += c * 0.8; thR += c * 0.8; bnL += c * 1.45; bnR += c * 1.45; lean += c * 0.55; nod -= c * 0.4; toL -= c * 0.25; toR -= c * 0.25;
+    aL = lerp(aL, 0.45 + aL * 0.4, c); aR = lerp(aR, 0.45 + aR * 0.4, c); eL = lerp(eL, 1.25, c); eR = lerp(eR, 1.25, c); spread = lerp(spread, 0.16, c); if (yHipG > 0) yHipG -= c * 0.34; }
   if (p.wave > 0) { aR = 2.75; eR = 0.35 + 0.5 * Math.sin(time * 10); eyR = 0; spread = 0.2; }
   if (p.pn > 0) {
     /* punch: rest -> guard -> strike -> hold -> back; the other fist stays up, the torso twists into it */
@@ -15488,7 +15503,7 @@ Vit.bail = function (impact) {
 /* ---------- blacking out, and waking up in hospital ---------- */
 Vit.die = function (why) {
   if (Vit.dead) return; Vit.dead = true; Vit.deadT = 0; Vit.hp = 0; Vit.why = why || Vit.last || 'You blacked out';
-  Snd.fail(); UI.banner('WASTED', Vit.why); car.thr = 0; car.nit = false;
+  Snd.fail(); UI.banner(/^Knocked out/.test(Vit.why) ? 'KNOCKED OUT' : 'WASTED', Vit.why); car.thr = 0; car.nit = false;
   if (Mi && Mi.phase !== 'done') endMission(false, 'WASTED', [Vit.why], 0);
 };
 Vit.deadStep = function (dt) {
@@ -15854,6 +15869,1073 @@ Wreck.camera = function (P, dt) {
   if (Wreck.snap) { Wreck.snap = false; cp.set(wx, wy, wz); lp.set(lx, ly, lz); }
   cp.x += (wx - cp.x) * Math.min(1, dt * fast); cp.y += (wy - cp.y) * Math.min(1, dt * fast); cp.z += (wz - cp.z) * Math.min(1, dt * fast); lp.x += (lx - lp.x) * Math.min(1, dt * 6); lp.y += (ly - lp.y) * Math.min(1, dt * 6); lp.z += (lz - lp.z) * Math.min(1, dt * 6);
   camera.position.copy(cp); camera.lookAt(lp);
+};
+
+/* ---- js/08_basguard.js ---- */
+/* ================= FORT BASTION'S GUARDS =================
+   Soldiers in helmets, vests and camouflage, carrying rifles: some walk patrol routes round the base and the harbour, some stand their posts
+   (the gate, the headquarters, the motor pool, the helipads, the quay) and one watches from each fence tower.
+   They see in a cone in front of them, out to about 45 m by day (less at night unless a searchlight is on you), and they hear you close by
+   if you run. Buildings, containers and walls block their sight; the chain-link fence doesn't. Crouch (N, or hold Ctrl) and you are much
+   harder to see and silent; standing still in cover is safest.
+   Seen for long enough (the eye at the top of the screen fills), a guard raises the ALARM: everyone near runs to where you were seen and
+   opens fire when they have a line on you. There's no blood and nobody dies: their rounds knock you down, and when you've taken too many you
+   are KNOCKED OUT and wake up in hospital. If they lose you they search, then go back to their posts.
+   Sneak up behind a guard who hasn't seen you and press E: a takedown knocks him out for a couple of minutes. A guard who finds one of
+   his mates on the ground raises the alarm. */
+const BSG = { RANGE: 45, FOV: 1.05, FOV_ALERT: 1.9, HEAR_RUN: 14, HEAR_WALK: 5, SEE_T: 1.6, FIRE_R: 70, DMG: 7, DOWN_T: 140, LOSE_T: 14, SEARCH_T: 28 };
+const Guards = { list: [], built: false, alarm: 0, alarmT: 0, sus: 0, eye: null, near: null, sirenT: 0, shots: [], lastSeen: null, active: false };
+
+/* ---------- the roster: posts and patrol loops, in Fort Bastion's local metres ---------- */
+Guards.plan = function () {
+  const F = BASTION.FENCE, H = BASTION.H, A = BASTION.APRON, L = BS_L, G = [];
+  const post = (u, v, yaw, y) => G.push({ kind: 'post', u, v, yaw, y: y == null ? H : y });
+  const patrol = (pts, y) => G.push({ kind: 'patrol', pts, y: y == null ? H : y });
+  post(-F + 6, 13, -Math.PI / 2); post(-F + 6, -13, -Math.PI / 2);                          /* the gate */
+  post(L.hq[0] - 5, L.hq[1] + L.hq[3] / 2 + 3, 0); post(L.hq[0] + 5, L.hq[1] + L.hq[3] / 2 + 3, 0);   /* the HQ door */
+  post(L.shed[0] - 25, L.shed[1] + 20, 0.3); post(L.yard[0] + 30, L.yard[1] + 10, -1.2);        /* the motor pool */
+  for (const p of L.pads) post(p[0] + 14, p[1] - 8, -2.2);                                       /* the helipads */
+  post(BS_HB.u0 + 12, -20, -Math.PI / 2, A); post(BS_HB.u0 + 30, 30, -1.3, A);                    /* the quay */
+  for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * TAU; G.push({ kind: 'tower', u: Math.cos(a) * F, v: Math.sin(a) * F, yaw: Math.atan2(Math.cos(a), Math.sin(a)), y: H + 8.3 }); }
+  /* patrols */
+  patrol([[-260, 20], [-40, 20], [-40, 60], [-260, 60]]);                                     /* the motor pool road */
+  patrol([[-80, -70], [40, -70], [40, -125], [-80, -125]]);                                    /* round the HQ */
+  patrol([[60, -90], [120, -90], [120, -200], [60, -200]]);                                    /* the barracks */
+  patrol([[70, 10], [200, 10], [200, 70], [70, 70]]);                                          /* the pads */
+  patrol([[-170, 95], [-90, 95], [-90, 145], [-170, 145]]);                                    /* the tank yard */
+  patrol([[-220, -20], [-150, -20], [-150, -90], [-220, -90]]);                                /* the fuel farm */
+  const ring = []; for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; ring.push([Math.cos(a) * (F - 22), Math.sin(a) * (F - 22)]); } patrol(ring);
+  const ring2 = ring.slice().reverse().map((p) => [p[0] * 0.9, p[1] * 0.9]); patrol(ring2);
+  patrol([[BS_HB.u0 + 15, -60], [BS_HB.u0 + 15, 60], [BS_HB.u1 - 20, 60], [BS_HB.u1 - 20, -60]], A);   /* the harbour */
+  patrol([[-F - 10, 15], [BS_HB.u1 + 10, 15], [BS_HB.u1 + 10, -15], [-F - 10, -15]]);                /* the road down */
+  Guards.roster = G;
+};
+const BSG_CAMO = [0x5a6340, 0x4d5536, 0x6b6448].map(lc), BSG_SKIN = [0, 1, 2, 3, 4, 5];
+Guards.make = function (r, i) {
+  const rnd = mulberry32(900 + i * 17), skin = PSKIN[BSG_SKIN[Math.floor(rnd() * 6)]], top = BSG_CAMO[Math.floor(rnd() * 3)], fem = rnd() < 0.15;
+  const app = { s: 0.97 + rnd() * 0.08, hs: 1, skin, hair: PHAIR[Math.floor(rnd() * 3)], shirt: top, pants: BSG_CAMO[1], shoe: PSHOE[0], sleeve: true, bag: false, bagc: PSHOE[0], kid: false, stout: 1.0 + rnd() * 0.08,
+    hat: { k: 'helmet', c: lc(0x4a5233) }, glasses: false, glassC: null, shorts: false, fem, hst: fem ? 'pony' : 'short', beard: !fem && rnd() < 0.25, old: false, skirt: 0, tights: false, coat: false };
+  const X = BASTION.X, Z = BASTION.Z, p0 = r.kind === 'patrol' ? r.pts[0] : [r.u, r.v];
+  return { r, app, x: X + p0[0], z: Z + p0[1], y: r.y, yaw: r.yaw || 0, v: 0, ph: rnd() * TAU, state: 'stand', seed: 50 + i * 3.1, tilt: 0, t: 0, vx: 0, vz: 0, vy: 0, spin: 0, phone: false, air: false, lieT: 0, wave: 0, jump: false,
+    rifle: 1, aim: 0, mode: r.kind === 'patrol' ? 'patrol' : 'post', wi: 1, see: 0, downT: 0, fireT: 1 + rnd(), burst: 0, lookT: 0, lookA: 0, id: i, gy: r.y, home: { x: X + p0[0], z: Z + p0[1], yaw: r.yaw || 0 } };
+};
+Guards.build = function () { if (Guards.built || !Bastion.s) return; Guards.built = true; Guards.plan(); Guards.list = Guards.roster.map((r, i) => Guards.make(r, i)); Guards.hud(); };
+/* the eye: how close you are to being seen */
+Guards.hud = function () {
+  const d = document.createElement('div'); d.id = 'bsEye'; d.style.cssText = 'position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:30;pointer-events:none;font:700 14px Rajdhani,sans-serif;color:#fff;text-shadow:0 1px 3px #000;display:none;text-align:center';
+  d.innerHTML = '<div class="t">👁</div><div style="width:120px;height:7px;background:rgba(0,0,0,.55);border-radius:4px;overflow:hidden;margin-top:2px"><div class="b" style="height:100%;width:0;background:#ffd23a"></div></div>';
+  document.body.appendChild(d); Guards.eye = d;
+};
+
+/* ---------- seeing ---------- */
+/* is the straight line from (ax, ay, az) to (bx, by, bz) blocked by a building, a container or a wall? (2D slab test against Fort Bastion's boxes) */
+Guards.blocked = function (ax, ay, az, bx, by, bz) {
+  const dx = bx - ax, dz = bz - az, lo = Math.min(ay, by);
+  for (const B of Bastion.boxes) {
+    if (B.see || B[4] < lo + 0.3) continue; if (Math.max(ax, bx) < B[0] || Math.min(ax, bx) > B[2] || Math.max(az, bz) < B[1] || Math.min(az, bz) > B[3]) continue;
+    let t0 = 0, t1 = 1; const sl = (p, d, mn, mx) => { if (Math.abs(d) < 1e-9) return p >= mn && p <= mx; let a = (mn - p) / d, b = (mx - p) / d; if (a > b) { const t = a; a = b; b = t; } t0 = Math.max(t0, a); t1 = Math.min(t1, b); return t0 <= t1; };
+    if (sl(ax, dx, B[0], B[2]) && sl(az, dz, B[1], B[3]) && t1 > 0.02 && t0 < 0.98) { const yy = lerp(ay, by, (t0 + t1) / 2); if (B[4] > yy && B[5] < yy) return true; }
+  }
+  return false;
+};
+/* where the player is and what they are in */
+Guards.target = function () {
+  if (Foot.on) return { x: Foot.x, y: Foot.y + (Foot.sneak ? 0.75 : 1.3), z: Foot.z, k: 'foot', sneak: !!Foot.sneak, run: Foot.speed > 3.5, v: Foot.speed };
+  if (Fly.on && Fly.p) return { x: Fly.p.x, y: Fly.p.y, z: Fly.p.z, k: 'air', sneak: false, run: true, v: Fly.p.speed || 0 };
+  if (Para.on && Para.p) return { x: Para.p.x, y: Para.p.y, z: Para.p.z, k: 'para', sneak: false, run: false, v: 0 };
+  return { x: car.x, y: car.y + 1.4, z: car.z, k: 'car', sneak: false, run: true, v: Math.abs(car.speed) };
+};
+/* how much guard g sees of the player this frame: 0 (not at all) to about 2 (in plain sight, close) */
+Guards.sight = function (g, T, night) {
+  const dx = T.x - g.x, dz = T.z - g.z, d = Math.hypot(dx, dz), ey = g.y + (g.r.kind === 'tower' ? 1.9 : 1.6); if (d > 130) return 0;
+  const lit = Bastion.lights.some((Lt) => Lt.mesh && Lt.mesh.visible && Math.abs(angDiff(Lt.mesh.rotation.y, Math.atan2(T.x - BASTION.X - Lt.u, T.z - BASTION.Z - Lt.v))) < 0.12);
+  let range = BSG.RANGE * (night && !lit ? 0.55 : 1) * (T.sneak ? 0.5 : T.run ? 1.25 : 1) * (g.mode === 'alert' || g.mode === 'search' ? 1.5 : 1) * (T.k === 'car' || T.k === 'air' ? 2.2 : 1) * (g.r.kind === 'tower' ? 1.3 : 1);
+  if (T.k === 'foot' && T.v < 0.3) range *= 0.8;
+  const fov = g.mode === 'alert' ? BSG.FOV_ALERT : BSG.FOV, rel = Math.abs(angDiff(g.yaw + (g.lookA || 0), Math.atan2(dx, dz)));
+  let s = 0;
+  if (d < range && rel < fov && !Guards.blocked(g.x, ey, g.z, T.x, T.y, T.z)) s = clamp(1.6 * (1 - d / range) + 0.35, 0, 2) * (rel < fov * 0.5 ? 1 : 0.6);
+  const hear = T.k === 'foot' ? (T.sneak ? 0 : T.run ? BSG.HEAR_RUN : BSG.HEAR_WALK * (T.v > 0.3 ? 1 : 0)) : T.k === 'car' ? 40 : 0;
+  if (d < hear) s = Math.max(s, 0.6);
+  return s;
+};
+
+/* ---------- every frame ---------- */
+Guards.update = function (dt) {
+  if (!Bastion.s) return; const d0 = Math.hypot(Pl.x - BASTION.X, Pl.z - BASTION.Z);
+  if (d0 < BASTION.R + 1500 && !Guards.built) Guards.build();
+  if (!Guards.built) return;
+  Guards.active = d0 < BASTION.R + 300 && App.mode === 'play' && !Vit.dead;
+  if (d0 > BASTION.R + 2500 && (Guards.alarm > 0 || Guards.list.some((g) => g.mode !== 'patrol' && g.mode !== 'post'))) Guards.reset();
+  if (!Guards.active) { Guards.eye.style.display = 'none'; return; }
+  const T = Guards.target(), night = (App.tod || 12) < 6.5 || (App.tod || 12) > 19.5; let worst = 0, near = null, nd = 1e9;
+  for (const g of Guards.list) {
+    g.t += dt;
+    if (g.mode === 'down') { g.downT -= dt; g.state = 'down'; g.v = 0; if (g.downT <= 0) { g.mode = 'search'; g.searchT = BSG.SEARCH_T; g.state = 'stand'; g.tilt = 0; g.lieT = 0; } continue; }
+    /* sight and suspicion */
+    const s = Guards.sight(g, T, night);
+    if (s > 0) { g.see = Math.min(1.2, g.see + s * dt / BSG.SEE_T); g.lastT = 0; g.last = { x: T.x, z: T.z }; } else { g.see = Math.max(0, g.see - dt * 0.18); g.lastT = (g.lastT || 0) + dt; }
+    if (g.see >= 1 && g.mode !== 'alert') Guards.raise(g, T);
+    if (g.mode !== 'alert') worst = Math.max(worst, g.see);
+    /* a mate on the ground */
+    if (g.mode === 'patrol' || g.mode === 'post') for (const o of Guards.list) if (o !== g && o.mode === 'down' && !o.found && Math.hypot(o.x - g.x, o.z - g.z) < 18 && !Guards.blocked(g.x, g.y + 1.6, g.z, o.x, o.y + 0.3, o.z)) { o.found = true; UI.toast('A guard found his mate on the ground', 'bad'); Guards.raise(g, { x: o.x, z: o.z }); break; }
+    Guards.think(g, T, s, dt);
+    /* the takedown: from behind, close, unseen */
+    if (Foot.on && g.mode !== 'alert' && g.r.kind !== 'tower') { const dx = Foot.x - g.x, dz = Foot.z - g.z, dd = Math.hypot(dx, dz); if (dd < 1.9 && Math.abs(angDiff(g.yaw, Math.atan2(dx, dz))) > 1.9 && Math.abs(Foot.y - g.y) < 1 && dd < nd) { nd = dd; near = g; } }
+  }
+  Guards.near = near;
+  /* the alarm: everyone alerted shares the last sighting; it dies down when nobody has seen you for a while */
+  const alerted = Guards.list.filter((g) => g.mode === 'alert'); Guards.alarm = alerted.length ? 1 : Math.max(0, Guards.alarm - dt * 0.1);
+  if (alerted.length) { const fresh = alerted.reduce((a, g) => (g.lastT < a.lastT ? g : a), alerted[0]); if (fresh.lastT < 1) Guards.lastSeen = fresh.last; }
+  if (Guards.alarm > 0.5) { Guards.sirenT -= dt; if (Guards.sirenT <= 0 && Snd.ok) { Guards.sirenT = 1.6; const t = Snd.ctx.currentTime; Snd.tone(t, 520, 0.8, 'sawtooth', 0.05, 1800, 0.05, Snd.sfx); Snd.tone(t + 0.8, 760, 0.8, 'sawtooth', 0.05, 1800, 0.05, Snd.sfx); } }
+  /* the eye on the HUD */
+  const e = Guards.eye; Guards.sus = worst;
+  if (worst > 0.02 || Guards.alarm > 0.5) { e.style.display = 'block'; const al = Guards.alarm > 0.5, b = e.querySelector('.b'); b.style.width = (al ? 100 : Math.round(worst * 100)) + '%'; b.style.background = al ? '#ff3b2e' : worst > 0.6 ? '#ff9a2a' : '#ffd23a'; e.querySelector('.t').textContent = al ? '🚨 ALARM · they are shooting' : worst > 0.6 ? '👁 They\'ve nearly seen you' : '👁 Someone is looking'; }
+  else e.style.display = 'none';
+  Guards.tracers(dt);
+};
+Guards.raise = function (g, T) {
+  const fresh = Guards.alarm < 0.5; g.mode = 'alert'; g.see = 1; g.last = { x: T.x, z: T.z }; g.lastT = 0; g.fireT = 0.6 + Math.random() * 0.5;
+  for (const o of Guards.list) if (o !== g && o.mode !== 'down' && Math.hypot(o.x - g.x, o.z - g.z) < 220) { o.mode = 'alert'; o.last = { x: T.x, z: T.z }; o.lastT = 0.5; o.fireT = 1 + Math.random(); }
+  if (fresh) { UI.banner('The guards are onto you · get out of sight', 'SPOTTED!'); if (Snd.ok) Snd.beep(1200, 0.2); }
+};
+Guards.reset = function () {
+  Guards.alarm = 0; Guards.lastSeen = null;
+  for (const g of Guards.list) { g.mode = g.r.kind === 'patrol' ? 'patrol' : 'post'; g.see = 0; g.x = g.home.x; g.z = g.home.z; g.yaw = g.home.yaw; g.aim = 0; g.state = 'stand'; g.found = false; g.downT = 0; g.wi = 1; g.tilt = 0; }
+};
+/* moving and acting */
+Guards.think = function (g, T, s, dt) {
+  const X = BASTION.X, Z = BASTION.Z; let tx = null, tz = null, run = false;
+  if (g.mode === 'patrol') { const P = g.r.pts[g.wi % g.r.pts.length]; tx = X + P[0]; tz = Z + P[1]; if (Math.hypot(tx - g.x, tz - g.z) < 1.5) { g.wi++; g.pause = 1.5 + Math.random() * 2; } }
+  else if (g.mode === 'post') { g.lookT -= dt; if (g.lookT <= 0) { g.lookT = 3 + Math.random() * 4; g.lookTo = (Math.random() - 0.5) * 1.6; } g.lookA = (g.lookA || 0) + ((g.lookTo || 0) - (g.lookA || 0)) * Math.min(1, dt * 1.5); if (Math.hypot(g.home.x - g.x, g.home.z - g.z) > 1.5) { tx = g.home.x; tz = g.home.z; } else g.yaw += angDiff(g.yaw, g.home.yaw) * Math.min(1, dt * 2); }
+  else if (g.mode === 'search') { g.searchT -= dt; if (g.searchT <= 0) { g.mode = g.r.kind === 'patrol' ? 'patrol' : 'post'; } else if (g.last && Math.hypot(g.last.x - g.x, g.last.z - g.z) > 3) { tx = g.last.x; tz = g.last.z; } else { g.lookA = Math.sin(g.t * 1.3) * 1.2; } }
+  else if (g.mode === 'alert') {
+    const L = g.lastT < 0.5 ? g.last : Guards.lastSeen || g.last, dd = L ? Math.hypot(L.x - g.x, L.z - g.z) : 0, sees = s > 0.25 && T.k !== 'para';
+    if (g.lastT > BSG.LOSE_T) { g.mode = 'search'; g.searchT = BSG.SEARCH_T; g.aim = 0; }
+    else if (sees && dd < BSG.FIRE_R) { g.yaw += angDiff(g.yaw, Math.atan2(T.x - g.x, T.z - g.z)) * Math.min(1, dt * 8); g.aim = Math.min(1, g.aim + dt * 4); Guards.fire(g, T, dt); }
+    else if (L && dd > 6) { tx = L.x; tz = L.z; run = true; g.aim = Math.max(0, g.aim - dt * 2); }
+  }
+  if (g.r.kind === 'tower') { tx = null; if (g.mode !== 'alert') { g.lookA = Math.sin(g.t * 0.4 + g.id) * 1.3; } }
+  if (g.pause > 0) { g.pause -= dt; tx = null; }
+  if (tx != null) {
+    const dx = tx - g.x, dz = tz - g.z, d = Math.hypot(dx, dz), sp = run ? 4.6 : 1.45, want = Math.atan2(dx, dz);
+    g.yaw += angDiff(g.yaw, want) * Math.min(1, dt * 5); const go = Math.min(sp, d / Math.max(dt, 1e-3)) * Math.max(0, Math.cos(angDiff(g.yaw, want)));
+    let nx = g.x + Math.sin(g.yaw) * go * dt, nz = g.z + Math.cos(g.yaw) * go * dt;
+    if (footBlockedAt(nx, nz)) { const side = g.id % 2 ? 1 : -1; nx = g.x + Math.sin(g.yaw + side * 1.2) * go * dt; nz = g.z + Math.cos(g.yaw + side * 1.2) * go * dt; if (footBlockedAt(nx, nz)) { nx = g.x; nz = g.z; if (g.mode === 'patrol') g.wi++; } }
+    g.x = nx; g.z = nz; g.v += (go - g.v) * Math.min(1, dt * 8); g.state = g.v > 0.25 ? 'walk' : 'stand';
+  } else { g.v *= Math.max(0, 1 - dt * 8); g.state = 'stand'; }
+  if (g.r.kind !== 'tower') { groundAt(g.x, g.z, _bgG); g.y += (_bgG.h - g.y) * Math.min(1, dt * 12); }
+  g.ph += TAU * g.v / pedCyc(Math.max(g.v, 0.3), g.app) * dt;
+};
+const _bgG = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
+/* shooting: short bursts; the closer and slower you are, the more of them hit. Nobody bleeds: hits knock you about and wear you down */
+Guards.fire = function (g, T, dt) {
+  g.fireT -= dt; if (g.fireT > 0) return;
+  if (g.burst <= 0) g.burst = 3 + Math.floor(Math.random() * 3);
+  g.burst--; g.fireT = g.burst > 0 ? 0.11 : 0.7 + Math.random() * 0.8;
+  const d = Math.hypot(T.x - g.x, T.z - g.z), mz = g.y + 1.45, s = Math.sin(g.yaw), c = Math.cos(g.yaw), mx = g.x + s * 0.75 + c * 0.12, mzz = g.z + c * 0.75 - s * 0.12;
+  const pHit = clamp(0.55 - d / 140 - (T.sneak ? 0.15 : 0) - Math.min(0.25, T.v * 0.03), 0.06, 0.55) * (T.k === 'car' ? 1.6 : 1) * (T.k === 'air' ? 0.8 : 1), hit = Math.random() < pHit;
+  const miss = hit ? 0.2 : 1.2 + d * 0.04, ex = T.x + (Math.random() - 0.5) * miss * 2, ey = T.y + (Math.random() - 0.5) * miss, ez = T.z + (Math.random() - 0.5) * miss * 2;
+  Guards.shots.push({ a: [mx, mz, mzz], b: [ex, ey, ez], t: 0.05 });
+  emit(Part.fire, mx, mz, mzz, 0, 0, 0, 0.06, 0.5, 1.5, 1, 0.8, 0.4, 1, 0);
+  if (Snd.ok && Math.hypot(g.x - Pl.x, g.z - Pl.z) < 160) { const t = Snd.ctx.currentTime, k = clamp(1 - d / 160, 0.15, 1); Snd.noiseHit(t, 0.07, 0.35 * k, 400, 5000, Snd.sfx); Snd.noiseHit(t, 0.25, 0.12 * k, 60, 600, Snd.sfx); }
+  if (hit) Guards.hitPlayer(T, BSG.DMG); else emit(Part.smoke, ex, Math.max(ey - 1, terrainHeight(ex, ez) + 0.1), ez, 0, 1, 0, 0.6, 0.3, 0.8, 0.5, 0.45, 0.38, 0.6, 0.2);
+};
+Guards.hitPlayer = function (T, dmg) {
+  if (T.k === 'foot') { Vit.hurt(dmg, 'Knocked out by Fort Bastion\'s guards'); Cam.shake = Math.max(Cam.shake, 0.4); }
+  else if (T.k === 'car') { if (Tank.mine()) Tank.hit(dmg * 0.15, 'rifle'); else { car.health -= dmg * 0.5; if (car.health <= 0) { car.wrecked = 3; Vit.hurt(100, 'Knocked out by Fort Bastion\'s guards'); } } }
+  else if (T.k === 'air' && Fly.p) { Fly.p.bdmg = (Fly.p.bdmg || 0) + dmg * 0.25; if (Fly.p.bdmg > 100) Fly.crash('Shot down by Fort Bastion\'s guards', false); }
+  if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.05, 0.4, 2000, 8000, Snd.sfx);
+};
+/* tracer streaks */
+const _bgLM = new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.85 });
+Guards.tracers = function (dt) {
+  if (!Guards.line) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(64 * 6), 3)); Guards.line = new THREE.LineSegments(g, _bgLM); Guards.line.frustumCulled = false; scene.add(Guards.line); }
+  const A = Guards.line.geometry.attributes.position.array; let n = 0;
+  for (const s of Guards.shots) { s.t -= dt; if (s.t <= 0 || n >= 64) continue; const k = 0.35 + Math.random() * 0.3; for (let i = 0; i < 3; i++) { A[n * 6 + i] = lerp(s.a[i], s.b[i], k - 0.3); A[n * 6 + 3 + i] = lerp(s.a[i], s.b[i], Math.min(1, k + 0.3)); } n++; }
+  Guards.shots = Guards.shots.filter((s) => s.t > 0); Guards.line.geometry.setDrawRange(0, n * 2); Guards.line.geometry.attributes.position.needsUpdate = true; Guards.line.visible = n > 0;
+};
+/* E: a takedown */
+Guards.key = function (code) {
+  if ((code === 'KeyE' || code === 'Enter') && Guards.near && Foot.on) { Guards.takedown(Guards.near); return true; }
+  return false;
+};
+Guards.takedown = function (g) {
+  g.mode = 'down'; g.downT = BSG.DOWN_T; g.state = 'down'; g.found = false; g.vx = Math.sin(Foot.yaw) * 1.5; g.vz = Math.cos(Foot.yaw) * 1.5; g.vy = 1; g.see = 0; g.aim = 0; Guards.near = null;
+  Fight.punch && Fight.punch(); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.12, 0.5, 100, 1200, Snd.sfx); UI.toast('Takedown · he\'ll be out for a couple of minutes', 'good');
+};
+Guards.prompt = function (pr) {
+  if (!Guards.near || !Foot.on) return false; const h = (TouchIn.on ? '<em>TAP</em> ' : '<em>E</em> ') + 'Takedown · knock the guard out quietly';
+  if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
+};
+
+/* ---------- drawing: posed with the pedestrians (writePeds), with a helmet, a vest and a rifle ---------- */
+Guards.pose = function (time, dt) {
+  if (!Guards.built) return; const cx = camera.position.x, cz = camera.position.z;
+  for (const g of Guards.list) {
+    const d2 = (g.x - cx) ** 2 + (g.z - cz) ** 2; if (d2 > 170 * 170) { if (g.hu) g.hu.seen = HU.frame; continue; }
+    if (g.mode === 'down') { if (!g.hu || !g.hu.rag) g.air = false; g.state = 'down'; pedPose(g, time, dt, false, d2 > 780); if (g.hu && g.hu.rag) g.hu.rag.gy = g.y - 0.02; }
+    else pedPose(g, time, dt, false, d2 > 780);
+    if (g.hu && g.kitOn !== g.hu) Guards.kit(g);
+    if (g.gun) { const k = g.aim; g.gun.position.set(lerp(0.06, 0.12, k), lerp(-0.12, 0.2, k), lerp(0.24, 0.3, k)); g.gun.rotation.set(lerp(-0.9, -0.08, k), lerp(0.55, 0.05, k), lerp(-0.4, 0, k)); g.gun.visible = g.mode !== 'down'; }
+  }
+};
+let _bgKit = null;
+Guards.kit = function (g) {
+  if (!_bgKit) {
+    const OL = lc(0x3d4529), OLD = lc(0x2c3220), BLK = lc(0x15161a), GM = lc(0x2a2c30), BOX = ni(new THREE.BoxGeometry(1, 1, 1)), CY = ni(new THREE.CylinderGeometry(1, 1, 1, 8)), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
+    const v = new GB(0, 0, false), put = (gb, g2, x, y, z, w, h, d, c, rx) => { M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx || 0, 0, 0)), S.set(w, h, d)); gb.geo(g2, M, c, 0); };
+    /* the plate carrier: front and back plates, side straps, magazine pouches, a radio */
+    put(v, BOX, 0, -0.06, 0.03, 0.34, 0.36, 0.27, OL); for (let i = 0; i < 3; i++) put(v, BOX, -0.09 + i * 0.09, -0.16, 0.175, 0.075, 0.12, 0.05, OLD); put(v, BOX, 0.13, 0.04, -0.12, 0.07, 0.14, 0.05, BLK); put(v, CY, 0.13, 0.16, -0.12, 0.006, 0.18, 0.006, BLK);
+    put(v, BOX, 0, 0.12, 0.155, 0.22, 0.06, 0.02, OLD);
+    /* the rifle: stock, receiver, magazine, handguard, barrel, sight */
+    const r = new GB(0, 0, false); put(r, BOX, 0, 0, -0.2, 0.05, 0.11, 0.22, GM); put(r, BOX, 0, 0.01, 0.05, 0.055, 0.08, 0.3, BLK); put(r, BOX, 0, -0.09, 0.08, 0.04, 0.14, 0.06, GM, 0.25); put(r, BOX, 0, -0.06, -0.02, 0.035, 0.1, 0.04, BLK, -0.3);
+    put(r, BOX, 0, 0.01, 0.3, 0.055, 0.065, 0.22, OLD); put(r, CY, 0, 0.012, 0.5, 0.011, 0.24, 0.011, BLK, Math.PI / 2); put(r, BOX, 0, 0.07, 0.06, 0.03, 0.04, 0.1, BLK);
+    _bgKit = { vest: v.mesh(MAT.prop, true, false).geometry, rifle: r.mesh(MAT.prop, true, false).geometry };
+  }
+  const b = g.hu.b, vest = new THREE.Mesh(_bgKit.vest, MAT.prop), gun = new THREE.Mesh(_bgKit.rifle, MAT.prop); vest.castShadow = gun.castShadow = true;
+  b.chest.add(vest); b.chest.add(gun); g.gun = gun; g.kitOn = g.hu;
+};
+
+/* ---- js/08_basheli.js ---- */
+/* ================= FORT BASTION'S HELICOPTERS =================
+   Two military helicopters stand on Fort Bastion's helipads, each locked down: a wheel clamp chained to a ground anchor and the rotor blades
+   strapped. Pick one, or steal both, one at a time:
+   - WARDEN UH-9: a twin-engine utility transport. A long cabin with sliding doors and a door gun, two engines over the cabin, four blades, a
+     canted tail rotor and a big stabilator, fixed wheels.
+   - HORNET AH-4: an attack gunship. A narrow body with a stepped tandem cockpit (gunner in front, pilot behind) under flat-plate glass, a
+     chin cannon, a nose sensor turret and a mast-top radar dome, stub wings with rocket pods and missile rails, side sponsons, engines on
+     the shoulders with exhausts turned out, a tail wheel.
+   Walk up and hold E to break the lock (about five seconds of noisy work: guards close by may hear it). Then F to climb in and fly it like the
+   Kestrel. Its own air defences leave it alone, but the guards shoot at it. Land it at the airport on the main island to register it: from
+   then on it's yours and lives at the airport. Crash it before then and it's taken back to its pad and locked again. */
+const BSH = { PICK: 5.0, IDS: ['warden', 'hornet'], AIR: { warden: [-260, 118, Math.PI], hornet: [-215, 118, Math.PI] } };
+const Heli = { list: [], made: false, pickT: 0, pickP: null, msgT: 0 };
+
+Object.assign(PSPEC, {
+  warden: Object.assign({}, PSPEC.kestrel, { id: 'warden', name: 'Warden UH-9', role: 'Utility helicopter', blurb: 'Fort Bastion\'s twin-engine troop transport. Stolen.', cost: 0, cgY: 1.95, eye: [0.5, 2.55, 3.55], chase: [21, 5.6], far: [44, 13], gear: { nz: 2.6, mz: -1.2, mx: 1.4 }, len: 17.2, span: 3.2, rotR: 8.2, mass: 2.2, crash: 6, tagY: 5.4, base: true }),
+  hornet: Object.assign({}, PSPEC.kestrel, { id: 'hornet', name: 'Hornet AH-4', role: 'Attack helicopter', blurb: 'Fort Bastion\'s attack gunship. Stolen.', cost: 0, cgY: 1.75, eye: [0, 2.85, 1.45], chase: [19, 5], far: [40, 12], gear: { nz: 2.4, mz: -1.0, mx: 1.15 }, len: 15.4, span: 5.0, rotR: 7.3, mass: 1.9, crash: 6, tagY: 5, base: true })
+});
+PEXTRA.warden = { lvl: 1, fee: 0, maxBank: 0, aero: false, gs: 0 };
+PEXTRA.hornet = { lvl: 1, fee: 0, maxBank: 0, aero: false, gs: 0 };
+Planes.liv.warden = [{ a: 0x4b5a32, b: 0x394427 }];
+Planes.liv.hornet = [{ a: 0x454d3b, b: 0x30362a }];
+
+/* ---------- shared bits ---------- */
+function bhRotor(P, root, y, z, R, blades, chord, dome) {
+  const hub = new THREE.Group(); hub.position.set(0, y, z); P.hspin = hub; const rb = new GB(0, 0, false), DK = [0.06, 0.065, 0.07];
+  pbox(rb, -0.28, -0.1, -0.28, 0.28, 0.16, 0.28, 0.18, 0.19, 0.2);
+  for (let k = 0; k < blades; k++) { const a = k / blades * TAU, c = Math.cos(a), s = Math.sin(a), g = ni(new THREE.BoxGeometry(R - 0.3, 0.05, chord)); g.translate((R - 0.3) / 2 + 0.3, 0.02, 0); g.rotateY(-a); pgeo(rb, g, null, new THREE.Color(DK[0], DK[1], DK[2]));
+    const tip = ni(new THREE.BoxGeometry(0.4, 0.052, chord + 0.01)); tip.translate(R - 0.2, 0.02, 0); tip.rotateY(-a); pgeo(rb, tip, null, new THREE.Color(0.8, 0.7, 0.15)); void c; void s; }
+  if (dome) { const g = ni(new THREE.SphereGeometry(0.42, 14, 10)); g.translate(0, 0.62, 0); pgeo(rb, g, null, new THREE.Color(0.32, 0.35, 0.3)); const [m, mm] = cylBetween([0, 0.1, 0], [0, 0.3, 0], 0.12, 8); pgeo(rb, m, mm, new THREE.Color(0.2, 0.2, 0.22)); }
+  hub.add(rb.mesh(PL.dark, true, false)); const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 36), PL.disc.clone()); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.03; hub.add(disc); P.hdisc = disc; root.add(hub);
+}
+function bhTailRotor(P, root, x, y, z, R, blades) {
+  const tr = new THREE.Group(); tr.position.set(x, y, z); P.tspin = tr; const tb = new GB(0, 0, false);
+  for (let k = 0; k < blades; k++) { const g = ni(new THREE.BoxGeometry(0.04, R * 2, 0.16)); g.rotateX(k / blades * Math.PI); pgeo(tb, g, null, new THREE.Color(0.08, 0.08, 0.09)); }
+  pbox(tb, -0.06, -0.1, -0.1, 0.06, 0.1, 0.1, 0.25, 0.25, 0.27); tr.add(tb.mesh(PL.dark, true, false)); root.add(tr);
+}
+const _bhc = (a) => new THREE.Color(a[0], a[1], a[2]);
+
+/* ---------- WARDEN UH-9 ---------- */
+function buildWarden(liv) {
+  planeInit(); const root = new THREE.Group(), P = planeParts(), A = _plgc(liv.a), B = _plgc(liv.b), DK = [0.06, 0.065, 0.07], GR = [0.2, 0.21, 0.22], WH = [0.85, 0.85, 0.82];
+  const gbP = new GB(0, 0, false), gbPD = new GB(0, 0, false), gbD = new GB(0, 0, false), glass = [];
+  const rings = [{ z: 5.75, w: 0.2, h: 0.24, y: 1.55, n: 2 }, { z: 5.4, w: 0.72, h: 0.66, y: 1.6, n: 2.2 }, { z: 4.6, w: 1.12, h: 0.98, y: 1.76, n: 2.6 }, { z: 3.4, w: 1.3, h: 1.14, y: 1.86, n: 3 }, { z: 1.4, w: 1.38, h: 1.2, y: 1.92, n: 3.3 },
+    { z: -1.6, w: 1.36, h: 1.18, y: 1.95, n: 3.2 }, { z: -2.6, w: 1.1, h: 1.0, y: 2.1, n: 3 }, { z: -3.8, w: 0.7, h: 0.66, y: 2.4, n: 2.6 }, { z: -5.2, w: 0.42, h: 0.44, y: 2.6, n: 2.3 }, { z: -9.6, w: 0.28, h: 0.32, y: 2.8, n: 2.2 }, { z: -10.9, w: 0.24, h: 0.3, y: 2.95, n: 2.2 }];
+  pgeo(gbP, loftPlane(rings, 30, (x, y, z, r) => { if (y < r.y - r.h * 0.6) return B; if (z > 4.9 && y > r.y + r.h * 0.2) return DK; return A; }));
+  /* cockpit glass, cabin windows, sliding doors and their rails, the step */
+  glassBand(glass, rings, 3.75, 5.55, 0.35, Math.PI - 0.35, 3, 8, 1.02);
+  for (const s of [1, -1]) {
+    for (const z of [1.6, 0.2, -1.2]) pbox(gbD, s * 1.37, 2.15, z - 0.45, s * 1.39 + (s > 0 ? 0.01 : -0.01), 2.65, z + 0.45, 0.1, 0.13, 0.16);
+    pbox(gbD, s * 1.385, 1.05, -1.9, s * 1.395, 2.85, -1.86, ...DK); pbox(gbD, s * 1.385, 1.05, 2.2, s * 1.395, 2.85, 2.24, ...DK); pbox(gbD, s * 1.39, 2.88, -2.3, s * 1.44, 2.94, 2.4, ...GR);
+    pbox(gbD, s * 1.15, 0.95, 2.4, s * 1.5, 1.0, 3.2, ...GR);   /* step */
+    pbox(gbD, s * 1.36, 2.0, 3.6, s * 1.38, 2.62, 4.4, 0.1, 0.13, 0.16);   /* cockpit door window */
+    /* the door gun on its pintle */
+    const gx = s * 1.6; pbox(gbD, gx - 0.04, 1.9, 1.0, gx + 0.04, 2.25, 1.08, ...GR); { const [g, m] = cylBetween([gx, 2.25, 0.7], [gx, 2.32, 2.1], 0.05, 6); pgeo(gbD, g, m, _bhc(DK)); } pbox(gbD, gx - 0.07, 2.15, 0.7, gx + 0.07, 2.35, 1.2, ...DK); pbox(gbD, gx - 0.12, 2.05, 1.15, gx + (s > 0 ? -0.02 : 0.02) * 0 + 0.12, 2.25, 1.35, 0.25, 0.27, 0.2);
+  }
+  /* the engines: two nacelles over the cabin, intakes forward, exhausts out to the sides; the transmission fairing and the mast */
+  for (const s of [1, -1]) { const [g, m] = cylBetween([s * 0.68, 3.2, 1.4], [s * 0.68, 3.2, -1.9], 0.42, 14); pgeo(gbP, g, m, _bhc(A)); const [ig, im] = cylBetween([s * 0.68, 3.2, 1.6], [s * 0.68, 3.2, 1.38], 0.34, 14); pgeo(gbD, ig, im, _bhc(DK));
+    const [eg, em] = cylBetween([s * 0.7, 3.25, -1.9], [s * 1.2, 3.35, -2.6], 0.3, 10); pgeo(gbD, eg, em, _bhc(GR)); }
+  pbox(gbP, -0.55, 2.95, -2.1, 0.55, 3.55, 2.0, ...A); pbox(gbPD, -0.32, 3.55, -0.5, 0.32, 3.75, 0.9, ...B);
+  { const [g, m] = cylBetween([0, 3.7, 0.2], [0, 4.05, 0.2], 0.16, 10); pgeo(gbD, g, m, _bhc(GR)); }
+  bhRotor(P, root, 4.1, 0.2, 8.2, 4, 0.55, false);
+  /* the tail: a fin up and back, the tail rotor on its right, a big stabilator, the tail wheel */
+  pgeo(gbPD, wingGeo({ x0: 0, z0: -9.4, y0: 2.7, span: 2.4, rc: 1.6, tc: 0.9, sweep: 1.1, dih: 0, th: 0.08, top: A, bot: A, side: 1, up: true }, 0, 1, 0, 1));
+  for (const s of [1, -1]) pgeo(gbPD, wingGeo({ x0: 0.12, z0: -9.7, y0: 3.0, span: 2.1, rc: 1.1, tc: 0.8, sweep: 0.15, dih: 0, th: 0.07, top: A, bot: B, side: s }, 0, 1, 0, 1));
+  bhTailRotor(P, root, 0.36, 4.45, -11.2, 1.65, 4);
+  /* white numbers on the tail, a black anti-glare panel, a red beacon */
+  pbox(gbD, 0.22, 2.75, -8.2, 0.235, 3.05, -6.4, ...WH); pbox(gbD, -0.235, 2.75, -8.2, -0.22, 3.05, -6.4, ...WH);
+  pbox(gbD, -0.08, 3.58, -2.1, 0.08, 3.68, -1.95, 0.9, 0.05, 0.05);
+  /* fixed main wheels on struts, a tail wheel */
+  for (const s of [1, -1]) { wheelAt(gbD, s * 1.55, 0.42, 2.7, 0.42, 0.26); const [g, m] = cylBetween([s * 1.0, 1.2, 2.7], [s * 1.52, 0.45, 2.7], 0.08, 8); pgeo(gbD, g, m, _bhc(GR)); const [g2, m2] = cylBetween([s * 1.0, 1.0, 3.3], [s * 1.52, 0.5, 2.75], 0.06, 6); pgeo(gbD, g2, m2, _bhc(GR)); }
+  wheelAt(gbD, 0, 0.3, -8.8, 0.3, 0.18); { const [g, m] = cylBetween([0, 2.6, -8.6], [0, 0.32, -8.8], 0.07, 6); pgeo(gbD, g, m, _bhc(GR)); }
+  /* the nose: pitot tubes, a weather radar bump */
+  for (const s of [1, -1]) { const [g, m] = cylBetween([s * 0.35, 1.95, 5.3], [s * 0.35, 2.0, 6.2], 0.02, 5); pgeo(gbD, g, m, _bhc(GR)); }
+  mkCockpit(P, root, { hw: 1.0, fy: 1.0, sy: 2.55, zb: 2.4, zf: 4.9, dy: 2.05, ex: 0.5, pw: 1.3, seat: true, stick: true });
+  const gm = mergeGlass(glass); if (gm) { gm.renderOrder = 2; root.add(gm); }
+  finishPlane(root, [[gbP, PL.paint], [gbPD, PL.paintD], [gbD, PL.dark]]);
+  return { root, parts: P, spec: PSPEC.warden };
+}
+
+/* ---------- HORNET AH-4 ---------- */
+function buildHornet(liv) {
+  planeInit(); const root = new THREE.Group(), P = planeParts(), A = _plgc(liv.a), B = _plgc(liv.b), DK = [0.05, 0.055, 0.06], GR = [0.2, 0.21, 0.22], MS = [0.75, 0.75, 0.72];
+  const gbP = new GB(0, 0, false), gbPD = new GB(0, 0, false), gbD = new GB(0, 0, false), glass = [];
+  const rings = [{ z: 5.35, w: 0.16, h: 0.2, y: 1.55, n: 2 }, { z: 4.85, w: 0.46, h: 0.5, y: 1.62, n: 2.4 }, { z: 3.9, w: 0.56, h: 0.76, y: 1.78, n: 2.8 }, { z: 2.3, w: 0.6, h: 0.98, y: 1.98, n: 3 }, { z: 0.6, w: 0.62, h: 1.08, y: 2.08, n: 3 },
+    { z: -1.2, w: 0.6, h: 0.98, y: 2.12, n: 3 }, { z: -2.6, w: 0.45, h: 0.62, y: 2.3, n: 2.6 }, { z: -4.6, w: 0.3, h: 0.38, y: 2.42, n: 2.4 }, { z: -8.6, w: 0.2, h: 0.28, y: 2.52, n: 2.2 }, { z: -9.5, w: 0.18, h: 0.26, y: 2.62, n: 2.2 }];
+  pgeo(gbP, loftPlane(rings, 30, (x, y, z, r) => (y < r.y - r.h * 0.55 ? B : A)));
+  /* the stepped tandem canopy: flat panes over the gunner (front, lower) and the pilot (behind, higher), with frames */
+  const cano = (z0, z1, yb, yt, w) => { for (const s of [1, -1]) { glassQuad(glass, [s * w, yb, z1], [s * w, yb, z0], [s * w * 0.75, yt, z0 - 0.1], [s * w * 0.75, yt, z1 + 0.05]); pbox(gbD, s * w - 0.02, yb - 0.02, z0 - 0.05, s * w + 0.02, yt, z0 + 0.02, ...DK); }
+    glassQuad(glass, [-w * 0.75, yt, z0 - 0.1], [w * 0.75, yt, z0 - 0.1], [w * 0.75, yt, z1 + 0.05], [-w * 0.75, yt, z1 + 0.05]); glassQuad(glass, [-w, yb, z1], [w, yb, z1], [w * 0.75, yt, z1 + 0.05], [-w * 0.75, yt, z1 + 0.05]); };
+  cano(2.6, 3.9, 2.05, 2.62, 0.58); cano(1.0, 2.5, 2.35, 3.0, 0.6);
+  pbox(gbP, -0.45, 2.6, 2.45, 0.45, 2.72, 2.65, ...A);   /* the blast shield between the seats */
+  /* the sponsons, the engines on the shoulders and their exhausts turned out, the mast fairing */
+  for (const s of [1, -1]) {
+    pbox(gbP, s * 0.55, 1.45, -0.9, s * 1.05, 2.05, 2.0, ...A); pbox(gbD, s * 1.05, 1.5, -0.8, s * 1.06, 1.95, 1.9, ...B);
+    const [g, m] = cylBetween([s * 0.82, 2.85, 0.2], [s * 0.82, 2.85, -2.0], 0.36, 12); pgeo(gbP, g, m, _bhc(A)); const [ig, im] = cylBetween([s * 0.82, 2.85, 0.35], [s * 0.82, 2.85, 0.18], 0.3, 12); pgeo(gbD, ig, im, _bhc(DK));
+    const [eg, em] = cylBetween([s * 0.85, 2.9, -2.0], [s * 1.35, 2.95, -2.5], 0.26, 10); pgeo(gbD, eg, em, _bhc(GR));
+  }
+  pbox(gbP, -0.4, 2.6, -2.0, 0.4, 3.25, 1.0, ...A); { const [g, m] = cylBetween([0, 3.2, -0.4], [0, 3.6, -0.4], 0.15, 10); pgeo(gbD, g, m, _bhc(GR)); }
+  bhRotor(P, root, 3.65, -0.4, 7.3, 4, 0.5, true);
+  /* stub wings, rocket pods, missile rails with four missiles each */
+  for (const s of [1, -1]) {
+    pgeo(gbPD, wingGeo({ x0: 0.55, z0: 0.6, y0: 2.0, span: 1.9, rc: 1.2, tc: 0.95, sweep: 0.1, dih: -0.12, th: 0.1, top: A, bot: B, side: s }, 0, 1, 0, 1));
+    const px = s * 1.55; pbox(gbD, px - 0.05, 1.72, -0.1, px + 0.05, 1.92, 0.5, ...DK); { const [g, m] = cylBetween([px, 1.5, 1.0], [px, 1.5, -0.7], 0.24, 14); pgeo(gbPD, g, m, _bhc(B)); const [cg, cm] = cylBetween([px, 1.5, 1.02], [px, 1.5, 0.98], 0.2, 14); pgeo(gbD, cg, cm, _bhc(DK)); }
+    const mx = s * 2.25; pbox(gbD, mx - 0.05, 1.62, -0.4, mx + 0.05, 1.84, 0.8, ...DK);
+    for (const [dx, dy] of [[-0.14, -0.12], [0.14, -0.12], [-0.14, -0.38], [0.14, -0.38]]) { const [g, m] = cylBetween([mx + dx, 1.74 + dy, 1.0], [mx + dx, 1.74 + dy, -0.6], 0.075, 8); pgeo(gbD, g, m, _bhc(MS)); const [ng, nm] = cylBetween([mx + dx, 1.74 + dy, 1.0], [mx + dx, 1.74 + dy, 1.14], 0.05, 8); pgeo(gbD, ng, nm, _bhc([0.2, 0.2, 0.2])); }
+  }
+  /* the chin cannon on its turret, the nose sensor turret */
+  { const g = ni(new THREE.SphereGeometry(0.3, 12, 8)); g.translate(0, 1.15, 3.8); pgeo(gbD, g, null, _bhc(GR)); const [bg, bm] = cylBetween([0, 1.1, 3.9], [0, 1.05, 5.1], 0.05, 8); pgeo(gbD, bg, bm, _bhc(DK)); }
+  { const g = ni(new THREE.SphereGeometry(0.33, 14, 10)); g.translate(0, 1.45, 5.15); pgeo(gbD, g, null, _bhc([0.16, 0.17, 0.17])); pbox(gbD, -0.18, 1.35, 5.38, 0.18, 1.55, 5.45, 0.05, 0.08, 0.1); }
+  /* tail fin, the stabiliser low on the boom, the tail rotor (four blades, a scissor) on the left */
+  pgeo(gbPD, wingGeo({ x0: 0, z0: -8.4, y0: 2.55, span: 2.0, rc: 1.5, tc: 0.9, sweep: 0.9, dih: 0, th: 0.08, top: A, bot: A, side: 1, up: true }, 0, 1, 0, 1));
+  for (const s of [1, -1]) pgeo(gbPD, wingGeo({ x0: 0.1, z0: -8.5, y0: 2.6, span: 1.5, rc: 0.9, tc: 0.7, sweep: 0.1, dih: 0, th: 0.07, top: A, bot: B, side: s }, 0, 1, 0, 1));
+  bhTailRotor(P, root, -0.34, 4.0, -9.6, 1.4, 4);
+  /* main gear on trailing arms, a tail wheel */
+  for (const s of [1, -1]) { wheelAt(gbD, s * 1.2, 0.38, 2.1, 0.38, 0.22); const [g, m] = cylBetween([s * 0.6, 1.45, 2.4], [s * 1.18, 0.42, 2.1], 0.07, 8); pgeo(gbD, g, m, _bhc(GR)); }
+  wheelAt(gbD, 0, 0.26, -8.2, 0.26, 0.15); { const [g, m] = cylBetween([0, 2.4, -8.0], [0, 0.28, -8.2], 0.06, 6); pgeo(gbD, g, m, _bhc(GR)); }
+  mkCockpit(P, root, { hw: 0.5, fy: 1.55, sy: 2.95, zb: 1.0, zf: 2.4, dy: 2.4, ex: 0, pw: 0.8, seat: true, stick: true });
+  const gm = mergeGlass(glass); if (gm) { gm.renderOrder = 2; root.add(gm); }
+  finishPlane(root, [[gbP, PL.paint], [gbPD, PL.paintD], [gbD, PL.dark]]);
+  return { root, parts: P, spec: PSPEC.hornet };
+}
+Planes.build.warden = buildWarden; Planes.build.hornet = buildHornet;
+
+/* ---------- the save: which have been registered at the airport ---------- */
+Heli.save = function () { return save.bastion || (save.bastion = { reg: {}, tank: false }); };
+Heli.registered = (id) => !!Heli.save().reg[id];
+/* made once the airport fleet exists: on the pads, locked, or at the airport if they are yours */
+Heli.make = function () {
+  if (Heli.made || !Fly.inited || !Bastion.s || !Air.s) return; Heli.made = true; const A = Air.s;
+  BSH.IDS.forEach((id, k) => {
+    const pad = BS_L.pads[k], yawPad = -Math.PI / 2 + 0.3, reg = Heli.registered(id), at = reg ? BSH.AIR[id] : null;
+    const x = reg ? A.cx + at[0] : BASTION.X + pad[0], z = reg ? A.cz + at[1] : BASTION.Z + pad[1], yaw = reg ? at[2] : yawPad;
+    const P = Fly.make({ id, hue: 0, u: x - A.cx, v: z - A.cz, yaw }); P.base = true; P.bdmg = 0; P.pad = { x: BASTION.X + pad[0], z: BASTION.Z + pad[1], yaw: yawPad };
+    if (!reg) Heli.lock(P, true); Heli.list.push(P);
+  });
+};
+/* the lock: a wheel clamp chained to a ground anchor, the blades strapped down */
+Heli.lock = function (P, on) {
+  P.locked = on; if (P.lockMesh) { P.holder.remove(P.lockMesh); P.lockMesh = null; }
+  if (!on) return; const gb = new GB(0, 0, false), YEL = [0.9, 0.7, 0.05], RED = [0.75, 0.08, 0.06], STL = [0.35, 0.36, 0.38], S = P.spec, gz = S.gear.nz;
+  pbox(gb, 1.0, 0.05, gz - 0.35, 1.9, 0.85, gz + 0.35, ...YEL); pbox(gb, 1.2, 0.85, gz - 0.12, 1.7, 1.0, gz + 0.12, ...RED);
+  for (let k = 0; k < 6; k++) pbox(gb, 1.9 + k * 0.18, 0.08, gz - 0.04, 2.02 + k * 0.18, 0.18, gz + 0.04, ...STL); pbox(gb, 3.0, 0, gz - 0.2, 3.4, 0.25, gz + 0.2, 0.2, 0.2, 0.22);
+  const rotZ = S.rotR * 0.8; pbox(gb, -0.04, 0.0, rotZ - 0.04 - 2, 0.04, S.cgY + 2.2, rotZ - 1.96, ...YEL);   /* the blade strap down to a stake */
+  const m = gb.mesh(PL.dark, true, false); m.position.y = -P.spec.cgY; P.holder.add(m); P.lockMesh = m;
+};
+/* E at a locked helicopter: work at the lock (it's noisy) */
+Heli.update = function (dt) {
+  if (!Heli.made) { Heli.make(); if (!Heli.made) return; }
+  const P = Fly.near && Fly.near.locked ? Fly.near : null;
+  if (P && Foot.on && Keys.KeyE && App.mode === 'play') {
+    if (Heli.pickP !== P) { Heli.pickP = P; Heli.pickT = 0; }
+    Heli.pickT += dt; Heli.msgT -= dt;
+    if (Heli.msgT <= 0) { Heli.msgT = 0.45; if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.07, 0.45, 1500, 7000, Snd.sfx); Snd.tone(t, 600 + Math.random() * 500, 0.08, 'square', 0.05, 3000, 0.002, Snd.sfx); } }
+    /* the noise carries: guards close by hear it */
+    for (const g of Guards.list) if (g.mode !== 'down' && g.mode !== 'alert' && Math.hypot(g.x - Foot.x, g.z - Foot.z) < 22) g.see = Math.min(1.2, g.see + dt * 0.12);
+    if (Heli.pickT >= BSH.PICK) { Heli.lock(P, false); Heli.pickP = null; Heli.pickT = 0; UI.toast('Lock broken · F to climb into the ' + P.spec.name, 'good'); if (Snd.ok) Snd.win(); }
+  } else if (Heli.pickP && !(Keys.KeyE && P === Heli.pickP)) { Heli.pickT = Math.max(0, Heli.pickT - dt * 0.5); if (Heli.pickT <= 0) Heli.pickP = null; }
+  /* register: land a stolen one at the airport and stop */
+  for (const Q of Heli.list) {
+    if (Q.st === 'parked' && !Heli.registered(Q.id) && !Q.locked && Air.near(Q.x, Q.z, 30) && Q.gnd !== false) Heli.register(Q);
+    if (Fly.on && Fly.p === Q && Q.gnd && Q.speed < 2 && !Heli.registered(Q.id) && Air.near(Q.x, Q.z, 30)) Heli.register(Q);
+    /* not yours yet: wrecked or abandoned, it goes back to its pad and is locked again */
+    if (Fly.on && Fly.p === Q) Q.taken = true;
+    if (!Heli.registered(Q.id) && Q.taken && Q.st === 'parked' && !(Fly.on && Fly.p === Q) && !Q.locked && Math.hypot(Q.x - Q.pad.x, Q.z - Q.pad.z) < 3) { Q.taken = false; Heli.lock(Q, true); }
+  }
+};
+Heli.register = function (P) {
+  const S = Heli.save(); S.reg[P.id] = true; writeSave(); const A = Air.s, at = BSH.AIR[P.id];
+  P.home = { x: A.cx + at[0], y: Air.groundY(A.cx + at[0], A.cz + at[1]) + P.spec.cgY, z: A.cz + at[1], yaw: at[2] };
+  UI.banner('The ' + P.spec.name + ' is yours · it lives at the airport now', 'REGISTERED'); if (Snd.ok) Snd.win();
+};
+Heli.label = function () {
+  const P = Fly.near, pct = Heli.pickP === P ? Math.round(Heli.pickT / BSH.PICK * 100) : 0;
+  return pct > 0 ? '<em>E</em> Breaking the lock… ' + pct + ' % · keep holding (it\'s noisy)' : '<em>HOLD E</em> Break the lock on the ' + esc(P.spec.name) + ' · ' + esc(P.spec.role);
+};
+
+/* ---- js/08_bastank.js ---- */
+/* ================= FORT BASTION'S TANK, AND THE ESCAPE BY BARGE =================
+   The BULWARK MBT stands in the motor pool's tank yard. On foot, walk up and press F to climb in (the engine starting brings the guards). It
+   drives like a very heavy, slow 4x4; its turret and gun are yours:
+     - drag the view (mouse or right stick) and the turret follows where you look; J and L turn it too
+     - B (or a click) fires the main gun: a shell that flies on a real arc and bursts where it lands. Near a target the gun lays itself
+       (a little aim assist), so you can hit patrol boats. Bursts knock guards down (nobody dies) and wreck boats and gun bunkers.
+   The way off the island is the landing barge at the harbour quay: drive down the road from the gate, out across the apron and up its
+   ramp, and stop on the deck. It casts off and runs for the main island's coast with you aboard, and the base comes after you: three
+   patrol boats chase and circle you, firing machine guns and cannon, and the two coastal guns on the cliffs shell you while you're in range.
+   Fight back from the deck. The barge runs up on a beach on the main island: drive off, and the tank is yours (it's in your garage).
+   If the tank is knocked out, you're knocked out with it and wake in hospital; the tank goes back to the yard. */
+const TANK = { ID: 'tank', V0: 150, RELOAD: 2.6, SAIL: 17, DECK: 2.4, BL: 34, BW: 12, BOATS: 3, MG: 0.35, CAN: 5, CG: 6, ASSIST: 0.2 };
+const Tank = { built: false, yard: null, near: false, mis: 'idle', prev: null, barge: null, boats: [], shells: [], rel: 0, aimY: 0, aimP: 0.04, turY: 0, gunP: 0, cg: [], t: 0, msgT: 0 };
+
+/* ---------- the car ---------- */
+(function tankCar() {
+  if (CAR_BY_ID[TANK.ID]) return;
+  const d = { id: TANK.ID, name: 'Bulwark MBT', cls: 'Stolen · main battle tank', price: 0, paint: 3, olive: 0x55603a, dy: 1.3, snd: { f: 0.32, lp: 0.4 }, dial: 120, rank: 0, exclusive: true, stolenBase: true,
+    blurb: 'Taken from Fort Bastion under fire. A main battle tank: a sloped steel glacis, six road wheels a side under armoured skirts, an angular turret with a long smoothbore gun, a commander\'s cupola and machine gun, smoke launchers. Slow, unstoppable, and the gun works (B or click to fire, J/L or drag to turn the turret).',
+    p: { crawl: 1.3, m: 6200, a: 2.2, b: 2.2, Iz: 21000, rw: 0.42, fd: 7.6, gears: [4.2, 2.8, 1.9, 1.4, 1.1], idle: 650, red: 2900, track: 2.9, cgh: 0.85, rd: 0.4, awd: true, rsf: 0.5, ab: 0.5, cf: 9.5, cr: 9.5 },
+    t: { Tmax: 3600, mu: 1.25, cd: 3.4, brk: 1.4, off: 1.05, cl: 0 }, stats: { spd: 2, acc: 3, hdl: 2, off: 10 },
+    body: { susp: 0.12, L: 7.4, W: 3.5, H: 0.7, C: 0.6, wr: 0.42, y0: 0.85, tw: 0.5, rim: [0.1, 0.11, 0.09], rimStyle: 'steel', tire: 'knobby', custom: 'tank' } };
+  CARS.push(d); CAR_BY_ID[d.id] = d; const b = d.body; d.top = b.y0 + b.H + 0.1 + b.C; d.hl = b.L / 2;
+})();
+/* the body: hull, tracks and running gear, skirts, the engine deck; the turret and the gun are parts the rig turns */
+function tankRig(S, gP, gG, gT, gD, gLt, tl, lod) {
+  const K = carKit(lod), WH = K.WH, BLK = [0.012, 0.012, 0.014], DK = [0.035, 0.037, 0.03], STL = [0.08, 0.085, 0.08], GUN = [0.06, 0.065, 0.06], OD = [0.6, 0.62, 0.58], GL = [1, 1, 1];
+  const L2 = 3.7, TX = 1.42, TW = 0.62;
+  /* tracks: the run of links along the ground and over the top, round the sprocket (rear) and the idler (front) */
+  for (const sx of [-1, 1]) {
+    const x = sx * TX, path = [];
+    for (let z = -L2 + 0.5; z <= L2 - 0.5; z += 0.2) path.push([z, 0.06, 0]);
+    for (let k = 0; k <= 8; k++) { const a = -Math.PI / 2 + k / 8 * Math.PI; path.push([L2 - 0.5 + Math.cos(a) * 0.48, 0.55 + Math.sin(a) * 0.48, a]); }
+    for (let z = L2 - 0.5; z >= -L2 + 0.5; z -= 0.2) path.push([z, 1.04, Math.PI]);
+    for (let k = 0; k <= 8; k++) { const a = Math.PI / 2 + k / 8 * Math.PI; path.push([-L2 + 0.5 + Math.cos(a) * 0.48, 0.55 + Math.sin(a) * 0.48, a]); }
+    for (const [z, y, a] of path) { K.blk(gD, x, y, z, TW, 0.09, 0.17, BLK, -a); K.blk(gD, x, y + (a === Math.PI ? -0.05 : 0.05) * (Math.abs(a) < 0.1 || a === Math.PI ? 1 : 0), z, TW * 0.4, 0.05, 0.08, STL, -a); }
+    /* six road wheels with rubber tyres, return rollers, the sprocket and the idler */
+    for (let i = 0; i < 6; i++) { const z = -2.6 + i * 1.04; K.drum(gD, x, 0.44, z, 0.38, TW * 0.9, DK, 'x'); K.drum(gT, x + sx * 0.32, 0.44, z, 0.2, 0.04, OD, 'x'); K.drum(gT, x + sx * 0.34, 0.44, z, 0.06, 0.04, STL, 'x'); }
+    for (const z of [-1.6, 0, 1.6]) K.drum(gD, x, 0.9, z, 0.1, TW * 0.6, STL, 'x');
+    K.drum(gD, x, 0.55, -L2 + 0.5, 0.42, TW * 0.9, STL, 'x'); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; K.blk(gD, x, 0.55 + Math.sin(a) * 0.44, -L2 + 0.5 + Math.cos(a) * 0.44, TW * 0.5, 0.1, 0.1, STL, -a); }
+    K.drum(gD, x, 0.55, L2 - 0.5, 0.36, TW * 0.9, STL, 'x');
+    /* the armoured side skirt over the top run, in panels */
+    for (let i = 0; i < 6; i++) { const z = -2.9 + i * 1.18; K.blk(gP, sx * (TX + TW / 2 + 0.03), 0.92, z, 0.06, 0.5, 1.15, WH); K.blk(gT, sx * (TX + TW / 2 + 0.065), 0.68, z + 0.55, 0.01, 0.04, 0.04, STL); }
+  }
+  /* the hull: a sloped glacis, the driver's hatch and periscopes, fenders over the tracks, the engine deck with grilles, tow hooks, lights */
+  K.blk(gP, 0, 1.05, 0, 2.3, 0.85, 6.4, WH); K.blk(gP, 0, 1.3, 3.25, 2.3, 0.18, 1.0, WH, -0.95); K.blk(gP, 0, 0.75, 3.35, 2.3, 0.18, 0.7, WH, 0.6);
+  for (const sx of [-1, 1]) K.blk(gP, sx * TX, 1.2, 0, TW + 0.12, 0.06, 7.2, WH);
+  K.blk(gP, 0, 1.48, 2.2, 2.2, 0.06, 1.1, WH); K.drum(gD, -0.55, 1.53, 2.55, 0.32, 0.06, DK, 'y'); for (const dx of [-0.25, 0, 0.25]) K.blk(gG, -0.55 + dx, 1.6, 2.86, 0.14, 0.07, 0.02, GL);
+  K.blk(gP, 0, 1.5, -2.2, 2.3, 0.05, 2.6, WH); for (let k = 0; k < 9; k++) K.blk(gD, 0, 1.53, -3.1 + k * 0.2, 1.6, 0.02, 0.08, BLK);
+  for (const sx of [-1, 1]) { K.blk(gD, sx * 0.8, 0.95, 3.72, 0.2, 0.2, 0.15, STL); K.drum(gLt, sx * 0.95, 1.35, 3.55, 0.09, 0.08, GL, 'z'); K.blk(gD, sx * 0.85, 0.95, -3.72, 0.2, 0.2, 0.15, STL); K.blk(tl, sx * 0.95, 1.3, -3.68, 0.14, 0.08, 0.02, GL); }
+  for (const sx of [-1, 1]) for (const z of [-2.6, -1.8]) { K.drum(gD, sx * 1.0, 1.66, z, 0.2, 0.8, OD.map((v) => v * 0.5), 'z'); }   /* fuel drums on the back */
+  K.blk(gD, 0, 1.7, -3.4, 1.8, 0.3, 0.4, DK);   /* the stowage bin */
+  /* ---- the turret (a part that turns) ---- */
+  const tur = S.part('tur', [0, 1.55, -0.2]), T = tur;
+  K.blk(T.P, 0, 1.92, -0.3, 2.5, 0.72, 2.9, WH); K.blk(T.P, 0, 2.3, -0.4, 2.2, 0.08, 2.8, WH);
+  for (const sx of [-1, 1]) { K.blk(T.P, sx * 0.85, 1.9, 1.35, 0.9, 0.7, 0.9, WH, 0, sx * 0.55); K.blk(T.P, sx * 1.28, 1.92, -0.3, 0.12, 0.74, 2.8, WH, 0, 0, sx * 0.12); }
+  K.blk(T.P, 0, 1.95, -2.05, 2.3, 0.6, 0.7, WH); for (let k = 0; k < 5; k++) K.blk(T.D, -1.0 + k * 0.5, 2.05, -2.45, 0.04, 0.5, 0.04, STL); K.blk(T.D, 0, 2.3, -2.45, 2.2, 0.04, 0.04, STL);   /* the bustle and its rack */
+  /* commander's cupola with periscopes, a hatch, a machine gun on a mount; the loader's hatch; sight boxes; smoke launchers; antennas */
+  K.drum(T.D, 0.55, 2.45, -0.6, 0.42, 0.22, DK, 'y'); K.drum(T.P, 0.55, 2.6, -0.6, 0.38, 0.06, WH, 'y'); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; K.blk(T.G, 0.55 + Math.cos(a) * 0.4, 2.48, -0.6 + Math.sin(a) * 0.4, 0.1, 0.07, 0.06, GL, 0, -a); }
+  K.tube(T.D, [0.55, 2.7, -0.4], [0.55, 2.78, 0.6], 0.035, GUN); K.blk(T.D, 0.55, 2.72, -0.35, 0.1, 0.14, 0.3, GUN); K.blk(T.D, 0.6, 2.66, -0.3, 0.08, 0.1, 0.2, [0.25, 0.22, 0.1]);
+  K.drum(T.D, -0.6, 2.38, -0.5, 0.36, 0.06, DK, 'y'); K.blk(T.D, -0.75, 2.5, 0.7, 0.45, 0.32, 0.5, DK); K.blk(T.G, -0.75, 2.52, 0.96, 0.32, 0.16, 0.02, GL);
+  for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) K.tube(T.D, [sx * 1.25, 2.12 + k * 0.08, 0.9], [sx * (1.4 + k * 0.02), 2.2 + k * 0.08, 1.2], 0.045, DK);
+  for (const [x, z, h] of [[-1.0, -1.9, 2.4], [1.0, -1.9, 2.0]]) { K.tube(T.D, [x, 2.3, z], [x, 2.3 + h, z - 0.1], 0.012, BLK); K.drum(T.D, x, 2.3, z, 0.05, 0.08, BLK, 'y'); }
+  /* ---- the gun (a part inside the turret that elevates) ---- */
+  const gn = S.part('gun', [0, 2.0, 1.25], 'tur'), Gp = gn;
+  K.blk(Gp.P, 0, 2.0, 1.45, 0.75, 0.62, 0.55, WH); K.blk(Gp.D, 0, 2.0, 1.75, 0.5, 0.45, 0.2, DK);
+  K.drum(Gp.P, 0, 2.0, 3.2, 0.11, 3.0, WH, 'z'); K.drum(Gp.P, 0, 2.0, 3.25, 0.16, 0.8, WH, 'z'); K.drum(Gp.P, 0, 2.0, 5.3, 0.095, 1.4, WH, 'z'); K.drum(Gp.D, 0, 2.0, 6.02, 0.12, 0.08, DK, 'z');
+  K.done();
+  return function (grp, sus, cs) { const P = grp.userData.parts; if (!P) return; const me = cs === car && CUR && CUR.id === TANK.ID; P.tur.rotation.y = me ? Tank.turY : grp.userData.turY || 0; P.gun.rotation.x = -(me ? Tank.gunP : 0); };
+}
+CUSTOM_CARS.tank = tankRig;
+
+/* ---------- the yard tank, and climbing in ---------- */
+Tank.yardPos = () => ({ x: BASTION.X + BS_L.yard[0], z: BASTION.Z + BS_L.yard[1], yaw: -Math.PI / 2 });
+Tank.build = function () {
+  if (Tank.built || !Bastion.built) return; Tank.built = true; const Y = Tank.yardPos(), m = buildCarModel(CAR_BY_ID[TANK.ID], 0x55603a, { lod: 0 });
+  m.position.set(Y.x, terrainHeight(Y.x, Y.z), Y.z); m.rotation.y = Y.yaw; m.userData.turY = 0.4; scene.add(m); Tank.yard = m; m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  Bastion.addBox(BS_L.yard[0], BS_L.yard[1], 3.6, 7.6, BASTION.H, BASTION.H + 2.4, Y.yaw); Tank.yardBox = Bastion.boxes[Bastion.boxes.length - 1];
+  Tank.barge = Tank.makeBarge();
+};
+Tank.mine = () => !!(CUR && CUR.id === TANK.ID);
+Tank.take = function () {
+  const Y = Tank.yardPos(); if (!Tank.yard || !Tank.yard.visible) return;
+  Tank.prev = save.car !== TANK.ID ? save.car : Tank.prev; applyCar(TANK.ID, true); spawnAt(Y.x, Y.z, Y.yaw); car.health = 100; Tank.turY = 0; Tank.aimY = car.yaw; Tank.gunP = 0; Tank.mis = 'stolen';
+  Tank.yard.visible = false; if (Tank.yardBox) Tank.yardBox[4] = -100; UI.toast('Engine running · B or click fires the gun · J/L or drag turns the turret', 'info'); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 1.6, 0.6, 30, 400, Snd.sfx);
+  const g = Guards.list.filter((q) => q.mode !== 'down').sort((a, b) => Math.hypot(a.x - Y.x, a.z - Y.z) - Math.hypot(b.x - Y.x, b.z - Y.z))[0]; if (g) Guards.raise(g, { x: Y.x, z: Y.z });
+  UI.banner('Get it to the landing barge at the harbour', 'TANK STOLEN');
+};
+Tank.giveBack = function () {
+  /* the tank goes back to the yard; you get your own car back */
+  const prev = Tank.prev && save.owned[Tank.prev] ? Tank.prev : 'rook'; if (Tank.mine() && !(save.bastion && save.bastion.tank)) applyCar(prev, true);
+  Tank.mis = 'idle'; if (Tank.yard) { Tank.yard.visible = true; if (Tank.yardBox) Tank.yardBox[4] = BASTION.H + 2.4; } Tank.endBoats(); Tank.resetBarge();
+};
+
+/* ---------- the landing barge: a steel deck with bulwarks, a bow ramp, twin outboards and a little wheelhouse ---------- */
+Tank.makeBarge = function () {
+  const gb = new GB(0, 0, false), BOX = ni(new THREE.BoxGeometry(1, 1, 1)), CYL = ni(new THREE.CylinderGeometry(1, 1, 1, 12, 1)), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
+  const put = (g, x, y, z, w, h, d, c, rx) => { M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx || 0, 0, 0)), Sc.set(w, h, d)); gb.geo(g, M, c, 0); };
+  const GR = lc(0x59626a), GRD = lc(0x3b4248), RUST = lc(0x6e4a32), DECK = lc(0x50555a), YEL = lc(0xd9b21a), BLK = lc(0x141619), WIN = lc(0x1b2731), WH = lc(0xe8e8e4), L = TANK.BL, W = TANK.BW;
+  put(BOX, 0, -1.2, 0, W, 2.4, L, GR); put(BOX, 0, -2.3, 0, W - 0.4, 0.6, L - 0.4, RUST); put(BOX, 0, -0.04, 0, W - 0.6, 0.08, L - 0.6, DECK);
+  for (const sx of [-1, 1]) { put(BOX, sx * (W / 2 - 0.15), 0.5, -1, 0.3, 1.0, L - 2, GRD); for (let k = 0; k < 8; k++) put(BOX, sx * (W / 2 - 0.15), 0.05, -L / 2 + 2 + k * 4, 0.35, 0.2, 0.5, YEL); }
+  put(BOX, 0, 0.5, -L / 2 + 0.15, W, 1.0, 0.3, GRD);
+  for (let k = 0; k < 12; k++) put(BOX, 0, 0.005, -L / 2 + 1.5 + k * 2.6, W - 1, 0.01, 0.15, BLK);
+  put(BOX, 0, -0.06, L / 2 + 1.6, W - 1, 0.12, 3.2, GRD, -0.05); for (let k = 0; k < 6; k++) put(BOX, 0, 0.02, L / 2 + 0.4 + k * 0.55, W - 1.2, 0.04, 0.12, BLK, -0.05);   /* the bow ramp, down onto the quay */
+  put(BOX, 3.2, 1.6, -L / 2 + 2.2, 3, 3.2, 3, GR); put(BOX, 3.2, 2.6, -L / 2 + 3.71, 2.6, 0.9, 0.04, WIN); put(BOX, 3.2, 3.3, -L / 2 + 2.2, 3.3, 0.2, 3.3, GRD); put(CYL, 3.2, 4.4, -L / 2 + 1.8, 0.05, 2, 0.05, BLK); put(BOX, 2.4, 1.5, -L / 2 + 3.7, 0.6, 0.3, 0.04, WH);
+  for (const sx of [-1, 1]) { put(BOX, sx * (W / 2 + 0.6), 0.3, L / 2 - 6, 1.2, 1.4, 0.9, BLK); put(BOX, sx * (W / 2 + 0.8), -1.2, L / 2 - 6, 0.4, 1.6, 0.25, GRD); }   /* outboards on the quarters */
+  const m = gb.mesh(MAT.prop, true, true), grp = new THREE.Group(); grp.add(m); scene.add(grp);
+  /* the stern ramp: up (a wall) at sea, down onto the beach when it lands */
+  const rg = new GB(0, 0, false), rp = (x, y, z, w, h, d, c) => { M.compose(V.set(x, y, z), Q.identity(), Sc.set(w, h, d)); rg.geo(BOX, M, c, 0); };
+  rp(0, 0, -1.6, W - 1, 0.14, 3.2, GRD); for (let k = 0; k < 6; k++) rp(0, 0.08, -0.3 - k * 0.5, W - 1.2, 0.04, 0.12, BLK); for (const sx of [-1, 1]) rp(sx * (W / 2 - 0.6), 0.25, -1.6, 0.12, 0.4, 3.2, YEL);
+  const ramp = new THREE.Group(); ramp.add(rg.mesh(MAT.prop, true, true)); ramp.position.set(0, 0, -L / 2); ramp.rotation.x = 1.45; grp.add(ramp);
+  const B = { grp, ramp, x: 0, z: 0, yaw: 0, y: TANK.DECK, v: 0, t: 0 }; Tank.dock(B); return B;
+};
+Tank.dock = function (B) { B.down = false; B.run = 0; B.x = BASTION.X + BS_HB.u0 - TANK.BL / 2 - 0.8; B.z = BASTION.Z + 6; B.yaw = Math.PI / 2; B.v = 0; B.y = TANK.DECK; Tank.placeBarge(B); };
+Tank.resetBarge = function () { if (Tank.barge) Tank.dock(Tank.barge); };
+Tank.placeBarge = function (B) { if (B.ramp) B.ramp.rotation.x = B.down ? -0.45 : 1.45; B.grp.position.set(B.x, B.y, B.z); B.grp.rotation.set(0, B.yaw, Math.sin(B.t * 0.9) * 0.012 * (B.v > 0 ? 1 : 0.3)); };
+/* where (x, z) sits on the barge: local along (+ toward the bow) and across, or null */
+Tank.onBarge = function (x, z, pad) {
+  const B = Tank.barge; if (!B) return null; const s = Math.sin(B.yaw), c = Math.cos(B.yaw), dx = x - B.x, dz = z - B.z, al = dx * s + dz * c, ac = dx * c - dz * s, p = pad || 0;
+  if (Math.abs(ac) < TANK.BW / 2 - 0.3 + p && al > -TANK.BL / 2 + 0.3 - p - (B.down ? 3.2 : 0) && al < TANK.BL / 2 + 3.2 + p) return { al, ac }; return null;
+};
+/* the deck is ground (from Bastion.ground, 02_world.js groundAt); its bulwarks keep you on (06_car.js collideStatic) */
+Tank.ground = function (x, z, o) {
+  const q = Tank.onBarge(x, z); if (!q) return; const B = Tank.barge, h = q.al > TANK.BL / 2 ? B.y - (q.al - TANK.BL / 2) * 0.05 - 0.1 : q.al < -TANK.BL / 2 ? B.y - (-TANK.BL / 2 - q.al) * 0.5 : B.y;
+  if (h > o.h - 0.5) { o.h = h; o.water = false; o.road = true; o.mu = 0.95; o.rr = 0.015; o.rough = 0.02; }
+};
+Tank.collide = function (c, px, pz, R, P) {
+  const B = Tank.barge; if (!B || c.y < B.y - 0.8) return; const q = Tank.onBarge(px, pz, 3); if (!q) return; const s = Math.sin(B.yaw), co = Math.cos(B.yaw), half = TANK.BW / 2 - 0.35;
+  if (Math.abs(q.ac) + R > half && q.al < TANK.BL / 2) { const sg = q.ac > 0 ? -1 : 1; contact(c, px, pz, co * sg, -s * sg, Math.abs(q.ac) + R - half, 0, 0, P); }
+  if (!B.down && q.al - R < -TANK.BL / 2 + 0.35) contact(c, px, pz, s, co, -TANK.BL / 2 + 0.35 - (q.al - R), 0, 0, P);
+  if (Tank.mis === 'sail' && q.al + R > TANK.BL / 2 - 0.5) contact(c, px, pz, -s, -co, q.al + R - TANK.BL / 2 + 0.5, 0, 0, P);   /* the ramp is up while at sea */
+};
+
+/* ---------- every frame ---------- */
+Tank.update = function (dt) {
+  if (!Bastion.s) return; if (!Tank.built) { Tank.build(); if (!Tank.built) return; }
+  Tank.t += dt; const B = Tank.barge;
+  /* climbing in */
+  const Y = Tank.yardPos(); Tank.near = Foot.on && Tank.yard && Tank.yard.visible && Math.hypot(Foot.x - Y.x, Foot.z - Y.z) < 5 && App.mode === 'play';
+  /* the gun: turret slews toward where you look; reload */
+  if (Tank.mine() && !Foot.on && !Fly.on) {
+    if (Cam.dragging) Tank.aimY = car.yaw + Cam.lookYaw;
+    if (Keys.KeyJ) Tank.aimY += dt * 1.0; if (Keys.KeyL) Tank.aimY -= dt * 1.0;
+    const want = angDiff(car.yaw, Tank.aimY); Tank.turY += clamp(angDiff(Tank.turY, want), -dt * 0.9, dt * 0.9);
+    Tank.gunP += (Tank.aimP - Tank.gunP) * Math.min(1, dt * 3); Tank.rel = Math.max(0, Tank.rel - dt);
+  }
+  Tank.stepShells(dt);
+  /* the escape */
+  if (Tank.mis === 'stolen' && Tank.mine() && !Foot.on) {
+    const q = Tank.onBarge(car.x, car.z); if (q && q.al < TANK.BL / 2 - 2 && Math.abs(car.speed) < 1.5) { Tank.mis = 'aboard'; Tank.castT = 3; UI.banner('Hold on · the barge is casting off', 'ABOARD'); }
+    if (Math.hypot(car.x - BASTION.X, car.z - BASTION.Z) > BASTION.R + 300 && !q) { UI.toast('The tank can\'t swim · it sank and you were fished out', 'bad'); Tank.knocked(); }
+  }
+  if (Tank.mis === 'aboard') { Tank.castT -= dt; Tank.ride(B, 0); if (Tank.castT <= 0) Tank.sail(); }
+  if (Tank.mis === 'sail') {
+    /* it backs off the quay and runs stern first for the coast */
+    B.t += dt; const dx = Tank.dest.x - B.x, dz = Tank.dest.z - B.z, d = Math.hypot(dx, dz), mv = Math.atan2(dx, dz);
+    B.yaw += clamp(angDiff(B.yaw, mv + Math.PI), -dt * 0.16, dt * 0.16);   /* stern first: the stern ramp goes down on the beach, in front of the tank */ B.v = Math.min(TANK.SAIL * (d < 150 ? Math.max(0.3, d / 150) : 1), B.v + dt * 2.5);
+    const ox = B.x, oz = B.z; B.x += Math.sin(mv) * B.v * dt; B.z += Math.cos(mv) * B.v * dt; B.run = (B.run || 0) + Math.hypot(B.x - ox, B.z - oz); B.y = TANK.DECK - 0.15 + Math.sin(B.t * 1.3) * 0.12; Tank.placeBarge(B); Tank.ride(B, B.v);
+    if (Math.random() < dt * 20) { const s = Math.sin(mv), c = Math.cos(mv); emit(Part.smoke, B.x - s * (TANK.BL / 2 + 1), 0.3, B.z - c * (TANK.BL / 2 + 1), (Math.random() - 0.5) * 2, 0.6, (Math.random() - 0.5) * 2, 1.6, 1.2, 2.5, 0.95, 0.97, 1, 0.5, 0); }
+    Tank.stepBoats(dt); Tank.stepCoast(dt);
+    if (d < 20 || (B.run > 400 && terrainNoRoad(B.x + Math.sin(mv) * (TANK.BL / 2 + 4), B.z + Math.cos(mv) * (TANK.BL / 2 + 4)) > -0.6)) { Tank.mis = 'beached'; B.v = 0; B.down = true; Tank.rideQ = null; UI.banner('The ramp is down · drive off onto the beach', 'ASHORE'); Tank.endBoats(); }
+  }
+  if (Tank.mis === 'beached' && Tank.mine() && !Tank.onBarge(car.x, car.z, 4) && terrainHeight(car.x, car.z) > 0.6) Tank.deliver();
+  if (Tank.mis !== 'idle' && Tank.mis !== 'done' && Tank.mine() && car.health <= 0) Tank.knocked();
+  if (Tank.mis !== 'idle' && Tank.mis !== 'done' && !Tank.mine() && !Foot.on) Tank.giveBack();
+};
+/* keep the tank on the moving deck */
+Tank.ride = function (B, v) {
+  if (!Tank.mine() || Foot.on) return; const q = Tank.onBarge(car.x, car.z, 2); if (!q) return;
+  if (!Tank.rideQ) Tank.rideQ = { al: q.al, ac: q.ac, dy: angDiff(B.yaw, car.yaw) };
+  const R = Tank.rideQ, s = Math.sin(B.yaw), c = Math.cos(B.yaw); car.x = B.x + s * R.al + c * R.ac; car.z = B.z + c * R.al - s * R.ac; car.y = B.y; car.yaw = B.yaw + R.dy;
+  car.vx = s * v; car.vz = c * v; car.speed = 0; car.vy = 0; car.air = false; car.thr = 0;
+};
+Tank.sail = function () {
+  const B = Tank.barge; Tank.mis = 'sail'; B.t = 0; B.v = 0; B.run = 0; Tank.rideQ = null;
+  /* the nearest stretch of the main island's coast to the west */
+  let best = null; for (let a = -0.7; a <= 0.7; a += 0.05) { const yaw = -Math.PI / 2 + a; for (let r = 400; r < 4000; r += 25) { const x = B.x + Math.sin(yaw) * r, z = B.z + Math.cos(yaw) * r; if (terrainNoRoad(x, z) > 0.8) { if (!best || r < best.r) best = { r, x: B.x + Math.sin(yaw) * (r - 18), z: B.z + Math.cos(yaw) * (r - 18) }; break; } } }
+  Tank.dest = best || { x: 2900, z: 3300 }; UI.banner('Patrol boats are coming · fight them off from the deck (B fires)', 'UNDER WAY'); Tank.spawnBoats(); Tank.cg = BS_L.cguns.map((g) => ({ x: BASTION.X + g[0] - 16, z: BASTION.Z + g[1], hp: 2, t: 3 + Math.random() * 3 }));
+};
+Tank.deliver = function () {
+  Tank.mis = 'done'; const S = save.bastion || (save.bastion = { reg: {}, tank: false }); S.tank = true; save.owned[TANK.ID] = true; writeSave();
+  UI.banner('The Bulwark MBT is yours · find it in your garage', 'TANK DELIVERED'); if (Snd.ok) Snd.win(); Guards.reset();
+  setTimeout(() => { if (Tank.mis === 'done') { Tank.mis = 'idle'; Tank.resetBarge(); if (Tank.yard) { Tank.yard.visible = true; if (Tank.yardBox) Tank.yardBox[4] = BASTION.H + 2.4; } } }, 15000);
+};
+Tank.knocked = function () {
+  const x = car.x, y = car.y, z = car.z; Tank.boom(x, y + 1.5, z, 2.2, true); Tank.giveBack(); Tank.rideQ = null;
+  Vit.hurt(500, 'Knocked out · the tank was knocked out');
+};
+Tank.hit = function (dmg, why) { if (!Tank.mine() || devOn('god')) return; car.health -= dmg; App.dmg = Math.min(1, App.dmg + dmg * 0.02); Cam.shake = Math.max(Cam.shake, Math.min(1, dmg * 0.08)); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.08, 0.35, 900, 6000, Snd.sfx); void why; };
+
+/* ---------- the gun ---------- */
+Tank.fire = function () {
+  if (!Tank.mine() || Foot.on || Tank.rel > 0) return; Tank.rel = TANK.RELOAD;
+  const yaw = car.yaw + Tank.turY, s = Math.sin(yaw), c = Math.cos(yaw), x = car.x + s * 6.3, z = car.z + c * 6.3, y = car.y + 2.05 + Math.sin(Tank.gunP) * 4.3;
+  let el = Tank.gunP, ay = yaw;
+  /* aim assist: a boat, a bunker or a guard close to the line of fire: lay the gun on it, with lead */
+  const tg = Tank.targets().map((t) => { const dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz), da = Math.abs(angDiff(yaw, Math.atan2(dx, dz))); return { t, d, da }; }).filter((q) => q.da < TANK.ASSIST && q.d > 8 && q.d < 900).sort((a, b) => a.da - b.da)[0];
+  if (tg) { const T = tg.t, tof = tg.d / TANK.V0, tx = T.x + (T.vx || 0) * tof, tz = T.z + (T.vz || 0) * tof, dd = Math.hypot(tx - x, tz - z), dy = (T.y || 1) - y; ay = Math.atan2(tx - x, tz - z); el = clamp(Math.atan2(dy + 0.5 * G * (dd / TANK.V0) ** 2, dd), -0.15, 0.5); }
+  const cv = Math.cos(el); Tank.shells.push({ x, y, z, vx: Math.sin(ay) * cv * TANK.V0 + car.vx, vy: Math.sin(el) * TANK.V0, vz: Math.cos(ay) * cv * TANK.V0 + car.vz, t: 0 });
+  for (let i = 0; i < 14; i++) emit(Part.smoke, x, y, z, s * (4 + Math.random() * 6) + (Math.random() - 0.5) * 3, Math.random() * 2, c * (4 + Math.random() * 6) + (Math.random() - 0.5) * 3, 1.4, 1.2, 4, 0.7, 0.68, 0.62, 0.8, -0.2);
+  emit(Part.fire, x, y, z, s * 6, 0, c * 6, 0.12, 3, 6, 1, 0.8, 0.4, 1, 0); Cam.shake = Math.max(Cam.shake, 1.0);
+  if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.9, 0.9, 20, 900, Snd.sfx); Snd.noiseHit(t, 0.15, 0.6, 400, 6000, Snd.sfx); }
+  for (const g of Guards.list) if (g.mode !== 'down' && Math.hypot(g.x - car.x, g.z - car.z) < 300 && g.mode !== 'alert') Guards.raise(g, { x: car.x, z: car.z });
+};
+Tank.targets = function () {
+  const L = []; for (const b of Tank.boats) if (b.hp > 0) L.push({ x: b.x, z: b.z, y: 1, vx: Math.sin(b.yaw) * b.v, vz: Math.cos(b.yaw) * b.v, k: 'boat', o: b });
+  for (const g of Tank.cg) if (g.hp > 0) L.push({ x: g.x, z: g.z, y: terrainHeight(g.x, g.z) + 2, k: 'cg', o: g });
+  for (const g of Guards.list) if (g.mode !== 'down') L.push({ x: g.x, z: g.z, y: g.y + 1, k: 'guard', o: g });
+  return L;
+};
+Tank.stepShells = function (dt) {
+  for (const S of Tank.shells) {
+    const n = 4, h = dt / n; for (let i = 0; i < n && !S.dead; i++) {
+      S.vy -= G * h; S.x += S.vx * h; S.y += S.vy * h; S.z += S.vz * h; S.t += h;
+      const gh = terrainHeight(S.x, S.z); let hitB = null; for (const b of Tank.boats) if (b.hp > 0 && Math.hypot(b.x - S.x, b.z - S.z) < 7 && S.y < 5) hitB = b;
+      if (hitB || S.y < Math.max(gh, 0) || S.t > 8) { S.dead = true; Tank.boom(S.x, Math.max(S.y, gh, 0.2), S.z, 1, false, gh < 0 && !hitB); }
+    }
+    if (!S.dead && Math.random() < 0.6) emit(Part.smoke, S.x, S.y, S.z, 0, 0, 0, 0.5, 0.3, 1.2, 0.8, 0.78, 0.72, 0.5, 0);
+  }
+  Tank.shells = Tank.shells.filter((S) => !S.dead);
+};
+/* a shell bursting: fire, smoke and debris, or a tall white splash in the sea; it wrecks boats and bunkers and knocks people down */
+Tank.boom = function (x, y, z, k, big, water) {
+  if (water) { for (let i = 0; i < 30; i++) emit(Part.smoke, x, 0.3, z, (Math.random() - 0.5) * 4, 6 + Math.random() * 10, (Math.random() - 0.5) * 4, 1.6, 1.5, 3, 0.92, 0.95, 1, 0.9, 9); }
+  else { for (let i = 0; i < 40 * k; i++) emit(Part.fire, x, y, z, (Math.random() - 0.5) * 14, Math.random() * 10, (Math.random() - 0.5) * 14, 0.35 + Math.random() * 0.4, 2.5, 4, 1, 0.55 + Math.random() * 0.3, 0.2, 1, 2); for (let i = 0; i < 30 * k; i++) emit(Part.smoke, x, y, z, (Math.random() - 0.5) * 8, Math.random() * 6, (Math.random() - 0.5) * 8, 3 + Math.random() * 2, 2.5, 6, 0.12, 0.11, 0.1, 0.9, -0.4); }
+  const d = Math.hypot(x - Pl.x, z - Pl.z); Cam.shake = Math.max(Cam.shake, clamp(2.5 - d / 60, 0, 2.5)); if (Snd.ok) { const t = Snd.ctx.currentTime, kk = clamp(1.4 - d / 500, 0.1, 1); Snd.noiseHit(t, 1.6, 0.9 * kk, 0, 260, Snd.sfx); Snd.noiseHit(t + 0.05, 0.6, 0.5 * kk, 200, 3000, Snd.sfx); }
+  for (const b of Tank.boats) if (b.hp > 0 && Math.hypot(b.x - x, b.z - z) < 8 * k) Tank.sink(b);
+  for (const g of Tank.cg) if (g.hp > 0 && Math.hypot(g.x - x, g.z - z) < 14) { g.hp--; if (g.hp <= 0) UI.toast('Coastal gun destroyed', 'good'); }
+  for (const g of Guards.list) if (g.mode !== 'down' && Math.hypot(g.x - x, g.z - z) < 9 * k) { g.mode = 'down'; g.downT = BSG.DOWN_T; g.state = 'down'; g.vx = (g.x - x) * 0.6; g.vz = (g.z - z) * 0.6; g.vy = 3; }
+};
+
+/* ---------- the chase: patrol boats ---------- */
+let _tkBoatGeo = null;
+Tank.spawnBoats = function () {
+  if (!_tkBoatGeo) { const gb = new GB(0, 0, false); Bastion.patrolBoat(gb, 0, 0, 0); _tkBoatGeo = gb.mesh(MAT.prop, true, true).geometry; }
+  Tank.endBoats(); const B = Tank.barge;
+  for (let i = 0; i < TANK.BOATS; i++) { const m = new THREE.Mesh(_tkBoatGeo, MAT.prop); m.castShadow = true; scene.add(m);
+    const x = BASTION.X + BS_HB.u0 - 60 - i * 40, z = BASTION.Z + BS_HB.pierV - 10 - i * 25; Tank.boats.push({ m, x, z, yaw: -Math.PI / 2, v: 0, hp: 1, ang: i * 2.1, r: 70 + i * 20, fireT: 2 + i, canT: 6 + i * 2, burst: 0, sink: 0 }); }
+  void B;
+};
+Tank.endBoats = function () { for (const b of Tank.boats) scene.remove(b.m); Tank.boats = []; };
+Tank.sink = function (b) { b.hp = 0; b.sink = 0.01; Tank.boom(b.x, 1.5, b.z, 1.4, true); UI.toast('Patrol boat hit!', 'good'); };
+Tank.stepBoats = function (dt) {
+  const B = Tank.barge, T = { x: car.x, y: car.y + 1.5, z: car.z, k: 'car', sneak: false, run: true, v: B.v };
+  for (const b of Tank.boats) {
+    if (b.hp <= 0) { b.sink += dt; b.m.position.set(b.x, -b.sink * 1.2, b.z); b.m.rotation.set(b.sink * 0.15, b.yaw, b.sink * 0.25); if (b.sink > 6) b.m.visible = false; continue; }
+    b.ang += dt * 0.22; const tx = B.x + Math.sin(b.ang) * b.r, tz = B.z + Math.cos(b.ang) * b.r, dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz);
+    b.yaw += clamp(angDiff(b.yaw, Math.atan2(dx, dz)), -dt * 1.1, dt * 1.1); b.v += (Math.min(26, 10 + d * 0.15) - b.v) * Math.min(1, dt * 0.8);
+    b.x += Math.sin(b.yaw) * b.v * dt; b.z += Math.cos(b.yaw) * b.v * dt; b.m.position.set(b.x, Math.sin(Tank.t * 2 + b.ang) * 0.12, b.z); b.m.rotation.set(-0.04, b.yaw, Math.sin(Tank.t * 1.7 + b.ang) * 0.04);
+    if (Math.random() < dt * 14) emit(Part.smoke, b.x - Math.sin(b.yaw) * 8, 0.3, b.z - Math.cos(b.yaw) * 8, (Math.random() - 0.5) * 2, 0.5, (Math.random() - 0.5) * 2, 1.2, 1, 2, 0.95, 0.97, 1, 0.45, 0);
+    const dd = Math.hypot(car.x - b.x, car.z - b.z); if (dd > 260) continue;
+    /* machine gun bursts, a cannon round now and then */
+    b.fireT -= dt; if (b.fireT <= 0) { if (b.burst <= 0) b.burst = 6; b.burst--; b.fireT = b.burst > 0 ? 0.09 : 1.6 + Math.random() * 1.4;
+      const hit = Math.random() < clamp(0.45 - dd / 600, 0.1, 0.4), mx = b.x + Math.sin(b.yaw) * 5.4, mz = b.z + Math.cos(b.yaw) * 5.4, miss = hit ? 0.4 : 3 + dd * 0.03;
+      Guards.shots.push({ a: [mx, 2.7, mz], b: [T.x + (Math.random() - 0.5) * miss, T.y + (Math.random() - 0.5) * miss * 0.4, T.z + (Math.random() - 0.5) * miss], t: 0.05 }); emit(Part.fire, mx, 2.7, mz, 0, 0, 0, 0.05, 0.6, 1.5, 1, 0.8, 0.4, 1, 0);
+      if (Snd.ok && b.burst % 2 === 0) Snd.noiseHit(Snd.ctx.currentTime, 0.06, 0.25 * clamp(1 - dd / 300, 0.1, 1), 300, 4000, Snd.sfx);
+      if (hit) Tank.hit(TANK.MG, 'mg'); }
+    b.canT -= dt; if (b.canT <= 0) { b.canT = 7 + Math.random() * 4; const hit = Math.random() < 0.4; Tank.splash(hit ? car.x : car.x + (Math.random() - 0.5) * 30, hit ? car.z : car.z + (Math.random() - 0.5) * 30, hit, TANK.CAN); }
+  }
+};
+/* the coastal guns: big rounds while you are in their reach */
+Tank.stepCoast = function (dt) {
+  for (const g of Tank.cg) { if (g.hp <= 0) { if (Math.random() < dt * 8) emit(Part.smoke, g.x, terrainHeight(g.x, g.z) + 4, g.z, 0, 3, 0, 4, 3, 6, 0.1, 0.1, 0.1, 0.8, -0.3); continue; }
+    const d = Math.hypot(car.x - g.x, car.z - g.z); if (d > 1800) continue; g.t -= dt; if (g.t > 0) continue; g.t = 5 + Math.random() * 3;
+    emit(Part.fire, g.x, terrainHeight(g.x, g.z) + 3, g.z, 0, 0, 0, 0.2, 5, 6, 1, 0.7, 0.3, 1, 0); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.8, 0.5 * clamp(1 - d / 2000, 0.1, 1), 0, 300, Snd.sfx);
+    const hit = Math.random() < 0.3; setTimeout(() => { if (Tank.mis === 'sail') Tank.splash(hit ? car.x : car.x + (Math.random() - 0.5) * 50, hit ? car.z : car.z + (Math.random() - 0.5) * 50, hit, TANK.CG); }, 1000 + d * 0.6);
+  }
+};
+Tank.splash = function (x, z, hit, dmg) { if (hit) { Tank.boom(x, car.y + 1, z, 0.7, false); Tank.hit(dmg, 'shell'); } else Tank.boom(x, 0.2, z, 1, false, true); };
+
+/* ---------- keys, the prompt, the mouse ---------- */
+Tank.key = function (code) {
+  if (code === 'KeyF' && Tank.near && Foot.on) { Tank.take(); return true; }
+  if ((code === 'KeyB') && Tank.mine() && !Foot.on && !Fly.on && App.mode === 'play') { Tank.fire(); return true; }
+  return false;
+};
+Tank.prompt = function (pr) {
+  let h = null;
+  if (Tank.near && Foot.on) h = (TouchIn.on ? '<em>TANK</em> ' : '<em>F</em> ') + 'Climb into the Bulwark MBT · the guards will hear it';
+  else if (Tank.mis === 'stolen') h = '<em>TANK</em> Down to the harbour, up the barge\'s ramp and stop on the deck · B fires · J/L turret · health ' + Math.max(0, Math.round(car.health));
+  else if (Tank.mis === 'sail' || Tank.mis === 'aboard') h = '<em>UNDER FIRE</em> B fires (the gun lays itself on a boat near your aim) · J/L or drag to turn the turret · armour ' + Math.max(0, Math.round(car.health)) + ' · boats left ' + Tank.boats.filter((b) => b.hp > 0).length;
+  if (!h) return false; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
+};
+window.addEventListener('mousedown', (e) => { if (e.button === 0 && typeof App !== 'undefined' && App.mode === 'play' && Tank.mine() && !Foot.on && !Fly.on && e.target && e.target.tagName === 'CANVAS') Tank.fire(); });
+
+/* ---- js/08_bastion.js ---- */
+/* ================= FORT BASTION: the military base island =================
+   An island out to sea south-east of the main island, between it and Isla Solana, that holds a fortified military base. You cannot land on it:
+   its air defences shoot down anything that flies low over it (unless it's one of its own helicopters), and there is nowhere to put a plane
+   down. Fly over it high and bail out (F above 60 m), and come down under your parachute (08_para.js).
+   On the island:
+   - a level plateau inside a fence with eight watchtowers and a gate: the headquarters with its flags, four barracks, the mess hall, a parade
+     ground, the motor pool with its tank yard, a hangar, two helipads and a control tower, a fuel farm, ammunition bunkers, four anti-aircraft
+     guns, containers, sandbags, barriers and floodlights; a radar dome, a turning radar dish and a lattice comms mast on the rocky ridge;
+   - a road down from the gate to the harbour: a concrete apron, a pier, a boathouse, a dockside crane, two moored patrol boats, and the barge
+     and its tug (the tank's way out: 08_bastank.js); two coastal gun bunkers on the cliffs.
+   The guards are in 08_basguard.js, the helicopters in 08_basheli.js, the tank and the barge run in 08_bastank.js.
+   Everything solid is put into the chunks' colliders as they are built (Bastion.chunk), so cars, people and aircraft all hit it. */
+const BASTION = { X: 6300, Z: 3500, R: 650, H: 14, FENCE: 300, APRON: 2.4, NAME: 'Fort Bastion', ISLE: 'Bastion Island', AA_AGL: 160, AA_T: 5 };
+const Bastion = { s: null, built: false, group: null, boxes: [], cyls: [], near: false, aaT: 0, warnT: 0, onIsle: false, said: false, dish: null, lights: [] };
+
+/* ---------- the layout (local metres: u east, v south, from the island's middle) ---------- */
+const BS_L = {
+  hq: [-30, -95, 46, 24, 9.5], mess: [62, -38, 30, 20, 6.5], hangar: [135, 112, 52, 40, 14], shed: [-130, 72, 64, 26, 9], tower: [205, 70, 7, 7, 17],
+  barracks: [[90, -185], [90, -160], [90, -135], [90, -110]], pads: [[100, 32], [170, 32]], fuel: [[-195, -62], [-195, -36], [-169, -62], [-169, -36]],
+  bunkers: [[-205, -165], [-175, -180], [-145, -192]], aa: [[-205, 195], [195, -205], [205, 200], [-210, -200]], yard: [-130, 118, 80, 42],
+  conts: [[-60, 178, 0], [-42, 178, 1], [-60, 181, 2, 1], [40, 186, 3], [58, 186, 0], [76, 186, 1], [40, 189, 2, 1], [-20, 218, 3], [-2, 218, 0], [-20, 221, 1, 1], [150, -60, 2], [150, -56, 0, 1], [168, -60, 1]],
+  radar: [395, -40], dish: [360, 50], mast: [330, -150], gate: -300, cguns: [[-505, -170], [-505, 170]],
+  parade: [-60, -38, 70, 36], tents: [[-110, -130], [-90, -130], [-70, -130], [-110, -150], [-90, -150]], trucks: [[-160, 118, 1.57], [-145, 118, 1.57], [-100, 118, 1.57], [10, 60, 0], [-250, 10, 0]]
+};
+/* the harbour (local u of the apron's west edge, and its extent) */
+const BS_HB = { u0: -BASTION.R - 40, u1: -BASTION.R + 95, v0: -80, v1: 80, pierV: -70, bargeU: -BASTION.R - 70, bargeV: 10 };
+
+Bastion.plan = function () { Bastion.s = { x: BASTION.X, z: BASTION.Z }; Bastion.layout(); };
+/* the island's edge, warped */
+Bastion.edge = (u, v) => Math.hypot(u * 0.95, v * 1.08) + noise2(u * 0.003 + 11, v * 0.003 - 4) * 90 + noise2(u * 0.012, v * 0.012) * 18;
+Bastion.raw = function (x, z) {
+  const u = x - BASTION.X, v = z - BASTION.Z, R = BASTION.R, re = Bastion.edge(u, v);
+  if (re > R + 650) return -24;
+  let h = BASTION.H + noise2(u * 0.02, v * 0.02) * 0.25;
+  /* the ridge in the east, rocky hills */
+  const rg = sstep(310, 430, u + noise2(v * 0.01, 3) * 30); h += rg * (14 + fbm(u * 0.006 + 2, v * 0.006 - 7, 3) * 16 + Math.max(0, 1 - Math.abs(v + 60) / 260) * 14);
+  /* outside the fence it rolls a little */
+  const out = sstep(BASTION.FENCE + 20, BASTION.FENCE + 90, Math.hypot(u, v)); h += out * (fbm(u * 0.01 - 3, v * 0.01 + 1, 2) * 4);
+  /* cliffs down to a rocky shore all round */
+  h = lerp(h, 1.2 + noise2(u * 0.05, v * 0.05) * 0.6, sstep(R - 160, R - 70, re));
+  const shelf = lerp(-3, -24, sstep(R + 20, R + 450, re)); h = lerp(h, shelf, sstep(R - 40, R + 30, re));
+  return h;
+};
+/* the harbour cut into the west shore, the road down to it, the base plateau levelled */
+Bastion.shape = function (x, z, h) {
+  const u = x - BASTION.X, v = z - BASTION.Z; if (Math.abs(u) > BASTION.R + 900 || Math.abs(v) > BASTION.R + 900) return h;
+  const w0 = 1 - sstep(BASTION.R + 500, BASTION.R + 850, Math.hypot(u, v)); if (w0 > 0) h = Math.max(h, lerp(h, Bastion.raw(x, z), w0));
+  const fr = Math.hypot(u, v); if (fr < BASTION.FENCE + 40) h = lerp(h, BASTION.H, 1 - sstep(BASTION.FENCE + 10, BASTION.FENCE + 40, fr));
+  /* the road: from the gate down to the apron, 12 m wide */
+  const ru0 = BASTION.FENCE + 10, ru1 = BS_HB.u1 + BASTION.R - BASTION.R; const g0 = -ru0, g1 = BS_HB.u1;
+  if (u < g0 + 10 && u > g1 - 10 && Math.abs(v) < 26) { const t = clamp((g0 - u) / (g0 - g1), 0, 1), rh = lerp(BASTION.H, BASTION.APRON, sm01(t)), w = 1 - sstep(7, 24, Math.abs(v)); h = lerp(h, rh, w); }
+  /* the apron: flat concrete; past its west edge, deep water for the barge */
+  if (u > BS_HB.u0 - 300 && u < BS_HB.u1 + 40 && v > BS_HB.v0 - 60 && v < BS_HB.v1 + 60) {
+    const inA = (1 - sstep(BS_HB.u1, BS_HB.u1 + 30, u)) * (1 - sstep(0, 40, Math.max(BS_HB.v0 - v, v - BS_HB.v1)));
+    if (u >= BS_HB.u0) h = lerp(h, BASTION.APRON, inA);
+    else { const sea = (1 - sstep(0, 50, Math.max(BS_HB.v0 - v, v - BS_HB.v1))) * sstep(0, 8, BS_HB.u0 - u); h = lerp(h, Math.min(h, -7), sea); if (u > BS_HB.u0 - 4) h = Math.min(h, BASTION.APRON - (BS_HB.u0 - u) * 2.4); }
+  }
+  return h;
+};
+Bastion.on = function (x, z) { return Bastion.s && Bastion.edge(x - BASTION.X, z - BASTION.Z) < BASTION.R - 50; };
+Bastion.inside = function (x, z) { return Math.hypot(x - BASTION.X, z - BASTION.Z) < BASTION.FENCE; };
+Bastion.ground = function (x, z, o) {
+  const u = x - BASTION.X, v = z - BASTION.Z; if (Math.abs(u) > BASTION.R + 60 || Math.abs(v) > BASTION.R + 60) return;
+  if (Bastion.paved(u, v)) { o.mu = 1; o.rr = 0.012; o.rough = 0.02; o.road = true; o.water = false; }
+};
+/* concrete and tarmac: inside the fence's roads and pads, the road down, the apron */
+Bastion.paved = function (u, v) {
+  if (u >= BS_HB.u0 && u <= BS_HB.u1 && v >= BS_HB.v0 && v <= BS_HB.v1) return true;
+  if (u < -BASTION.FENCE + 12 && u > BS_HB.u1 - 4 && Math.abs(v) < 7) return true;
+  const r = Math.hypot(u, v); if (r > BASTION.FENCE - 4) return false;
+  if (Math.abs(v) < 7 || Math.abs(u - 20) < 6 || Math.abs(v + 60) < 6) return true;   /* the main roads */
+  for (const p of BS_L.pads) if (Math.hypot(u - p[0], v - p[1]) < 13) return true;
+  const Y = BS_L.yard; if (Math.abs(u - Y[0]) < Y[2] / 2 && Math.abs(v - Y[1]) < Y[3] / 2) return true;
+  const Pq = BS_L.parade; if (Math.abs(u - Pq[0]) < Pq[2] / 2 && Math.abs(v - Pq[1]) < Pq[3] / 2) return true;
+  if (Math.abs(u - 135) < 30 && v > 88 && v < 150) return true;
+  return false;
+};
+const BS_TAR = lc(0x34373b), BS_CON = lc(0x8d8b84), BS_LINE = lc(0xd9c94a), BS_DIRT = lc(0x7a6a52), BS_ROCK = lc(0x6b665e), BS_GRASS = lc(0x5f6b44), BS_WHITE = lc(0xe8e8e2);
+Bastion.tint = function (x, z, h, slope, c) {
+  const u = x - BASTION.X, v = z - BASTION.Z; if (Math.abs(u) > BASTION.R + 80 || Math.abs(v) > BASTION.R + 80 || h < 0.6) return;
+  const k = 1 - sstep(BASTION.R - 150, BASTION.R - 70, Bastion.edge(u, v));
+  if (k > 0) { c.lerp(BS_GRASS, 0.55 * k); c.lerp(BS_ROCK, sstep(0.3, 0.6, slope) * k); }
+  const r = Math.hypot(u, v); if (r < BASTION.FENCE + 4) c.lerp(BS_DIRT, 0.88 * (0.8 + 0.2 * noise2(x * 0.05, z * 0.05)));
+  if (Bastion.paved(u, v)) {
+    const ap = u >= BS_HB.u0 && u <= BS_HB.u1, pad = BS_L.pads.some((p) => Math.hypot(u - p[0], v - p[1]) < 13);
+    c.copy(ap || pad || (Math.abs(u - BS_L.yard[0]) < 40 && Math.abs(v - BS_L.yard[1]) < 23) ? BS_CON : BS_TAR); c.multiplyScalar(0.94 + 0.06 * noise2(x * 0.3, z * 0.3));
+    void pad;
+  }
+};
+Bastion.clearTree = function (x, z) {
+  const u = x - BASTION.X, v = z - BASTION.Z; if (Math.abs(u) > BASTION.R + 60 || Math.abs(v) > BASTION.R + 60) return false;
+  if (Math.hypot(u, v) < BASTION.FENCE + 25) return true; if (u < -BASTION.FENCE + 30 && u > BS_HB.u0 - 30 && Math.abs(v) < BS_HB.v1 + 30) return true;
+  if (Math.hypot(u - BS_L.radar[0], v - BS_L.radar[1]) < 30 || Math.hypot(u - BS_L.dish[0], v - BS_L.dish[1]) < 22 || Math.hypot(u - BS_L.mast[0], v - BS_L.mast[1]) < 20) return true;
+  for (const g of BS_L.cguns) if (Math.hypot(u - g[0], v - g[1]) < 25) return true;
+  return false;
+};
+
+/* ---------- solids: boxes and cylinders in world metres, handed to the chunks as they are built ---------- */
+/* box: [x0, z0, x1, z1, yTop, yBottom]; a rotated footprint is boxed by its bounds */
+Bastion.addBox = function (u, v, w, d, y0, y1, yaw) {
+  const x = BASTION.X + u, z = BASTION.Z + v; if (yaw) { const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)), W = w * c + d * s, D = w * s + d * c; w = W; d = D; }
+  Bastion.boxes.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2, y1, y0]);
+};
+Bastion.addCyl = function (u, v, r, y0, y1) { Bastion.cyls.push([BASTION.X + u, BASTION.Z + v, r, y0, y1, 0, 2]); };
+Bastion.chunk = function (ch) {
+  if (!Bastion.s) return; const x0 = ch.x0, z0 = ch.z0, x1 = x0 + CHUNK, z1 = z0 + CHUNK;
+  if (x1 < BASTION.X - BASTION.R - 300 || x0 > BASTION.X + BASTION.R + 300 || z1 < BASTION.Z - BASTION.R - 300 || z0 > BASTION.Z + BASTION.R + 300) return;
+  for (const b of Bastion.boxes) if (b[2] > x0 && b[0] < x1 && b[3] > z0 && b[1] < z1) ch.cols.b.push([b[0], b[1], b[2], b[3], b[4], b[5], 0, 0, 0]);
+  for (const c of Bastion.cyls) if (c[0] + c[2] > x0 && c[0] - c[2] < x1 && c[1] + c[2] > z0 && c[1] - c[2] < z1) ch.cols.c.push(c.slice());
+};
+/* the solid layout: built once at planning, before any chunk */
+Bastion.layout = function () {
+  const H = BASTION.H, L = BS_L, B = (u, v, w, d, h, yaw, y0) => Bastion.addBox(u, v, w, d, (y0 || H), (y0 || H) + h, yaw);
+  B(L.hq[0], L.hq[1], L.hq[2], L.hq[3], L.hq[4]); B(L.mess[0], L.mess[1], L.mess[2], L.mess[3], L.mess[4]);
+  for (const b of L.barracks) B(b[0], b[1], 34, 12, 5.2);
+  /* the motor pool shed: back and side walls and the roof (open to the yard) */
+  const S = L.shed; B(S[0], S[1] - S[3] / 2 + 0.4, S[2], 0.8, S[4]); B(S[0] - S[2] / 2 + 0.4, S[1], 0.8, S[3], S[4]); B(S[0] + S[2] / 2 - 0.4, S[1], 0.8, S[3], S[4]);
+  for (let k = -2; k <= 2; k++) Bastion.addCyl(S[0] + k * 14, S[1] + S[3] / 2 - 0.5, 0.35, H, H + S[4]);
+  /* the hangar: walls, open at the front (south) */
+  const G = L.hangar; B(G[0], G[1] - G[3] / 2 + 0.5, G[2], 1, G[4]); B(G[0] - G[2] / 2 + 0.5, G[1], 1, G[3], G[4]); B(G[0] + G[2] / 2 - 0.5, G[1], 1, G[3], G[4]);
+  B(L.tower[0], L.tower[1], L.tower[2], L.tower[3], L.tower[4]);
+  for (const f of L.fuel) Bastion.addCyl(f[0], f[1], 6.5, H, H + 9);
+  for (const b of L.bunkers) B(b[0], b[1], 16, 12, 4.5);
+  for (const a of L.aa) Bastion.addCyl(a[0], a[1], 4.5, H, H + 1.3);
+  for (const c of L.conts) B(c[0], c[1], 12.2, 2.5, 2.6, 0, H + (c[3] ? 2.6 : 0));
+  for (const t of L.tents) B(t[0], t[1], 8, 5, 3);
+  for (const t of L.trucks) B(t[0], t[1], 2.6, 7, 3, t[2]);
+  /* filler on a grid: anywhere that's not road, pad, yard or an existing building */
+  const F = BASTION.FENCE; Bastion.fill = []; const rnd = mulberry32(7171), occ = [];
+  const oc = (u, v, w, d) => occ.push([u - w / 2 - 4, v - d / 2 - 4, u + w / 2 + 4, v + d / 2 + 4]);
+  oc(L.hq[0], L.hq[1] + 8, L.hq[2], L.hq[3] + 30); oc(L.mess[0], L.mess[1], L.mess[2], L.mess[3]); oc(L.hangar[0], L.hangar[1] + 10, L.hangar[2] + 20, L.hangar[3] + 20); oc(L.shed[0], L.shed[1], L.shed[2], L.shed[3]); oc(L.tower[0], L.tower[1], 12, 12);
+  for (const b of L.barracks) oc(b[0], b[1], 36, 14); for (const p of L.pads) oc(p[0], p[1], 30, 30); for (const f of L.fuel) oc(f[0], f[1], 16, 16); for (const b of L.bunkers) oc(b[0], b[1], 20, 18); for (const a of L.aa) oc(a[0], a[1], 12, 12);
+  oc(L.yard[0], L.yard[1], L.yard[2], L.yard[3]); oc(L.parade[0], L.parade[1] - 6, L.parade[2], L.parade[3] + 16); for (const c of L.conts) oc(c[0], c[1], 13, 4); for (const t of L.tents) oc(t[0], t[1], 9, 6); for (const t of L.trucks) oc(t[0], t[1], 8, 8);
+  const free = (u, v, w, d) => { if (Math.hypot(u, v) > F - 25 - Math.max(w, d) / 2) return false; if (Math.abs(v) < d / 2 + 12 || Math.abs(u - 20) < w / 2 + 12 || (Math.abs(v + 60) < d / 2 + 12 && u > -205 && u < 255)) return false;
+    for (const o of occ) if (u + w / 2 > o[0] && u - w / 2 < o[2] && v + d / 2 > o[1] && v - d / 2 < o[3]) return false; return true; };
+  for (let gu = -F + 30; gu < F - 30; gu += 34) for (let gv = -F + 30; gv < F - 30; gv += 30) { const t = rnd(), k = t < 0.25 ? 0 : t < 0.45 ? 1 : t < 0.62 ? 2 : t < 0.85 ? 3 : 4;
+    const w = [24, 14, 14, 4, 14][k], d = [14, 8, 9, 3, 1.1][k], h = [7, 3.4, 4.5, 2, 1][k], u = gu + (rnd() - 0.5) * 6, v = gv + (rnd() - 0.5) * 6; if (!free(u, v, w, d)) continue; Bastion.fill.push([k, u, v, w, d, h, 0]); oc(u, v, w, d);
+    if (k < 3) B(u, v, w, d, h + 0.5); else B(u, v, w, d, k === 3 ? 2.2 : 1); }
+  /* the fence: eight straight runs with a tower at each corner, a gate in the west */
+  for (let k = 0; k < 8; k++) { const a0 = (k + 0.5) / 8 * TAU, a1 = (k + 1.5) / 8 * TAU, ua = Math.cos(a0) * F, va = Math.sin(a0) * F, ub = Math.cos(a1) * F, vb = Math.sin(a1) * F;
+    const n = Math.ceil(Math.hypot(ub - ua, vb - va) / 4); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, uu = lerp(ua, ub, t), vv = lerp(va, vb, t); if (uu < -F * 0.9 && Math.abs(vv) < 9) continue; Bastion.addBox(uu, vv, 4.2, 4.2, H, H + 3.4); Bastion.boxes[Bastion.boxes.length - 1].see = true; }
+    Bastion.addCyl(Math.cos(a0) * F, Math.sin(a0) * F, 2.4, H, H + 9.5); }
+  /* the ridge: radar, dish, mast */
+  const rh = (u, v) => Bastion.raw(BASTION.X + u, BASTION.Z + v);
+  Bastion.addCyl(L.radar[0], L.radar[1], 10, rh(L.radar[0], L.radar[1]) - 1, rh(L.radar[0], L.radar[1]) + 14); Bastion.addCyl(L.dish[0], L.dish[1], 1.2, rh(L.dish[0], L.dish[1]), rh(L.dish[0], L.dish[1]) + 12);
+  Bastion.addCyl(L.mast[0], L.mast[1], 3, rh(L.mast[0], L.mast[1]), rh(L.mast[0], L.mast[1]) + 45);
+  for (const g of L.cguns) Bastion.addBox(g[0], g[1], 14, 14, rh(g[0], g[1]) - 1, rh(g[0], g[1]) + 4);
+  /* the harbour: the boathouse, the crane legs, the pier's bollards */
+  const ux = BS_HB.u1 - 25; Bastion.addBox(ux, -52, 30, 18, BASTION.APRON, BASTION.APRON + 8);
+  for (const [cu, cv] of [[BS_HB.u0 + 14, 38], [BS_HB.u0 + 14, 54], [BS_HB.u0 + 30, 38], [BS_HB.u0 + 30, 54]]) Bastion.addCyl(cu, cv, 0.6, BASTION.APRON, BASTION.APRON + 22);
+  Bastion.addBox(BS_HB.u0 + 70, 62, 12.2, 2.5, BASTION.APRON, BASTION.APRON + 5.2); Bastion.addBox(BS_HB.u0 + 70, 67, 12.2, 2.5, BASTION.APRON, BASTION.APRON + 2.6);
+};
+
+/* ---------- what you see ---------- */
+const _bsM = new THREE.Matrix4(), _bsQ = new THREE.Quaternion(), _bsE = new THREE.Euler(0, 0, 0, 'YXZ'), _bsV = new THREE.Vector3(), _bsS = new THREE.Vector3(), _bsC = new THREE.Color();
+Bastion.build = function () {
+  if (Bastion.built || !Bastion.s) return; Bastion.built = true;
+  const X = BASTION.X, Z = BASTION.Z, H = BASTION.H, L = BS_L, gb = new GB(X, Z, false), gl = new GB(X, Z, false);
+  const BOX = ni(new THREE.BoxGeometry(1, 1, 1)), CYL = ni(new THREE.CylinderGeometry(1, 1, 1, 16, 1)), CYL8 = ni(new THREE.CylinderGeometry(1, 1, 1, 8, 1)), SPH = ni(new THREE.SphereGeometry(1, 20, 12, 0, TAU, 0, Math.PI / 2)), CONE = ni(new THREE.ConeGeometry(1, 1, 12));
+  const col = (hex) => lc(hex);
+  /* put a unit shape at local (u, y, v), size (w, h, d), turned yaw */
+  const put = (g, u, y, v, w, h, d, c, yaw, rx, rz, tgt) => { _bsM.compose(_bsV.set(X + u, y, Z + v), _bsQ.setFromEuler(_bsE.set(rx || 0, yaw || 0, rz || 0)), _bsS.set(w, h, d)); (tgt || gb).geo(g, _bsM, c, 0); };
+  const box = (u, y, v, w, h, d, c, yaw, tgt) => put(BOX, u, y + h / 2, v, w, h, d, c, yaw, 0, 0, tgt);
+  const cyl = (u, y, v, r, h, c, seg8, tgt) => put(seg8 ? CYL8 : CYL, u, y + h / 2, v, r, h, r, c, 0, 0, 0, tgt);
+  const rod = (a, b, r, c) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz); _bsV.set(dx / l, dy / l, dz / l); _bsQ.setFromUnitVectors(new THREE.Vector3(0, 1, 0), _bsV); _bsM.compose(new THREE.Vector3(X + (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Z + (a[2] + b[2]) / 2), _bsQ, _bsS.set(r, l, r)); gb.geo(CYL8, _bsM, c, 0); };
+  const CONC = col(0xb7b2a6), CONC2 = col(0x9c978b), CONCD = col(0x6f6b63), OLIVE = col(0x55603a), OLIVED = col(0x3d4529), TAN = col(0xb59f72), STEEL = col(0x7d8389), STEELD = col(0x41464b), WIN = col(0x1d2a33), ROOF = col(0x50534f), RED = col(0xb3241f), WHITE = col(0xeeeeea), SAND = col(0xc2ad7e), SANDD = col(0xa18e62), BLK = col(0x16171a), YEL = col(0xe6b800), RUST = col(0x7a4a2a), GLASS = col(0x6f8fa3), LAMP = col(0xfff3c4);
+  const rh = (u, v) => Bastion.raw(X + u, Z + v);
+  /* a building: walls, a parapet, rows of windows, doors, roof units */
+  const bld = (u, v, w, d, h, wall, floors, opts) => {
+    opts = opts || {}; box(u, H, v, w, h, d, wall); box(u, H + h, v, w + 0.3, 0.5, d + 0.3, CONC2);
+    box(u, H, v, w + 0.4, 0.6, d + 0.4, CONCD);   /* plinth */
+    const fl = floors || 1, fh = h / fl;
+    for (let f = 0; f < fl; f++) { const y = H + f * fh + fh * 0.42, n = Math.floor(w / 4.2);
+      for (let i = 0; i < n; i++) { const x = u - w / 2 + (i + 0.5) * w / n; if (opts.door && f === 0 && i === Math.floor(n / 2)) continue; for (const s of [-1, 1]) { box(x, y, v + s * (d / 2 + 0.02), 1.8, 1.35, 0.08, WIN); box(x, y - 0.14, v + s * (d / 2 + 0.12), 2.1, 0.12, 0.24, CONC2); } }
+      const m = Math.floor(d / 4.2); for (let i = 0; i < m; i++) { const z = v - d / 2 + (i + 0.5) * d / m; for (const s of [-1, 1]) box(u + s * (w / 2 + 0.02), y, z, 0.08, 1.35, 1.8, WIN); } }
+    if (opts.door) for (const s of opts.door) { box(u, H, v + s * (d / 2 + 0.05), 3.2, 3.0, 0.12, STEELD); box(u, H + 3.0, v + s * (d / 2 + 1.2), 5, 0.22, 2.6, CONC2); box(u, H - 0.1, v + s * (d / 2 + 1.6), 6, 0.25, 3.2, CONC); }
+    for (let i = 0; i < Math.max(1, Math.floor(w / 14)); i++) { const x = u - w / 2 + 5 + i * 13; box(x, H + h, v - d / 4, 2.4, 1.3, 1.8, STEEL); box(x, H + h + 1.3, v - d / 4, 1.6, 0.1, 1.2, STEELD); }   /* air-con units */
+    if (opts.sign) Bastion.signBoard(opts.sign, u, H + h - 1.2, v + (opts.sv || 1) * (d / 2 + 0.1), opts.sv === -1 ? Math.PI : 0, Math.min(w * 0.6, 14));
+  };
+  /* HQ: two floors, a portico, three flag poles */
+  bld(L.hq[0], L.hq[1], L.hq[2], L.hq[3], L.hq[4], CONC, 2, { door: [1], sign: 'FORT BASTION · HEADQUARTERS', sv: 1 });
+  for (let i = -1; i <= 1; i++) { const u = L.hq[0] + i * 9, v = L.hq[1] + L.hq[3] / 2 + 16; cyl(u, H, v, 0.12, 14, WHITE); cyl(u, H, v, 0.5, 0.5, CONCD); Bastion.flag(u, H + 12.6, v, i === 0 ? 0 : i < 0 ? 1 : 2); }
+  for (const s of [-1, 1]) for (let k = 0; k < 6; k++) box(L.hq[0] + s * (6 + k * 3.2), H, L.hq[1] + L.hq[3] / 2 + 6, 1.2, 0.5, 1.2, col(0x6c7a45));   /* planters */
+  bld(L.mess[0], L.mess[1], L.mess[2], L.mess[3], L.mess[4], CONC2, 1, { door: [1, -1], sign: 'MESS HALL' });
+  for (const b of L.barracks) { bld(b[0], b[1], 34, 12, 5.2, col(0xa9a38f), 1, { door: [1] }); box(b[0], H + 5.2, b[1], 35, 0.8, 13, ROOF); }
+  /* the motor pool shed: steel portal frame, corrugated walls, open to the yard */
+  { const S = L.shed, w = S[2], d = S[3], h = S[4];
+    box(S[0], H, S[1] - d / 2 + 0.4, w, h, 0.8, OLIVE); box(S[0] - w / 2 + 0.4, H, S[1], 0.8, h, d, OLIVE); box(S[0] + w / 2 - 0.4, H, S[1], 0.8, h, d, OLIVE);
+    for (let k = 0; k < 16; k++) box(S[0] - w / 2 + 2 + k * (w - 4) / 15, H + 0.3, S[1] - d / 2 - 0.05, 0.12, h - 0.6, 0.12, OLIVED);   /* ribs */
+    put(BOX, S[0], H + h + 1.2, S[1] - d / 4, w + 1, 0.3, d / 2 + 1.4, ROOF, 0, -0.18); put(BOX, S[0], H + h + 1.2, S[1] + d / 4, w + 1, 0.3, d / 2 + 1.4, ROOF, 0, 0.18);
+    for (let k = -2; k <= 2; k++) { cyl(S[0] + k * 14, H, S[1] + d / 2 - 0.5, 0.35, h, STEELD, true); box(S[0] + k * 14, H + h - 0.6, S[1], 0.4, 0.6, d, STEELD); }
+    Bastion.signBoard('MOTOR POOL · 3RD ARMOURED', S[0], H + h + 1.0, S[1] + d / 2 + 0.6, 0, 18);
+    for (let k = 0; k < 4; k++) { box(S[0] - 22 + k * 11, H, S[1] - 6, 3, 1.6, 1.2, STEEL); box(S[0] - 22 + k * 11, H + 1.6, S[1] - 6, 3.2, 0.1, 1.4, STEELD); }   /* workbenches */
+    for (let k = 0; k < 6; k++) cyl(S[0] + 26, H, S[1] - 8 + k * 1.3, 0.32, 0.95, k % 2 ? OLIVED : RUST);   /* oil drums */ }
+  /* the tank yard: painted bays and jersey barriers */
+  { const Y = L.yard; for (let k = 0; k < 14; k++) for (const s of [-1, 1]) box(Y[0] - Y[2] / 2 + 3 + k * (Y[2] - 6) / 13, H, Y[1] + s * (Y[3] / 2 + 0.6), 2.6, 0.9, 0.6, CONC2);
+    for (let k = 0; k < 4; k++) box(Y[0] - 30 + k * 20, H + 0.01, Y[1], 0.25, 0.02, Y[3] - 6, YEL); }
+  /* the hangar: barrel roof, ribs, open front, a big door slid aside */
+  { const G = L.hangar, w = G[2], d = G[3], h = G[4], N = 14;
+    for (let i = 0; i < N; i++) { const a0 = Math.PI * i / N, a1 = Math.PI * (i + 1) / N, x0 = -Math.cos(a0) * w / 2, y0 = Math.sin(a0) * (h - 6) + 6, x1 = -Math.cos(a1) * w / 2, y1 = Math.sin(a1) * (h - 6) + 6;
+      gb.quadA([X + G[0] + x0, H + y0, Z + G[1] - d / 2], [X + G[0] + x1, H + y1, Z + G[1] - d / 2], [X + G[0] + x1, H + y1, Z + G[1] + d / 2], [X + G[0] + x0, H + y0, Z + G[1] + d / 2], -(x0 + x1) / w, 1, 0, OLIVE.r * (0.9 + 0.1 * (i % 2)), OLIVE.g * (0.9 + 0.1 * (i % 2)), OLIVE.b * (0.9 + 0.1 * (i % 2))); }
+    box(G[0] - w / 2 + 0.5, H, G[1], 1, 6, d, OLIVED); box(G[0] + w / 2 - 0.5, H, G[1], 1, 6, d, OLIVED); box(G[0], H, G[1] - d / 2 + 0.5, w, h, 1, OLIVED);
+    box(G[0] + w / 2 + 8, H, G[1] + d / 2 - 1, 16, 11, 0.8, STEEL); Bastion.signBoard('HANGAR 2 · AVIATION', G[0], H + h - 2, G[1] + d / 2 + 0.2, 0, 16); }
+  /* helipads: raised concrete rims and lights */
+  for (const p of L.pads) for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; cyl(p[0] + Math.cos(a) * 12, H, p[1] + Math.sin(a) * 12, 0.18, 0.25, k % 2 ? YEL : WHITE, true); }
+  /* the control tower: shaft, glass cab, antennae */
+  { const T = L.tower; box(T[0], H, T[1], T[2], T[4], T[3], CONC); box(T[0], H + T[4], T[1], T[2] + 3, 3.2, T[3] + 3, GLASS); box(T[0], H + T[4] - 0.3, T[1], T[2] + 3.6, 0.3, T[3] + 3.6, CONC2); box(T[0], H + T[4] + 3.2, T[1], T[2] + 3.6, 0.4, T[3] + 3.6, CONC2);
+    cyl(T[0] + 2, H + T[4] + 3.6, T[1], 0.06, 6, STEEL, true); cyl(T[0] - 2, H + T[4] + 3.6, T[1] + 1, 0.06, 4, STEEL, true); put(SPH, T[0], H + T[4] + 3.6, T[1] - 2, 1.2, 1.2, 1.2, WHITE); }
+  /* fuel farm: tanks in a bund wall, ladders, pipes */
+  for (const f of L.fuel) { cyl(f[0], H, f[1], 6.5, 9, col(0xcfd1c9)); put(SPH, f[0], H + 9, f[1], 6.5, 1.2, 6.5, col(0xbfc1b9)); for (let k = 0; k < 8; k++) box(f[0] + 6.6, H + 0.5 + k * 1.05, f[1], 0.1, 0.06, 0.8, STEELD); Bastion.decal(f[0], H + 5, f[1] + 6.55, 'JP-8', RED); }
+  { const fx = L.fuel[0][0] + 15, fz = L.fuel[0][1] + 15; for (const [a, b, c, d] of [[-305, -90, -235, -90], [-305, -20, -235, -20], [-305, -90, -305, -20], [-235, -90, -235, -20]]) { const len = Math.hypot(c - a, d - b); box((a + c) / 2, H, (b + d) / 2, Math.max(0.6, Math.abs(c - a)), 1.2, Math.max(0.6, Math.abs(d - b)), CONC2); } rod([-270, H + 1.2, -55], [-200, H + 1.2, -55], 0.25, STEEL); void fx; void fz; }
+  /* ammunition bunkers: earth mounds with steel doors */
+  for (const b of L.bunkers) { put(SPH, b[0], H, b[1], 9, 5.5, 7, col(0x5f6b44)); box(b[0], H, b[1] + 6.2, 3.6, 3.2, 0.5, STEELD); box(b[0], H + 3.2, b[1] + 6.4, 5.4, 0.5, 1.2, CONC); Bastion.decal(b[0], H + 2.2, b[1] + 6.47, 'AMMO', YEL); }
+  /* AA guns: sandbag rings, a turntable and twin barrels */
+  for (const a of L.aa) { for (let k = 0; k < 16; k++) { const t = k / 16 * TAU; put(BOX, a[0] + Math.cos(t) * 4.5, H + 0.45, a[1] + Math.sin(t) * 4.5, 1.9, 0.9, 0.9, k % 2 ? SAND : SANDD, -t); put(BOX, a[0] + Math.cos(t + 0.2) * 4.5, H + 1.2, a[1] + Math.sin(t + 0.2) * 4.5, 1.8, 0.6, 0.85, k % 2 ? SANDD : SAND, -t - 0.2); }
+    cyl(a[0], H, a[1], 1.6, 0.6, OLIVED); box(a[0], H + 0.6, a[1], 2.2, 1.0, 1.8, OLIVE); const yaw = Math.atan2(-a[0], -a[1]);
+    for (const s of [-0.35, 0.35]) { const dx = Math.sin(yaw), dz = Math.cos(yaw), px = Math.cos(yaw) * s, pz = -Math.sin(yaw) * s; rod([a[0] + px, H + 1.5, a[1] + pz], [a[0] + px + dx * 4.2, H + 4.4, a[1] + pz + dz * 4.2], 0.09, STEELD); } box(a[0], H + 1.6, a[1], 1.6, 0.6, 1.4, OLIVED, yaw); }
+  /* containers */
+  const CC = [col(0x8a3a2b), col(0x2f5d8a), col(0x55603a), col(0xb08a3a)];
+  for (const c of L.conts) { const y = H + (c[3] ? 2.6 : 0), cc = CC[c[2] % CC.length]; box(c[0], y, c[1], 12.2, 2.6, 2.44, cc); for (let k = 0; k < 20; k++) box(c[0] - 6 + 0.3 + k * 0.6, y + 0.1, c[1] - 1.24, 0.08, 2.4, 0.06, _bsC.copy(cc).multiplyScalar(0.8)); box(c[0] + 6.12, y + 0.1, c[1], 0.06, 2.4, 2.3, _bsC.copy(cc).multiplyScalar(0.7)); }
+  /* the parade ground: a saluting dais and a flag */
+  { const Pq = L.parade; box(Pq[0], H, Pq[1] - Pq[3] / 2 - 5, 14, 1.0, 5, CONC2); for (let k = 0; k < 4; k++) box(Pq[0] - 6 + k * 4, H + 1, Pq[1] - Pq[3] / 2 - 6.8, 0.06, 1.0, 0.06, STEEL); cyl(Pq[0], H, Pq[1] - Pq[3] / 2 - 10, 0.14, 16, WHITE); Bastion.flag(Pq[0], H + 14.6, Pq[1] - Pq[3] / 2 - 10, 0); }
+  /* the fence: posts, chain-link panels (dark, see-through enough), barbed wire, corner towers with searchlights; the gate */
+  const F = BASTION.FENCE;
+  for (let k = 0; k < 8; k++) {
+    const a0 = (k + 0.5) / 8 * TAU, a1 = (k + 1.5) / 8 * TAU, ua = Math.cos(a0) * F, va = Math.sin(a0) * F, ub = Math.cos(a1) * F, vb = Math.sin(a1) * F, len = Math.hypot(ub - ua, vb - va), n = Math.ceil(len / 3.2), yaw = Math.atan2(ub - ua, vb - va) + Math.PI / 2;
+    for (let i = 0; i <= n; i++) { const t = i / n, uu = lerp(ua, ub, t), vv = lerp(va, vb, t); if (uu < -F * 0.9 && Math.abs(vv) < 8) continue; cyl(uu, H, vv, 0.06, 3.4, STEELD, true); put(BOX, uu, H + 3.5, vv, 0.05, 0.05, 0.6, STEELD, yaw, 0.6); }
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, uu = lerp(ua, ub, t), vv = lerp(va, vb, t); if (uu < -F * 0.9 && Math.abs(vv) < 9) continue; put(BOX, uu, H + 1.65, vv, len / n, 3.1, 0.03, col(0x62676b), yaw + Math.PI / 2, 0, 0, gl); for (const y of [3.55, 3.75]) put(BOX, uu, H + y, vv, len / n, 0.025, 0.025, STEEL, yaw + Math.PI / 2); }
+    /* the corner tower */
+    const tu = ua, tv = va; for (const [du, dv] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) rod([tu + du, H, tv + dv], [tu + du * 0.7, H + 8, tv + dv * 0.7], 0.14, OLIVED);
+    box(tu, H + 8, tv, 4.4, 0.3, 4.4, OLIVED); for (const [du, dv, w, d] of [[0, -2.1, 4.4, 0.2], [0, 2.1, 4.4, 0.2], [-2.1, 0, 0.2, 4.4], [2.1, 0, 0.2, 4.4]]) box(tu + du, H + 8.3, tv + dv, w, 1.1, d, OLIVE);
+    for (const [du, dv] of [[-2.1, -2.1], [2.1, -2.1], [-2.1, 2.1], [2.1, 2.1]]) cyl(tu + du, H + 8.3, tv + dv, 0.1, 2.3, OLIVED, true); put(BOX, tu, H + 10.8, tv, 5.2, 0.3, 5.2, ROOF, 0.785);
+    Bastion.lights.push({ u: tu, v: tv, y: H + 9.6, a: a0 + Math.PI, ph: k }); cyl(tu, H + 9.3, tv, 0.35, 0.5, STEELD, true);
+  }
+  { const gu = -F; box(gu + 1, H, -9, 1.6, 4.6, 1.6, CONCD); box(gu + 1, H, 9, 1.6, 4.6, 1.6, CONCD); box(gu + 1, H + 4.6, 0, 1.4, 0.8, 19.6, CONCD); Bastion.signBoard('FORT BASTION · RESTRICTED AREA', gu - 0.4, H + 5.1, 0, -Math.PI / 2, 14);
+    box(gu + 8, H, -12, 4, 3, 3.2, CONC2); box(gu + 8, H + 1.2, -10.35, 3, 1.1, 0.06, WIN); box(gu + 8, H + 3, -12, 4.6, 0.3, 3.8, ROOF);   /* the gate hut */
+    put(BOX, gu + 3, H + 1.05, -4, 0.15, 0.15, 7.6, RED, 0, 0, 0); for (let k = 0; k < 4; k++) put(BOX, gu + 3, H + 1.05, -6.8 + k * 1.9, 0.17, 0.17, 0.9, WHITE); cyl(gu + 3, H, -8, 0.25, 1.1, STEELD, true);   /* the barrier arm */
+    for (let k = 0; k < 6; k++) box(gu - 20 - k * 6, H - (k * 6) / (BASTION.FENCE - BS_HB.u1 - BASTION.R) * 0, (k % 2 ? 5 : -5), 2.4, 0.9, 0.6, CONC2); }
+  /* sandbag nests by the gate and the HQ */
+  for (const [u, v, a] of [[-F + 18, 16, 0], [-F + 18, -22, 0], [L.hq[0] + 30, L.hq[1] + 22, 1.2], [L.shed[0] + 40, L.shed[1] + 40, -0.6]]) for (let k = 0; k < 9; k++) { const t = a + (k - 4) * 0.26; put(BOX, u + Math.cos(t) * 3, H + 0.4 + (k % 2) * 0.02, v + Math.sin(t) * 3, 1.0, 0.8, 0.55, k % 2 ? SAND : SANDD, -t + Math.PI / 2); put(BOX, u + Math.cos(t) * 3, H + 1.1, v + Math.sin(t) * 3, 0.95, 0.55, 0.5, k % 2 ? SANDD : SAND, -t + Math.PI / 2); }
+  /* floodlight poles along the roads */
+  for (let k = -5; k <= 5; k++) for (const s of [-1, 1]) { const u = k * 55, v = s * 9; if (Math.hypot(u, v) > F - 15) continue; cyl(u, H, v, 0.12, 9, STEELD, true); box(u, H + 9, v - s * 0.8, 0.4, 0.2, 1.8, STEELD); box(u, H + 8.85, v - s * 1.4, 0.5, 0.12, 0.6, LAMP, 0, gl); }
+  /* the ridge: radar dome on a block, a turning dish, the comms mast */
+  { const [ru, rv] = L.radar, y = rh(ru, rv); box(ru, y - 2, rv, 14, 7, 14, CONC); put(SPH, ru, y + 5, rv, 9.5, 9.5, 9.5, col(0xeeeeee)); cyl(ru, y + 5, rv, 9.6, 0.4, CONC2); box(ru, y - 2, rv + 7.1, 2.4, 2.8, 0.2, STEELD); }
+  { const [du, dv] = L.dish, y = rh(du, dv); for (const [a, b] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) rod([du + a, y - 1, dv + b], [du + a * 0.3, y + 10, dv + b * 0.3], 0.16, STEELD); box(du, y + 10, dv, 1.6, 0.8, 1.6, STEEL);
+    const dish = new THREE.Group(), dg = new GB(0, 0, false); _bsM.compose(_bsV.set(0, 2.5, 0.4), _bsQ.setFromEuler(_bsE.set(-0.25, 0, 0)), _bsS.set(9, 3.2, 1)); dg.geo(BOX, _bsM, col(0xdcdcd6), 0);
+    for (let k = -4; k <= 4; k++) { _bsM.compose(_bsV.set(k * 1.05, 2.5, -0.15), _bsQ.setFromEuler(_bsE.set(-0.25, 0, 0)), _bsS.set(0.08, 3.1, 0.25)); dg.geo(BOX, _bsM, col(0x8a8d90), 0); }
+    _bsM.compose(_bsV.set(0, 1, 0), _bsQ.identity(), _bsS.set(0.5, 2, 0.5)); dg.geo(CYL8, _bsM, col(0x5a5f64), 0);
+    const dm = dg.mesh(MAT.prop, true, true); dish.add(dm); dish.position.set(X + du, y + 10.8, Z + dv); Bastion.dish = dish; }
+  { const [mu, mv] = L.mast, y = rh(mu, mv), Hm = 45, N = 15;
+    for (let k = 0; k < 3; k++) { const a = k / 3 * TAU, b = (k + 1) / 3 * TAU; rod([mu + Math.cos(a) * 2.6, y, mv + Math.sin(a) * 2.6], [mu + Math.cos(a) * 0.5, y + Hm, mv + Math.sin(a) * 0.5], 0.1, RED);
+      for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, r0 = lerp(2.6, 0.5, t0), r1 = lerp(2.6, 0.5, t1); rod([mu + Math.cos(a) * r0, y + Hm * t0, mv + Math.sin(a) * r0], [mu + Math.cos(b) * r1, y + Hm * t1, mv + Math.sin(b) * r1], 0.04, i % 2 ? WHITE : RED); } }
+    for (const h of [18, 30, 40]) { cyl(mu + 1, y + h, mv, 0.35, 1.6, WHITE); } cyl(mu, y + Hm, mv, 0.05, 4, STEEL, true); box(mu - 4, y, mv - 4, 5, 3, 4, CONC2); }
+  /* coastal gun bunkers on the cliffs: a concrete casemate with a long barrel out to sea */
+  for (const g of L.cguns) { const y = rh(g[0], g[1]); box(g[0], y - 1, g[1], 14, 5, 14, CONC2); box(g[0], y + 4, g[1], 16, 0.8, 16, CONCD); box(g[0] - 7.2, y + 1, g[1], 0.6, 2, 5, BLK);
+    rod([g[0] - 6, y + 2, g[1]], [g[0] - 18, y + 2.6, g[1]], 0.32, STEELD); cyl(g[0] - 18, y + 2.3, g[1], 0.42, 0.6, STEELD); for (let k = 0; k < 10; k++) put(BOX, g[0] - 9 + k * 2, y + 4.8, g[1] + 7.6, 1.9, 0.6, 0.9, k % 2 ? SAND : SANDD); }
+  /* ---- the harbour ---- */
+  { const A = BASTION.APRON, u0 = BS_HB.u0, u1 = BS_HB.u1;
+    /* quay edge: a concrete lip with fenders and bollards */
+    box(u0 - 0.6, -2, 0, 1.2, A + 2.3, BS_HB.v1 - BS_HB.v0, CONCD); for (let v = BS_HB.v0 + 6; v < BS_HB.v1; v += 12) { cyl(u0 + 1.2, A, v, 0.35, 0.8, BLK); box(u0 - 1.3, A - 2.2, v, 0.5, 2.2, 1.6, BLK); }
+    /* the pier, north side, out to sea on piles */
+    const pv = BS_HB.pierV; box(u0 - 70, A - 0.4, pv, 140, 0.5, 8, col(0x6e665a)); for (let k = 0; k < 15; k++) for (const s of [-1, 1]) cyl(u0 - 140 + k * 10, -6, pv + s * 3.5, 0.35, 8.2, col(0x3a3530), true); for (let k = 0; k < 14; k++) cyl(u0 - 135 + k * 10, A + 0.1, pv + 3.6, 0.25, 0.6, BLK);
+    /* the boathouse */
+    { const Hs = BASTION.H; BASTION.H = A; bld(u1 - 25, -52, 30, 18, 8, col(0x8f8470), 1, { door: [1] }); BASTION.H = Hs; }
+    /* the crane: four legs, a girder and a hook */
+    for (const [cu, cv] of [[u0 + 14, 38], [u0 + 14, 54], [u0 + 30, 38], [u0 + 30, 54]]) cyl(cu, A, cv, 0.6, 22, YEL, true); box(u0 + 22, A + 22, 46, 22, 1.4, 18, YEL); box(u0 - 10, A + 23.4, 46, 60, 1.2, 1.6, YEL); box(u0 - 10, A + 18, 46, 0.08, 5, 0.08, STEELD); box(u0 + 18, A + 23.4, 46, 5, 3, 4, col(0xc9ccc9));
+    /* containers on the apron, a fuel bowser, oil drums, a guard hut */
+    for (const [cu, cv, c, up] of [[u0 + 70, 62, 0, 0], [u0 + 70, 67, 1, 0], [u0 + 70, 62, 2, 1], [u0 + 88, 64, 3, 0]]) { const y = A + (up ? 2.6 : 0), cc = CC[c]; box(cu, y, cv, 12.2, 2.6, 2.44, cc); for (let k = 0; k < 20; k++) box(cu - 6 + 0.3 + k * 0.6, y + 0.1, cv - 1.24, 0.08, 2.4, 0.06, _bsC.copy(cc).multiplyScalar(0.8)); }
+    box(u1 - 20, A, 40, 4, 3, 3.2, CONC2); box(u1 - 20, A + 1.2, 41.65, 3, 1.1, 0.06, WIN); box(u1 - 20, A + 3, 40, 4.6, 0.3, 3.8, ROOF);
+    for (let k = 0; k < 8; k++) cyl(u0 + 45 + (k % 4) * 1.3, A, 72 + Math.floor(k / 4) * 1.3, 0.32, 0.95, k % 3 ? OLIVED : RUST);
+    Bastion.signBoard('FORT BASTION · NAVAL BASIN', u1 - 25, A + 6.5, -52 + 9.2, 0, 14);
+    for (let v = BS_HB.v0 + 2; v < BS_HB.v1 - 2; v += 4) box(u0 + 3, A + 0.02, v, 0.3, 0.02, 2.4, YEL);   /* the quay's edge line */
+    for (const v of [-60, -20, 20, 60]) { cyl(u0 + 20, A, v, 0.12, 9, STEELD, true); box(u0 + 20, A + 9, v, 1.8, 0.2, 0.4, STEELD); }
+    /* two patrol boats moored at the pier */
+    for (const [bu, bv] of [[u0 - 40, BS_HB.pierV - 8], [u0 - 80, BS_HB.pierV - 8]]) Bastion.patrolBoat(gb, X + bu, Z + bv, Math.PI / 2, false);
+  }
+  /* road markings, helipad circles and H, the parade ground's border (geometry: the ground is too coarse to paint them) */
+  { const Y0 = H + 0.03, LINEc = col(0xd9c94a), WHc = col(0xe8e8e2);
+    for (let u = -F + 14; u < F - 10; u += 8) if (Math.abs(u - 20) > 8) box(u, Y0, 0, 4, 0.02, 0.2, LINEc);
+    for (let v = -F + 14; v < F - 10; v += 8) if (Math.abs(v) > 8 && Math.abs(v + 60) > 8 && Math.hypot(20, v) < F - 10) box(20, Y0, v, 0.2, 0.02, 4, LINEc);
+    for (let u = -200; u < 250; u += 8) if (Math.abs(u - 20) > 8) box(u, Y0, -60, 4, 0.02, 0.2, LINEc);
+    for (let u = -F + 14; u < F - 10; u += 2) for (const s of [-1, 1]) box(u, Y0, s * 6.6, 1.4, 0.02, 0.15, WHc);
+    for (const p of L.pads) { for (let k = 0; k < 40; k++) { const a = k / 40 * TAU; put(BOX, p[0] + Math.cos(a) * 10.5, Y0 + 0.01, p[1] + Math.sin(a) * 10.5, 1.7, 0.02, 0.35, WHc, -a + Math.PI / 2); }
+      box(p[0] - 2.2, Y0, p[1], 0.8, 0.02, 7, WHc); box(p[0] + 2.2, Y0, p[1], 0.8, 0.02, 7, WHc); box(p[0], Y0, p[1], 3.6, 0.02, 0.8, WHc); }
+    const Pq = L.parade; for (const s of [-1, 1]) { box(Pq[0], Y0, Pq[1] + s * (Pq[3] / 2 - 1.5), Pq[2] - 3, 0.02, 0.25, WHc); box(Pq[0] + s * (Pq[2] / 2 - 1.5), Y0, Pq[1], 0.25, 0.02, Pq[3] - 3, WHc); } }
+  /* tents in rows: ridge roofs, guy ropes' pegs, an open flap */
+  for (const t of L.tents) { const [u, v] = t; box(u, H, v, 8, 1.6, 5, OLIVED); put(BOX, u, H + 2.25, v - 1.35, 8.3, 0.12, 3.1, OLIVE, 0, 0.62); put(BOX, u, H + 2.25, v + 1.35, 8.3, 0.12, 3.1, OLIVE, 0, -0.62);
+    for (const s of [-1, 1]) gb.triA([X + u + s * 4, H + 1.6, Z + v - 2.5], [X + u + s * 4, H + 3.05, Z + v], [X + u + s * 4, H + 1.6, Z + v + 2.5], s, 0, 0, OLIVED.r, OLIVED.g, OLIVED.b); box(u, H, v + 2.52, 1.4, 1.5, 0.05, BLK); }
+  /* the rest of the base: workshops, stores, prefab offices, Quonset huts, crate stacks and HESCO walls, on a grid round what's already there */
+  for (const f of Bastion.fill) {
+    const [k, u, v, w, d, h, yaw] = f;
+    if (k === 0) { put(BOX, u, H + h / 2, v, w, h, d, OLIVE, yaw); for (let i = 0; i < Math.floor(w / 1.2); i++) put(BOX, u + Math.cos(yaw) * (-w / 2 + 0.6 + i * 1.2), H + h / 2, v - Math.sin(yaw) * (-w / 2 + 0.6 + i * 1.2), 0.1, h - 0.2, d + 0.08, OLIVED, yaw); put(BOX, u, H + h + 0.5, v, w + 0.6, 0.3, d + 0.6, ROOF, yaw); put(BOX, u + Math.sin(yaw) * (d / 2 + 0.04), H + 2, v + Math.cos(yaw) * (d / 2 + 0.04), 4, 4, 0.1, STEELD, yaw); }
+    else if (k === 1) { put(BOX, u, H + h / 2 + 0.3, v, w, h, d, col(0xd9d6cc), yaw); put(BOX, u, H + 0.15, v, w + 0.2, 0.3, d + 0.2, CONCD, yaw); for (let i = 0; i < 3; i++) put(BOX, u + Math.cos(yaw) * (-w / 3 + i * w / 3), H + 2, v - Math.sin(yaw) * (-w / 3 + i * w / 3) + 0, 1.3, 1, d + 0.06, WIN, yaw); put(BOX, u, H + h + 0.35, v, w + 0.4, 0.15, d + 0.4, STEEL, yaw); }
+    else if (k === 2) { for (let i = 0; i < 10; i++) { const a0 = Math.PI * i / 10, a1 = Math.PI * (i + 1) / 10, x0 = -Math.cos(a0) * d / 2, y0 = Math.sin(a0) * h, x1 = -Math.cos(a1) * d / 2, y1 = Math.sin(a1) * h, cy = Math.cos(yaw), sy = Math.sin(yaw), P = (xx, yy, zz) => [X + u + cy * zz + sy * xx, H + yy, Z + v - sy * zz + cy * xx];
+        gb.quadA(P(x0, y0, -w / 2), P(x1, y1, -w / 2), P(x1, y1, w / 2), P(x0, y0, w / 2), -(x0 + x1) / d * cy, 1, (x0 + x1) / d * sy, OLIVE.r * (i % 2 ? 0.92 : 1), OLIVE.g * (i % 2 ? 0.92 : 1), OLIVE.b * (i % 2 ? 0.92 : 1)); }
+      put(BOX, u + Math.cos(yaw) * (w / 2), H + h * 0.45, v - Math.sin(yaw) * (w / 2), 0.2, h * 0.9, d * 0.9, CONC2, yaw); put(BOX, u + Math.cos(yaw) * (w / 2 + 0.05), H + 1.2, v - Math.sin(yaw) * (w / 2 + 0.05), 0.1, 2.4, 1.6, STEELD, yaw); }
+    else if (k === 3) { for (let i = 0; i < 6; i++) { const ox = (i % 3 - 1) * 1.25, oy = Math.floor(i / 3) * 1.1; put(BOX, u + Math.cos(yaw) * ox, H + 0.55 + oy, v - Math.sin(yaw) * ox, 1.15, 1.05, 1.15, i % 2 ? col(0x6b5a3a) : col(0x5a4a2e), yaw); } put(BOX, u, H + 0.07, v + 2, 1.2, 0.14, 1.0, col(0x7a6a4a), yaw); }
+    else { const n = Math.round(w / 1.1); for (let i = 0; i < n; i++) put(BOX, u + Math.cos(yaw) * (-w / 2 + 0.55 + i * 1.1), H + 0.5, v - Math.sin(yaw) * (-w / 2 + 0.55 + i * 1.1), 1.05, 1.0, 1.05, i % 2 ? SAND : SANDD, yaw); }
+  }
+  /* parked army trucks and jeeps (real car models in olive) */
+  for (const [u, v, yaw] of L.trucks) { const def = CAR_BY_ID[Math.abs(u) % 3 < 1 ? 'overland' : 'hauler'] || CAR_BY_ID.hauler; if (!def) continue; const cm = buildCarModel(def, 0x55603a, { lod: 1 }); cm.position.set(X + u, H, Z + v); cm.rotation.y = yaw; Bastion.extra.push(cm); }
+  const m = gb.mesh(MAT.prop, true, true); m.position.set(X, 0, Z);
+  const fm = gl.mesh(MAT.prop, false, false); fm.position.set(X, 0, Z); fm.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+  const grp = Bastion.group = new THREE.Group(); grp.name = 'bastion'; grp.add(m, fm); if (Bastion.dish) grp.add(Bastion.dish);
+  for (const o of Bastion.extra) grp.add(o); Bastion.extra.length = 0; scene.add(grp);
+  /* searchlight beams on the towers (swing at night) */
+  const bm = new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), cg = new THREE.ConeGeometry(6, 60, 16, 1, true); cg.translate(0, -30, 0); cg.rotateX(-Math.PI / 2);
+  for (const Lt of Bastion.lights) { const c = new THREE.Mesh(cg, bm); c.position.set(X + Lt.u, Lt.y, Z + Lt.v); c.visible = false; grp.add(c); Lt.mesh = c; }
+};
+Bastion.extra = [];
+/* a flag on a pole (cloth that waves) */
+Bastion.flags = [];
+Bastion.flag = function (u, y, v, kind) {
+  const c = mkCanvas(128, 80), g = c.getContext('2d');
+  if (kind === 0) { g.fillStyle = '#3d4a2a'; g.fillRect(0, 0, 128, 80); g.fillStyle = '#e6b800'; g.beginPath(); g.moveTo(64, 10); g.lineTo(84, 40); g.lineTo(64, 70); g.lineTo(44, 40); g.closePath(); g.fill(); g.fillStyle = '#3d4a2a'; g.fillRect(58, 30, 12, 20); }
+  else if (kind === 1) { g.fillStyle = '#1f3d7a'; g.fillRect(0, 0, 128, 80); g.fillStyle = '#fff'; g.fillRect(0, 34, 128, 12); g.fillRect(40, 0, 12, 80); }
+  else { g.fillStyle = '#7a1f1f'; g.fillRect(0, 0, 128, 80); g.fillStyle = '#f2f2f2'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.fillText('3rd', 64, 52); }
+  const geo = new THREE.PlaneGeometry(3, 1.9, 8, 3); geo.translate(1.5, 0, 0); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: canvasTex(c, true, false), side: THREE.DoubleSide, roughness: 0.9 }));
+  m.position.set(BASTION.X + u, y, BASTION.Z + v); Bastion.extra.push(m); Bastion.flags.push({ m, base: Float32Array.from(geo.attributes.position.array), ph: u * 0.3 });
+};
+Bastion.signBoard = function (txt, u, y, v, yaw, w) {
+  const c = mkCanvas(1024, 128), g = c.getContext('2d'); g.fillStyle = '#20251a'; g.fillRect(0, 0, 1024, 128); g.strokeStyle = '#e6b800'; g.lineWidth = 8; g.strokeRect(6, 6, 1012, 116);
+  g.fillStyle = '#f2efe4'; g.font = 'bold 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 512, 66, 980);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 8), new THREE.MeshStandardMaterial({ map: canvasTex(c, true, false), roughness: 0.8 })); m.position.set(BASTION.X + u, y, BASTION.Z + v); m.rotation.y = yaw || 0; Bastion.extra.push(m);
+};
+Bastion.decal = function (u, y, v, txt, colr) {
+  const c = mkCanvas(256, 96), g = c.getContext('2d'); g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, 256, 96); g.fillStyle = '#' + colr.clone().convertLinearToSRGB().getHexString(); g.font = 'bold 72px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 128, 50);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.2), new THREE.MeshBasicMaterial({ map: canvasTex(c, true, false), transparent: true, depthWrite: false })); m.position.set(BASTION.X + u, y, BASTION.Z + v); Bastion.extra.push(m);
+};
+/* a grey patrol boat: hull, wheelhouse, a gun on the bow, radar mast (also used by the barge chase: 08_bastank.js) */
+Bastion.patrolBoat = function (gb, x, z, yaw, local) {
+  const BOX = ni(new THREE.BoxGeometry(1, 1, 1)), CYL = ni(new THREE.CylinderGeometry(1, 1, 1, 10, 1)), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), S = new THREE.Vector3();
+  const s = Math.sin(yaw), c = Math.cos(yaw), put = (g, lx, ly, lz, w, h, d, colr, ry, rx) => { M.compose(V.set(x + c * lx + s * lz, ly, z - s * lx + c * lz), Q.setFromEuler(E.set(rx || 0, yaw + (ry || 0), 0)), S.set(w, h, d)); gb.geo(g, M, colr, 0); };
+  const GR = lc(0x6d757c), GRD = lc(0x4a5157), RED = lc(0x7a2a24), BLK = lc(0x141619), WIN = lc(0x1b2731), WH = lc(0xe8e8e4);
+  for (let k = 0; k < 8; k++) { const t = k / 7, len = 16, zz = -len / 2 + t * len, w = 4.4 * (t > 0.6 ? 1 - (t - 0.6) * 1.6 : 1); put(BOX, 0, 0.9, zz, Math.max(0.6, w), 1.8, len / 7 + 0.05, GR); put(BOX, 0, 0.1, zz, Math.max(0.5, w * 0.9), 0.4, len / 7 + 0.05, RED); }
+  put(BOX, 0, 1.85, -1, 4.2, 0.12, 13, GRD); put(BOX, 0, 2.9, -1.5, 3, 2.1, 4.6, GR); put(BOX, 0, 3.2, 0.82, 2.8, 0.7, 0.05, WIN); for (const sd of [-1, 1]) put(BOX, sd * 1.51, 3.2, -1.5, 0.05, 0.7, 3.8, WIN);
+  put(BOX, 0, 4.1, -1.5, 3.2, 0.25, 4.8, GRD); put(CYL, 0, 5.4, -2, 0.08, 2.6, 0.08, BLK); put(BOX, 0, 6.4, -2, 1.6, 0.12, 0.3, BLK);
+  put(CYL, 0, 2.3, 4.4, 0.6, 0.6, 0.6, GRD); put(BOX, 0, 2.7, 5.4, 0.14, 0.14, 2.2, BLK, 0, -0.1); put(BOX, 0, 2.3, -7.6, 3.4, 0.5, 0.4, WH);
+  void local;
+};
+
+/* ---------- every frame ---------- */
+Bastion.update = function (dt) {
+  if (!Bastion.s) return; const px = Pl.x, pz = Pl.z, d = Math.hypot(px - BASTION.X, pz - BASTION.Z);
+  if (d < BASTION.R + 2500 && !Bastion.built) Bastion.build();
+  if (!Bastion.built) return;
+  if (Bastion.dish) { Bastion.dish.rotation.y += dt * 0.9; Bastion.dish.updateMatrix(); }
+  const night = (App.tod || 12) < 6.5 || (App.tod || 12) > 19;
+  for (const Lt of Bastion.lights) if (Lt.mesh) { Lt.mesh.visible = night && d < 1800; if (Lt.mesh.visible) { Lt.mesh.rotation.set(-0.45, Lt.a + Math.sin(App.time * 0.35 + Lt.ph) * 0.9, 0, 'YXZ'); } }
+  if (d < 900) for (const f of Bastion.flags) { const P = f.m.geometry.attributes.position, A = P.array, B = f.base; for (let i = 0; i < A.length; i += 3) { const xx = B[i]; A[i + 2] = Math.sin(xx * 2.2 - App.time * 5 + f.ph) * 0.18 * (xx / 3); } P.needsUpdate = true; }
+  /* arriving: a banner */
+  const on = Bastion.on(px, pz); if (on && !Bastion.onIsle && App.mode === 'play' && !Fly.on) UI.banner('Military base · restricted · stay low and out of sight', BASTION.NAME.toUpperCase()); Bastion.onIsle = on;
+  /* the air defences: anything flying low over the island (that isn't one of its own helicopters) is shot down */
+  if (Fly.on && Fly.p && !Fly.p.base && d < BASTION.R + 450) {
+    const agl = Fly.p.agl || 0;
+    if (agl < BASTION.AA_AGL || Fly.p.gnd) {
+      Bastion.aaT += dt; Bastion.warnT -= dt;
+      if (Bastion.warnT <= 0) { Bastion.warnT = 1.2; UI.toast('⚠ RADAR LOCK · Fort Bastion air defences · climb above ' + BASTION.AA_AGL + ' m or leave', 'bad'); if (Snd.ok) Snd.beep(1400, 0.12); }
+      if (Bastion.aaT > 0.8) Bastion.flak(Fly.p, dt);
+      if (Bastion.aaT > BASTION.AA_T || Fly.p.gnd) { Bastion.aaT = 0; Fly.crash('Shot down by Fort Bastion\'s air defences', false); }
+    } else Bastion.aaT = Math.max(0, Bastion.aaT - dt * 2);
+  } else Bastion.aaT = 0;
+};
+/* flak bursts round a low aircraft */
+Bastion.flak = function (P, dt) {
+  if (Math.random() > dt * 6) return; const a = Math.random() * TAU, r = 8 + Math.random() * 25, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r, y = P.y + (Math.random() - 0.3) * 15;
+  for (let i = 0; i < 6; i++) emit(Part.smoke, x, y, z, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, 2.2, 2.5, 4, 0.12, 0.12, 0.12, 0.85, -0.3);
+  emit(Part.fire, x, y, z, 0, 0, 0, 0.25, 4, 6, 1, 0.7, 0.3, 1, 0);
+  if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.25, 0.4, 80, 900, Snd.sfx);
+};
+/* the map: the island's name */
+Bastion.drawFull = function (g, k) {
+  if (!Bastion.s) return; const s = FM.toScreen(BASTION.X, BASTION.Z); g.save(); g.font = '700 ' + Math.round(13 * k) + 'px Rajdhani, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 3.5 * k; g.fillStyle = '#ff6a5a'; g.strokeText('⛔ ' + BASTION.NAME.toUpperCase(), s[0], s[1]); g.fillText('⛔ ' + BASTION.NAME.toUpperCase(), s[0], s[1]);
+  g.font = '600 ' + Math.round(10 * k) + 'px Rajdhani, sans-serif'; g.fillStyle = '#ffd2cc'; g.strokeText('restricted airspace · parachute in', s[0], s[1] + 14 * k); g.fillText('restricted airspace · parachute in', s[0], s[1] + 14 * k); g.restore();
 };
 
 /* ---- js/08_biz.js ---- */
@@ -30156,7 +31238,7 @@ WorldMap.slice = function (ms) {
   const S = WorldMap.S, SX = WorldMap.SX, H = WorldMap.H, t0 = performance.now();
   while (WorldMap.row < S && performance.now() - t0 < ms) {
     const j = WorldMap.row++, z = WorldMap.Z0 + (j + 0.5) / S * WorldMap.D;
-    for (let i = 0; i < SX; i++) { const x = WorldMap.X0 + (i + 0.5) / SX * WorldMap.W; H[j * SX + i] = isleOf(x, z) === 2 ? (Math.abs(x - ISLE2.X) > ISLE2.C1 + 900 ? -24 : terrainHeight(x, z)) : (Math.abs(x) > 5400 && !(Rumble.s && Math.hypot(x - RUMBLE.X, z - RUMBLE.Z) < RUMBLE.R + 700) ? -24 : terrainHeight(x, z)); }
+    for (let i = 0; i < SX; i++) { const x = WorldMap.X0 + (i + 0.5) / SX * WorldMap.W; H[j * SX + i] = isleOf(x, z) === 2 ? (Math.abs(x - ISLE2.X) > ISLE2.C1 + 900 ? -24 : terrainHeight(x, z)) : (Math.abs(x) > 5400 && !(Rumble.s && Math.hypot(x - RUMBLE.X, z - RUMBLE.Z) < RUMBLE.R + 700) && !(Bastion.s && Math.hypot(x - BASTION.X, z - BASTION.Z) < BASTION.R + 700) ? -24 : terrainHeight(x, z)); }
   }
   if (WorldMap.row < S) return false;
   const im = WorldMap.g.createImageData(SX, S), d = im.data;
@@ -30264,7 +31346,7 @@ WorldMap.drawFull = function (cv) {
     const s = FM.toScreen(T.cx, T.cz), hs = T.half * FM.ppm; g.fillStyle = 'rgba(255,176,46,0.28)'; g.strokeStyle = '#ffb02e'; g.lineWidth = 1.5 * k; g.fillRect(s[0] - hs, s[1] - hs, hs * 2, hs * 2); g.strokeRect(s[0] - hs, s[1] - hs, hs * 2, hs * 2);
     g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 3.5 * k; g.strokeText(T.name.toUpperCase(), s[0], s[1] - hs - 10 * k); g.fillText(T.name.toUpperCase(), s[0], s[1] - hs - 10 * k);
   }
-  Heist.drawFull(g, k); Park.drawFull(g, k); Net.drawFull(g, k); Surf.drawFull(g, k); Dunes.drawFull(g, k); Gorge.drawFull(g, k); Air.drawFull(g, k); Track.drawFull(g, k); Ven.drawFull(g, k); Bld.drawFull(g, k); Col.drawFull(g, k); Dock.drawFull(g, k); Boat.drawFullIcons(g, k); VM.full(g, k);
+  Heist.drawFull(g, k); Park.drawFull(g, k); Net.drawFull(g, k); Surf.drawFull(g, k); Dunes.drawFull(g, k); Bastion.drawFull(g, k); Gorge.drawFull(g, k); Air.drawFull(g, k); Track.drawFull(g, k); Ven.drawFull(g, k); Bld.drawFull(g, k); Col.drawFull(g, k); Dock.drawFull(g, k); Boat.drawFullIcons(g, k); VM.full(g, k);
   if (GAR.ok) { const s = FM.toScreen(GAR.ox, GAR.oz - 15), u = k * 1.1; g.fillStyle = '#ffb02e'; g.strokeStyle = '#06090e'; g.lineWidth = 2.5 * k; g.beginPath(); g.moveTo(s[0] - 9 * u, s[1] + 7 * u); g.lineTo(s[0] - 9 * u, s[1] - 2 * u); g.lineTo(s[0], s[1] - 10 * u); g.lineTo(s[0] + 9 * u, s[1] - 2 * u); g.lineTo(s[0] + 9 * u, s[1] + 7 * u); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#06090e'; g.fillRect(s[0] - 4 * u, s[1] + 0.5 * u, 8 * u, 6.5 * u); if (FM.zoom > 1.8) { g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 3 * k; g.strokeText('HOME', s[0], s[1] + 19 * u); g.fillText('HOME', s[0], s[1] + 19 * u); } } Shop.drawMap(g, k);
   if (GPS.pts && Target.on) { g.strokeStyle = '#33d4ff'; g.lineWidth = 3 * k; g.beginPath(); GPS.pts.forEach((p, i) => { const s = FM.toScreen(p.x, p.z); if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); }); g.stroke(); }
   for (const mk of MView.markers) {
@@ -32575,7 +33657,8 @@ UI.footPrompt = function () {
   if (Bld.near && !p && !Talk.on && !Ven.near && !Shop.near) parts.push((TouchIn.on ? '<em>ENTER</em> ' : '<em>E</em> Go into ') + esc(Bld.near.name) + ' · ' + esc(Bld.near.sub));
   if (VM.near && !p && !Talk.on) parts.push(TouchIn.on ? '<em>JOBS</em> ' + esc(VM.near.title) : '<em>E</em> ' + esc(VM.near.title) + ' · ' + esc(VM.near.sub));
   if (VM.armed && !Talk.on && !parts.length) parts.push('Job accepted: <em>' + esc(VM.armed.title) + '</em> · ' + (VMK[VM.armed.kind].veh === 'plane' ? 'board a plane (F)' : 'take a boat out (F)'));
-  if (Fly.near && !Talk.on) { const q = Fly.near.spec, own = Fly.owned(q.id), lab = own ? 'Fly the ' + q.name + ' · ' + q.role : 'Buy the ' + q.name + ' · ' + money(q.cost); parts.push(TouchIn.on ? '<em>' + (own ? 'FLY' : 'BUY') + '</em> ' + esc(lab.replace(/^(Fly|Buy) /, '')) : '<em>F</em> ' + esc(lab)); }
+  if (Fly.near && Fly.near.locked && !Talk.on) parts.push(Heli.label());   /* a Fort Bastion helicopter, still locked (08_basheli.js) */
+  else if (Fly.near && !Talk.on) { const q = Fly.near.spec, own = Fly.owned(q.id), lab = own ? 'Fly the ' + q.name + ' · ' + q.role : 'Buy the ' + q.name + ' · ' + money(q.cost); parts.push(TouchIn.on ? '<em>' + (own ? 'FLY' : 'BUY') + '</em> ' + esc(lab.replace(/^(Fly|Buy) /, '')) : '<em>F</em> ' + esc(lab)); }
   else if (Boat.near && !Talk.on) { const q = Boat.near.spec, own = Boat.owned(q.id), lab = own ? 'Take the ' + q.name + ' out · ' + q.role : 'Buy the ' + q.name + ' · ' + money(q.cost); parts.push(TouchIn.on ? '<em>' + (own ? 'BOAT' : 'BUY') + '</em> ' + esc(lab.replace(/^(Take|Buy) (the )?/, '')) : '<em>F</em> ' + esc(lab)); }
   else if (Foot.carNear && !Talk.on && !Jack.tgt) parts.push(TouchIn.on ? '<em>CAR</em> to get in' : '<em>F</em> Get in the ' + esc(CUR.name));
   else if (GAR.nearId && !Talk.on) { const nm = CAR_BY_ID[GAR.nearId].name; parts.push(TouchIn.on ? '<em>DRIVE</em> the ' + esc(nm) : '<em>F</em> Drive the ' + esc(nm)); }
@@ -32602,6 +33685,8 @@ UI.update = function (dt) {
   else if (!Fly.on && !Boat.on && Park.prompt(pr)) { /* the fun park's rides (08_park.js) */ }
   else if (!Fly.on && !Boat.on && Para.prompt(pr)) { /* skydiving (08_para.js) */ }
   else if (!Fly.on && !Boat.on && Surf.prompt(pr)) { /* Surf Club */ }
+  else if (Foot.on && Guards.prompt(pr)) { /* a takedown (08_basguard.js) */ }
+  else if (!Fly.on && !Boat.on && Tank.prompt(pr)) { /* Fort Bastion's tank (08_bastank.js) */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Dunes.prompt(pr)) { /* Dune Dash */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Gorge.prompt(pr)) { /* Gorge Trail */ }
   else if (Fly.on) { Fly.prompt(pr); Fly.hud(dt); }
@@ -32908,6 +33993,8 @@ function onKey(code) {
   if (Grap.key(code)) return;   /* the grappling hook (07_grap.js) */
   if (Para.key(code)) return;   /* skydiving, the drop zone (08_para.js) */
   if (Surf.key(code)) return;
+  if (Tank.key(code)) return;
+  if (Guards.key(code)) return;
   if (Dunes.key(code)) return;
   if (Gorge.key(code)) return;
   if (Ruin.playKey(code)) return;
@@ -32917,6 +34004,7 @@ function onKey(code) {
     case 'Escape': case 'KeyP': UI.openMenu('missions'); break;
     case 'KeyM': UI.openMenu('map'); break;
     case 'KeyC': UI.cycleView(); break;
+    case 'KeyN': if (Foot.on) { Foot.sneakT = !Foot.sneakT; UI.toast(Foot.sneakT ? 'Sneaking · N to stand up' : 'Standing', 'info'); } break;
     case 'Backquote': if (save.set.dev) Dev.hud = !Dev.hud; break;
     case 'KeyF': if (Race.on) { UI.toast('Finish the race or quit it first', 'info'); break; } if (Fly.on) Fly.exit(); else if (Boat.on) Boat.exit(); else if (Foot.on) { if (Jack.busy) break; if (Jack.tgt) Jack.begin(); else if (Fly.near) Fly.useNear(); else if (Boat.near) Boat.useNear(); else if (Foot.carNear) Foot.board(); else if (GAR.nearId) Home.drive(GAR.nearId); else UI.toast('Walk up to your car first', 'info'); } else Foot.exit(); break;
     case 'KeyG': if (!Fly.on && !Boat.on) Home.openEdit(); break;
@@ -37411,7 +38499,7 @@ function step(dt) {
   if (Drag.on) { Drag.update(dt); carFx(dt); return; }
   if (Derby.on) { Derby.update(dt); carFx(dt); return; }   /* and the derby bowl */   /* so is the drag strip */   /* the stage is its own little world: no traffic, people, police or missions */
   /* world */
-  if (!(Fly.on && Fly.agl > 25) && !(Para.on && Para.p.agl > 40)) { updateTraffic(dt); updatePeds(dt); } Police.update(dt); if (Foot.on) Foot.scan(); Fly.scan(); Boat.scan(dt); if (!Rally.on && !Derby.on && !Drag.on) { Rail.update(dt); Heist.update(dt); Surf.update(dt); Surf.visual(dt, App.time); Para.update(); Para.visual(dt, App.time); Zom.update(dt); Timber.update(dt); Rumble.update(dt); Rex.update(dt); Net.update(dt); Park.update(dt); Dunes.update(dt); Gorge.update(dt); Volc.update(dt); Wild.update(dt); } Talk.tick(dt); Rel.tick(dt); Home.tick(dt); Shop.tick(); Wk.tick(); Ven.tick(); Bld.tick(); Race.tick(); Race.update(dt); Split.update(dt); Jack.tick(dt); Fare.tick(dt); Court.tick(dt); updateMission(dt); Story.tick(dt); VM.update(dt); updateGPS(dt);
+  if (!(Fly.on && Fly.agl > 25) && !(Para.on && Para.p.agl > 40)) { updateTraffic(dt); updatePeds(dt); } Police.update(dt); if (Foot.on) Foot.scan(); Fly.scan(); Boat.scan(dt); if (!Rally.on && !Derby.on && !Drag.on) { Rail.update(dt); Heist.update(dt); Surf.update(dt); Surf.visual(dt, App.time); Para.update(); Para.visual(dt, App.time); Zom.update(dt); Timber.update(dt); Rumble.update(dt); Bastion.update(dt); Guards.update(dt); Heli.update(dt); Tank.update(dt); Rex.update(dt); Net.update(dt); Park.update(dt); Dunes.update(dt); Gorge.update(dt); Volc.update(dt); Wild.update(dt); } Talk.tick(dt); Rel.tick(dt); Home.tick(dt); Shop.tick(); Wk.tick(); Ven.tick(); Bld.tick(); Race.tick(); Race.update(dt); Split.update(dt); Jack.tick(dt); Fare.tick(dt); Court.tick(dt); updateMission(dt); Story.tick(dt); VM.update(dt); updateGPS(dt);
   if (Waypoint.on && !Mi && Math.hypot(Waypoint.x - Pl.x, Waypoint.z - Pl.z) < 28) { Waypoint.on = false; GPS.t = 0; UI.toast('Destination reached', 'good'); }
   carFx(dt);
 }
@@ -37525,7 +38613,7 @@ async function boot() {
     console.error(err); E.loadmsg.textContent = 'Could not start the 3D view: ' + (err && err.message ? err.message : err); window.__bootError = String(err && err.stack || err);
   }
 }
-window.__game = { get scene() { return scene; }, Gorge, GORGE, Rumble, RUMBLE, Timber, TIMB, Ravine, RAVINE, curColor, get CUR() { return CUR; }, Net, NET, Rex, REX, Waypoint, Split, SPLIT, Bridge, BRIDGE, Para, PARA, Park, PARK, Grap, GRAP, Dyn, Zom, ZOM, Fight, Air, GOpen, GOPEN, Gate, GATE, Daily, DAILY_POOL, News, NEWS, segs, NR, nearestRoad, computeRoute, roadPoint, links, ISLE2, FM, Far, bchSite, Quake, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
+window.__game = { get scene() { return scene; }, Bastion, BASTION, BS_L, BS_HB, Guards, BSG, Heli, BSH, Tank, TANK, Gorge, GORGE, Rumble, RUMBLE, Timber, TIMB, Ravine, RAVINE, curColor, get CUR() { return CUR; }, Net, NET, Rex, REX, Waypoint, Split, SPLIT, Bridge, BRIDGE, Para, PARA, Park, PARK, Grap, GRAP, Dyn, Zom, ZOM, Fight, Air, GOpen, GOPEN, Gate, GATE, Daily, DAILY_POOL, News, NEWS, segs, NR, nearestRoad, computeRoute, roadPoint, links, ISLE2, FM, Far, bchSite, Quake, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
 boot();
 
 })();
