@@ -19,7 +19,7 @@ Timber.chunk = function (ch) {
 /* the car meets a tree trunk: shatter it if it is closing fast enough (returns true, and the car is not stopped) */
 Timber.hit = function (c, r, nx, nz) {
   if (r.dead || c !== car || !(Rumble.s && Rumble.on(r.x, r.z))) return false;   /* only on Rumble Rock, the off-road island (08_rumble.js) */
-  const vn = -(c.vx * nx + c.vz * nz), need = TIMB.MIN + r.r * TIMB.PER_R; if (vn < need) return false;
+  const vn = -(c.vx * nx + c.vz * nz), need = AF.mk ? 0.5 : TIMB.MIN + r.r * TIMB.PER_R; if (vn < need) return false;   /* The Anomaly's mech walks straight through them */
   Timber.smash(r, c.vx, c.vz);
   const loss = clamp(0.08 + r.r * 0.3, 0.08, 0.35); c.vx *= 1 - loss; c.vz *= 1 - loss; c.speed *= 1 - loss;
   return true;

@@ -106,7 +106,7 @@ function step(dt) {
   c.crashFlag = 0; c.landImpact = 0; c.hitB = null; Police.ram = false;
   if (Bots.on) Bots.update(dt, Race.refProg());
   if (Heist.ride) Heist.rideStep(dt);   /* in the heist wagon: the train carries the car */
-  else for (let i = 0; i < n; i++) { if (AF.fly || AF.su) AF.sub(c, h); else if (AF.sb) AF.subSub(c, h); else if (AF.bt) AF.boatSub(c, h); else stepCar(h); if (Rally.on) { Rally.sub(c, h); continue; } if (Drag.on) { Drag.sub(c, h); continue; } if (Derby.on) { Derby.sub(c, h); continue; } if (Bots.on) Bots.step(h); if (Dunes.on) Dunes.step(h); if (Gorge.on) Gorge.step(h); Crash.run(c); collideDyn(c); if (Rail.built && !Rally.on && !Drag.on && !Derby.on) Rail.collide(c); }
+  else for (let i = 0; i < n; i++) { if (AF.fly || AF.su) AF.sub(c, h); else if (AF.mk) AF.mechSub(c, h); else if (AF.sb) AF.subSub(c, h); else if (AF.bt) AF.boatSub(c, h); else stepCar(h); if (Rally.on) { Rally.sub(c, h); continue; } if (Drag.on) { Drag.sub(c, h); continue; } if (Derby.on) { Derby.sub(c, h); continue; } if (Bots.on) Bots.step(h); if (Dunes.on) Dunes.step(h); if (Gorge.on) Gorge.step(h); if (!AF.mk) { Crash.run(c); collideDyn(c); } if (Rail.built && !Rally.on && !Drag.on && !Derby.on) Rail.collide(c); }
   c.kmh = Math.abs(c.speed) * 3.6;
   Vit.update(dt);   /* health, stamina, food, water, intoxication (07_vit.js) */
   /* impacts */
