@@ -7,7 +7,9 @@
    The way off the island is the landing barge at the harbour quay: drive down the road from the gate, out across the apron and up its
    ramp, and stop on the deck. It casts off and runs for the main island's coast with you aboard, and the base comes after you: three
    patrol boats chase and circle you, firing machine guns and cannon, and the two coastal guns on the cliffs shell you while you're in range.
-   Fight back from the deck. The barge runs up on a beach on the main island: drive off, and the tank is yours (it's in your garage).
+   Fight back from the deck. The barge runs up on a beach on the main island: drive off and take it home. Drive it into your garage and
+   it's registered: yours for good, parked in a bay with the rest of your cars. Swap to another car before then and it's lost.
+   The tracks run: the links go round the loop and the road wheels, the sprocket and the idler roll with them, each side at its own speed in a turn.
    If the tank is knocked out, you're knocked out with it and wake in hospital; the tank goes back to the yard. */
 const TANK = { ID: 'tank', V0: 150, RELOAD: 2.6, SAIL: 17, DECK: 2.4, BL: 34, BW: 12, BOATS: 3, MG: 0.35, CAN: 5, CG: 6, ASSIST: 0.2 };
 const Tank = { built: false, yard: null, near: false, mis: 'idle', prev: null, barge: null, boats: [], shells: [], rel: 0, aimY: 0, aimP: 0.04, turY: 0, gunP: 0, cg: [], t: 0, msgT: 0 };
@@ -19,26 +21,22 @@ const Tank = { built: false, yard: null, near: false, mis: 'idle', prev: null, b
     blurb: 'Taken from Fort Bastion under fire. A main battle tank: a sloped steel glacis, six road wheels a side under armoured skirts, an angular turret with a long smoothbore gun, a commander\'s cupola and machine gun, smoke launchers. Slow, unstoppable, and the gun works (B or click to fire, J/L or drag to turn the turret).',
     p: { crawl: 1.3, m: 6200, a: 2.2, b: 2.2, Iz: 21000, rw: 0.42, fd: 7.6, gears: [4.2, 2.8, 1.9, 1.4, 1.1], idle: 650, red: 2900, track: 2.9, cgh: 0.85, rd: 0.4, awd: true, rsf: 0.5, ab: 0.5, cf: 9.5, cr: 9.5 },
     t: { Tmax: 3600, mu: 1.25, cd: 3.4, brk: 1.4, off: 1.05, cl: 0 }, stats: { spd: 2, acc: 3, hdl: 2, off: 10 },
-    body: { susp: 0.12, L: 7.4, W: 3.5, H: 0.7, C: 0.6, wr: 0.42, y0: 0.85, tw: 0.5, rim: [0.1, 0.11, 0.09], rimStyle: 'steel', tire: 'knobby', custom: 'tank' } };
+    body: { susp: 0.12, L: 7.4, W: 3.5, H: 0.7, C: 0.6, wr: 0.05, y0: 0.85, tw: 0.04, rim: [0.1, 0.11, 0.09], rimStyle: 'steel', tire: 'knobby', custom: 'tank' } };
   CARS.push(d); CAR_BY_ID[d.id] = d; const b = d.body; d.top = b.y0 + b.H + 0.1 + b.C; d.hl = b.L / 2;
 })();
 /* the body: hull, tracks and running gear, skirts, the engine deck; the turret and the gun are parts the rig turns */
 function tankRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   const K = carKit(lod), WH = K.WH, BLK = [0.012, 0.012, 0.014], DK = [0.035, 0.037, 0.03], STL = [0.08, 0.085, 0.08], GUN = [0.06, 0.065, 0.06], OD = [0.6, 0.62, 0.58], GL = [1, 1, 1];
   const L2 = 3.7, TX = 1.42, TW = 0.62;
-  /* tracks: the run of links along the ground and over the top, round the sprocket (rear) and the idler (front) */
+  /* the running gear turns: each road wheel, the sprocket (rear) and the idler (front) is a part that spins (the rig below), with bolts and
+     spokes so you can see it go; the track links are drawn by the rig too, running round the loop as the tank moves */
   for (const sx of [-1, 1]) {
-    const x = sx * TX, path = [];
-    for (let z = -L2 + 0.5; z <= L2 - 0.5; z += 0.2) path.push([z, 0.06, 0]);
-    for (let k = 0; k <= 8; k++) { const a = -Math.PI / 2 + k / 8 * Math.PI; path.push([L2 - 0.5 + Math.cos(a) * 0.48, 0.55 + Math.sin(a) * 0.48, a]); }
-    for (let z = L2 - 0.5; z >= -L2 + 0.5; z -= 0.2) path.push([z, 1.04, Math.PI]);
-    for (let k = 0; k <= 8; k++) { const a = Math.PI / 2 + k / 8 * Math.PI; path.push([-L2 + 0.5 + Math.cos(a) * 0.48, 0.55 + Math.sin(a) * 0.48, a]); }
-    for (const [z, y, a] of path) { K.blk(gD, x, y, z, TW, 0.09, 0.17, BLK, -a); K.blk(gD, x, y + (a === Math.PI ? -0.05 : 0.05) * (Math.abs(a) < 0.1 || a === Math.PI ? 1 : 0), z, TW * 0.4, 0.05, 0.08, STL, -a); }
-    /* six road wheels with rubber tyres, return rollers, the sprocket and the idler */
-    for (let i = 0; i < 6; i++) { const z = -2.6 + i * 1.04; K.drum(gD, x, 0.44, z, 0.38, TW * 0.9, DK, 'x'); K.drum(gT, x + sx * 0.32, 0.44, z, 0.2, 0.04, OD, 'x'); K.drum(gT, x + sx * 0.34, 0.44, z, 0.06, 0.04, STL, 'x'); }
-    for (const z of [-1.6, 0, 1.6]) K.drum(gD, x, 0.9, z, 0.1, TW * 0.6, STL, 'x');
-    K.drum(gD, x, 0.55, -L2 + 0.5, 0.42, TW * 0.9, STL, 'x'); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; K.blk(gD, x, 0.55 + Math.sin(a) * 0.44, -L2 + 0.5 + Math.cos(a) * 0.44, TW * 0.5, 0.1, 0.1, STL, -a); }
-    K.drum(gD, x, 0.55, L2 - 0.5, 0.36, TW * 0.9, STL, 'x');
+    const x = sx * TX, sd = sx < 0 ? 'L' : 'R';
+    for (let i = 0; i < 6; i++) { const z = -2.6 + i * 1.04, W = S.part('rw' + sd + i, [x, 0.44, z]); K.drum(W.D, x, 0.44, z, 0.38, TW * 0.9, DK, 'x'); K.drum(W.T, x + sx * 0.3, 0.44, z, 0.25, 0.04, OD, 'x'); K.drum(W.T, x + sx * 0.33, 0.44, z, 0.07, 0.05, STL, 'x');
+      for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; K.blk(W.D, x + sx * 0.33, 0.44 + Math.sin(a) * 0.16, z + Math.cos(a) * 0.16, 0.04, 0.05, 0.05, STL); K.blk(W.D, x + sx * 0.325, 0.44 + Math.sin(a + 0.52) * 0.3, z + Math.cos(a + 0.52) * 0.3, 0.03, 0.08, 0.05, DK, a); } }
+    for (const z of [-1.6, 0, 1.6]) { const W = S.part('rr' + sd + (z + 2), [x, 0.9, z]); K.drum(W.D, x, 0.9, z, 0.1, TW * 0.6, STL, 'x'); K.blk(W.D, x + sx * 0.19, 0.9, z + 0.06, 0.02, 0.03, 0.03, DK); }
+    { const W = S.part('sp' + sd, [x, 0.55, -L2 + 0.5]); K.drum(W.D, x, 0.55, -L2 + 0.5, 0.42, TW * 0.9, STL, 'x'); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU; K.blk(W.D, x, 0.55 + Math.sin(a) * 0.45, -L2 + 0.5 + Math.cos(a) * 0.45, TW * 0.5, 0.1, 0.1, STL, -a); K.blk(W.D, x + sx * 0.3, 0.55 + Math.sin(a) * 0.24, -L2 + 0.5 + Math.cos(a) * 0.24, 0.04, 0.06, 0.06, DK); } }
+    { const W = S.part('id' + sd, [x, 0.55, L2 - 0.5]); K.drum(W.D, x, 0.55, L2 - 0.5, 0.36, TW * 0.9, STL, 'x'); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; K.blk(W.D, x + sx * 0.3, 0.55 + Math.sin(a) * 0.2, L2 - 0.5 + Math.cos(a) * 0.2, 0.04, 0.09, 0.09, DK); } }
     /* the armoured side skirt over the top run, in panels */
     for (let i = 0; i < 6; i++) { const z = -2.9 + i * 1.18; K.blk(gP, sx * (TX + TW / 2 + 0.03), 0.92, z, 0.06, 0.5, 1.15, WH); K.blk(gT, sx * (TX + TW / 2 + 0.065), 0.68, z + 0.55, 0.01, 0.04, 0.04, STL); }
   }
@@ -66,7 +64,36 @@ function tankRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   K.blk(Gp.P, 0, 2.0, 1.45, 0.75, 0.62, 0.55, WH); K.blk(Gp.D, 0, 2.0, 1.75, 0.5, 0.45, 0.2, DK);
   K.drum(Gp.P, 0, 2.0, 3.2, 0.11, 3.0, WH, 'z'); K.drum(Gp.P, 0, 2.0, 3.25, 0.16, 0.8, WH, 'z'); K.drum(Gp.P, 0, 2.0, 5.3, 0.095, 1.4, WH, 'z'); K.drum(Gp.D, 0, 2.0, 6.02, 0.12, 0.08, DK, 'z');
   K.done();
-  return function (grp, sus, cs) { const P = grp.userData.parts; if (!P) return; const me = cs === car && CUR && CUR.id === TANK.ID; P.tur.rotation.y = me ? Tank.turY : grp.userData.turY || 0; P.gun.rotation.x = -(me ? Tank.gunP : 0); };
+  const lod0 = lod;
+  return function (grp, sus, cs, dt) {
+    const P = grp.userData.parts; if (!P) return; const me = cs === car && CUR && CUR.id === TANK.ID; P.tur.rotation.y = me ? Tank.turY : grp.userData.turY || 0; P.gun.rotation.x = -(me ? Tank.gunP : 0);
+    /* the tracks: each side runs at the hull's speed, plus or minus its share of the turn; the links go round, the wheels roll on them */
+    const U = grp.userData, v = me ? car.speed : (U.v || 0), w = me ? (car.w || 0) : 0; dt = dt || 0;
+    if (!U.trk) U.trk = tankTracks(grp, lod0);
+    for (const T of U.trk) { const vs = v - T.sx * w * TX; T.off = (T.off - vs * dt) % TANK_TRK.P; if (T.off < 0) T.off += TANK_TRK.P; tankTrackPose(T); const roll = -T.off / 0.38, rs = -T.off / 0.42;
+      for (let i = 0; i < 6; i++) { const q = P['rw' + T.sd + i]; if (q) q.rotation.x = roll; } for (const z of [-1.6, 0, 1.6]) { const q = P['rr' + T.sd + (z + 2)]; if (q) q.rotation.x = -T.off / 0.1; }
+      if (P['sp' + T.sd]) P['sp' + T.sd].rotation.x = rs; if (P['id' + T.sd]) P['id' + T.sd].rotation.x = -T.off / 0.36; }
+  };
+}
+/* the track loop: along the ground to the front, up round the idler, back along the top, down round the sprocket (local metres) */
+const TANK_TRK = (() => { const Z0 = 3.2, R = 0.49, YC = 0.55, Ls = Z0 * 2, Lc = Math.PI * R, P = 2 * Ls + 2 * Lc;
+  const at = (s, o) => { s = ((s % P) + P) % P;
+    if (s < Ls) { o.z = -Z0 + s; o.y = YC - R; o.a = 0; } else if (s < Ls + Lc) { const t = (s - Ls) / R; o.z = Z0 + Math.sin(t) * R; o.y = YC - Math.cos(t) * R; o.a = t; }
+    else if (s < 2 * Ls + Lc) { o.z = Z0 - (s - Ls - Lc); o.y = YC + R; o.a = Math.PI; } else { const t = (s - 2 * Ls - Lc) / R; o.z = -Z0 - Math.sin(t) * R; o.y = YC + Math.cos(t) * R; o.a = Math.PI + t; } return o; };
+  return { P, N: 82, at, X: 1.42, W: 0.62 }; })();
+let _tkLinkGeo = null; const _tkM = new THREE.Matrix4(), _tkQ = new THREE.Quaternion(), _tkE = new THREE.Euler(), _tkV = new THREE.Vector3(), _tkS = new THREE.Vector3(1, 1, 1), _tkO = { z: 0, y: 0, a: 0 };
+function tankTracks(grp, lod) {
+  if (!_tkLinkGeo) { const gb = new GB(0, 0, false), BX = ni(new THREE.BoxGeometry(1, 1, 1)), M = new THREE.Matrix4(), put = (x, y, z, w, h, d, c) => { M.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)); gb.geo(BX, M, c, 0); };
+    const BLK = new THREE.Color(0.012, 0.012, 0.014), STL = new THREE.Color(0.07, 0.072, 0.07), W = TANK_TRK.W;
+    put(0, 0, 0, W, 0.08, 0.16, BLK); put(0, -0.045, 0, W * 0.9, 0.025, 0.05, STL); put(0, 0.06, 0, 0.07, 0.07, 0.1, STL); for (const s of [-1, 1]) put(s * W * 0.32, 0.045, 0, 0.12, 0.02, 0.14, STL);   /* the pad, its grouser, the guide horn, the end connectors */
+    _tkLinkGeo = gb.mesh(MAT.prop, true, false).geometry; }
+  const out = []; for (const sx of [-1, 1]) { const m = new THREE.InstancedMesh(_tkLinkGeo, MAT.prop, TANK_TRK.N); m.castShadow = lod === 0; m.frustumCulled = false; grp.add(m); const T = { m, sx, sd: sx < 0 ? 'L' : 'R', off: 0, x: sx * TANK_TRK.X }; tankTrackPose(T); out.push(T); }
+  return out;
+}
+function tankTrackPose(T) {
+  const n = TANK_TRK.N, sp = TANK_TRK.P / n;
+  for (let i = 0; i < n; i++) { TANK_TRK.at(i * sp + T.off, _tkO); _tkQ.setFromEuler(_tkE.set(-_tkO.a, 0, 0)); _tkM.compose(_tkV.set(T.x, _tkO.y, _tkO.z), _tkQ, _tkS); T.m.setMatrixAt(i, _tkM); }
+  T.m.instanceMatrix.needsUpdate = true;
 }
 CUSTOM_CARS.tank = tankRig;
 
@@ -160,7 +187,9 @@ Tank.update = function (dt) {
     Tank.stepBoats(dt); Tank.stepCoast(dt);
     if (d < 20 || (B.run > 400 && terrainNoRoad(B.x + Math.sin(mv) * (TANK.BL / 2 + 4), B.z + Math.cos(mv) * (TANK.BL / 2 + 4)) > -0.6)) { Tank.mis = 'beached'; B.v = 0; B.down = true; Tank.rideQ = null; UI.banner('The ramp is down · drive off onto the beach', 'ASHORE'); Tank.endBoats(); }
   }
-  if (Tank.mis === 'beached' && Tank.mine() && !Tank.onBarge(car.x, car.z, 4) && terrainHeight(car.x, car.z) > 0.6) Tank.deliver();
+  if (Tank.mis === 'beached' && Tank.mine() && !Tank.onBarge(car.x, car.z, 4) && terrainHeight(car.x, car.z) > 0.6) Tank.ashore();
+  /* home: drive it into your garage and it's registered there for good */
+  if (Tank.mis === 'home' && Tank.mine() && !Foot.on && GAR.ok && GAR.inside) Tank.deliver();
   if (Tank.mis !== 'idle' && Tank.mis !== 'done' && Tank.mine() && car.health <= 0) Tank.knocked();
   if (Tank.mis !== 'idle' && Tank.mis !== 'done' && !Tank.mine() && !Foot.on) Tank.giveBack();
 };
@@ -177,9 +206,13 @@ Tank.sail = function () {
   let best = null; for (let a = -0.7; a <= 0.7; a += 0.05) { const yaw = -Math.PI / 2 + a; for (let r = 400; r < 4000; r += 25) { const x = B.x + Math.sin(yaw) * r, z = B.z + Math.cos(yaw) * r; if (terrainNoRoad(x, z) > 0.8) { if (!best || r < best.r) best = { r, x: B.x + Math.sin(yaw) * (r - 18), z: B.z + Math.cos(yaw) * (r - 18) }; break; } } }
   Tank.dest = best || { x: 2900, z: 3300 }; UI.banner('Patrol boats are coming · fight them off from the deck (B fires)', 'UNDER WAY'); Tank.spawnBoats(); Tank.cg = BS_L.cguns.map((g) => ({ x: BASTION.X + g[0] - 16, z: BASTION.Z + g[1], hp: 2, t: 3 + Math.random() * 3 }));
 };
+Tank.ashore = function () {
+  Tank.mis = 'home'; Guards.reset(); if (Snd.ok) Snd.beep(880, 0.2);
+  UI.banner('Drive it home into your garage in ' + (GAR.town || 'town') + ' to register it', 'ASHORE');
+};
 Tank.deliver = function () {
-  Tank.mis = 'done'; const S = save.bastion || (save.bastion = { reg: {}, tank: false }); S.tank = true; save.owned[TANK.ID] = true; writeSave();
-  UI.banner('The Bulwark MBT is yours · find it in your garage', 'TANK DELIVERED'); if (Snd.ok) Snd.win(); Guards.reset();
+  Tank.mis = 'done'; GAR.dirty = true; const S = save.bastion || (save.bastion = { reg: {}, tank: false }); S.tank = true; save.owned[TANK.ID] = true; writeSave();
+  UI.banner('The Bulwark MBT is yours · it lives in your garage now', 'TANK REGISTERED'); if (Snd.ok) Snd.win(); Guards.reset();
   setTimeout(() => { if (Tank.mis === 'done') { Tank.mis = 'idle'; Tank.resetBarge(); if (Tank.yard) { Tank.yard.visible = true; if (Tank.yardBox) Tank.yardBox[4] = BASTION.H + 2.4; } } }, 15000);
 };
 Tank.knocked = function () {
@@ -211,11 +244,12 @@ Tank.targets = function () {
 Tank.stepShells = function (dt) {
   for (const S of Tank.shells) {
     const n = 4, h = dt / n; for (let i = 0; i < n && !S.dead; i++) {
-      S.vy -= G * h; S.x += S.vx * h; S.y += S.vy * h; S.z += S.vz * h; S.t += h;
+      S.vy -= G * h * (S.rk ? 0.12 : 1); S.x += S.vx * h; S.y += S.vy * h; S.z += S.vz * h; S.t += h;
       const gh = terrainHeight(S.x, S.z); let hitB = null; for (const b of Tank.boats) if (b.hp > 0 && Math.hypot(b.x - S.x, b.z - S.z) < 7 && S.y < 5) hitB = b;
-      if (hitB || S.y < Math.max(gh, 0) || S.t > 8) { S.dead = true; Tank.boom(S.x, Math.max(S.y, gh, 0.2), S.z, 1, false, gh < 0 && !hitB); }
+      if (hitB || S.y < Math.max(gh, 0) || S.t > 8 || (S.rk && solidHit && solidHit(S.x, S.y, S.z))) { S.dead = true; Tank.boom(S.x, Math.max(S.y, gh, 0.2), S.z, 1, false, gh < 0 && !hitB); }
     }
-    if (!S.dead && Math.random() < 0.6) emit(Part.smoke, S.x, S.y, S.z, 0, 0, 0, 0.5, 0.3, 1.2, 0.8, 0.78, 0.72, 0.5, 0);
+    if (!S.dead && S.rk) { emit(Part.fire, S.x, S.y, S.z, -S.vx * 0.02, -S.vy * 0.02, -S.vz * 0.02, 0.18, 0.25, 0.8, 1, 0.75, 0.3, 1, 0); emit(Part.smoke, S.x, S.y, S.z, 0, 0.3, 0, 0.7, 1.6, 2.5, 0.85, 0.85, 0.82, 0.6, -0.1); }
+    else if (!S.dead && Math.random() < 0.6) emit(Part.smoke, S.x, S.y, S.z, 0, 0, 0, 0.5, 0.3, 1.2, 0.8, 0.78, 0.72, 0.5, 0);
   }
   Tank.shells = Tank.shells.filter((S) => !S.dead);
 };
@@ -278,6 +312,7 @@ Tank.prompt = function (pr) {
   let h = null;
   if (Tank.near && Foot.on) h = (TouchIn.on ? '<em>TANK</em> ' : '<em>F</em> ') + 'Climb into the Bulwark MBT · the guards will hear it';
   else if (Tank.mis === 'stolen') h = '<em>TANK</em> Down to the harbour, up the barge\'s ramp and stop on the deck · B fires · J/L turret · health ' + Math.max(0, Math.round(car.health));
+  else if (Tank.mis === 'home' && !Foot.on) h = '<em>TANK</em> Drive it home into your garage in ' + esc(GAR.town || 'town') + ' (the orange garage on the map) to register it · armour ' + Math.max(0, Math.round(car.health));
   else if (Tank.mis === 'sail' || Tank.mis === 'aboard') h = '<em>UNDER FIRE</em> B fires (the gun lays itself on a boat near your aim) · J/L or drag to turn the turret · armour ' + Math.max(0, Math.round(car.health)) + ' · boats left ' + Tank.boats.filter((b) => b.hp > 0).length;
   if (!h) return false; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
 };

@@ -57,11 +57,14 @@ const OUT = process.env.OUT || '';
     const locked0 = P.locked; g.key('KeyF', true); window.__run(1); g.key('KeyF', false); window.__run(3); const refused = !g.Fly.on;
     g.key('KeyE', true); window.__run(175); g.key('KeyE', false); const unlocked = !P.locked; g.key('KeyF', true); window.__run(1); g.key('KeyF', false); window.__run(3); const flying = g.Fly.on && g.Fly.p === P;
     const A = g.Air.s; if (flying) { P.x = A.cx - 215; P.z = A.cz + 60; P.y = g.terrainHeight(P.x, P.z) + P.spec.cgY + 3; P.vx = P.vz = P.vy = 0; P.thr = 0.25; window.__run(240); }
-    g.Dev.god = false; return { locked0, refused, unlocked, flying, reg: g.Heli.registered('hornet'), saved: !!(g.save.bastion && g.save.bastion.reg.hornet) }; });
+    /* rockets: up a bit, fire a pair */
+    let rk = 0; if (g.Fly.on) { P.y += 40; P.gnd = false; P.st = 'flying'; window.__run(2); const n0 = g.Tank.shells.length; g.key('KeyB', true); window.__run(1); g.key('KeyB', false); window.__run(10); g.key('KeyB', true); window.__run(1); g.key('KeyB', false); rk = g.Tank.shells.filter((s) => s.rk).length + (g.Tank.shells.length < n0 ? 0 : 0); window.__run(120); }
+    g.Dev.god = false; return { locked0, refused, unlocked, flying, rk, reg: g.Heli.registered('hornet'), saved: !!(g.save.bastion && g.save.bastion.reg.hornet) }; });
   console.log(JSON.stringify(he));
   ok(he.locked0 && he.refused, 'the Hornet is locked down: F won\'t get you in');
   ok(he.unlocked && he.flying, 'hold E to break the lock, then F and it\'s yours to fly');
   ok(he.reg && he.saved, 'landed at the airport, it\'s registered and saved');
+  ok(he.rk >= 2, 'B fires rockets from its pods (' + he.rk + ' in the air)');
   await page.evaluate(() => { const g = window.__game; if (g.Fly.on) { g.Fly.end(); } window.__run(10); });
   /* the tank and the barge */
   const tk = await page.evaluate(() => { const g = window.__game, T = g.Tank, Y = T.yardPos(); window.__foot(Y.x + 8, Y.z + 4, 0); g.Foot.x = Y.x + 3; g.Foot.z = Y.z + 1; window.__run(3); const near = T.near;
@@ -74,12 +77,18 @@ const OUT = process.env.OUT || '';
   const vy = await page.evaluate(() => { const g = window.__game, T = g.Tank, c = g.car, R0 = g.renderer.render; g.renderer.render = function () {}; let f = 0, shells = 0;
     for (; f < 30 * 220 && T.mis === 'sail'; f++) { const b = T.boats.filter((q) => q.hp > 0).sort((p, q) => Math.hypot(p.x - c.x, p.z - c.z) - Math.hypot(q.x - c.x, q.z - c.z))[0]; if (b) T.aimY = Math.atan2(b.x - c.x, b.z - c.z); if (f % 30 === 0 && b) { g.key('KeyB', true); shells++; } window.__run(1); if (f % 30 === 0) g.key('KeyB', false); }
     const r = { mis: T.mis, sunk: T.boats.length === 0 || T.boats.every((b) => b.hp <= 0), health: Math.round(c.health), secs: f / 30, shells };
-    g.key('KeyW', true); for (let k = 0; k < 30 * 25 && T.mis === 'beached'; k++) window.__run(1); g.key('KeyW', false); g.renderer.render = R0;
-    r.end = T.mis; r.owned = !!g.save.owned.tank; r.car = g.CUR.id; return r; });
+    g.key('KeyW', true); for (let k = 0; k < 30 * 25 && T.mis === 'beached'; k++) window.__run(1); g.key('KeyW', false); r.ashore = T.mis; r.ownedAshore = !!g.save.owned.tank;
+    /* the tracks run: the links move round as it drives */
+    const pr = g.Wheels.recs.filter((q) => q.player && q.obj.parent && q.obj.userData.trk).pop(), U = pr ? pr.obj.userData : null; g.Cam.view = 2; const off0 = U && U.trk ? U.trk[0].off : null; g.key('KeyW', true); window.__run(20); g.key('KeyW', false); r.trk = U && U.trk ? +(U.trk[0].off - off0).toFixed(2) : null;
+    /* home: into the garage */
+    g.spawnAt(g.GAR.ox, g.GAR.oz + 12, Math.PI); window.__run(10); g.key('KeyW', true); for (let k = 0; k < 30 * 12 && T.mis === 'home'; k++) window.__run(1); g.key('KeyW', false); g.renderer.render = R0;
+    r.end = T.mis; r.inside = g.GAR.inside; r.owned = !!g.save.owned.tank; r.car = g.CUR.id; return r; });
   console.log(JSON.stringify(vy));
   ok(vy.mis === 'beached' && vy.health > 0, 'the barge gets across under fire and runs up on a beach (' + vy.secs.toFixed(0) + ' s, armour ' + vy.health + ')');
   ok(vy.sunk, 'shooting back (with the gun laying itself) sinks the patrol boats (' + vy.shells + ' shells)');
-  ok(vy.end === 'done' && vy.owned && vy.car === 'tank', 'driven off onto the beach, the tank is yours (in the garage)');
+  ok(vy.ashore === 'home' && !vy.ownedAshore, 'driven off onto the beach: now take it home (not registered yet)');
+  ok(vy.trk != null && Math.abs(vy.trk) > 0.5, 'the tracks run round as it drives (' + vy.trk + ' m of track moved)');
+  ok(vy.end === 'done' && vy.owned && vy.car === 'tank', 'driven into your garage, it\'s registered and stays yours');
   console.log(logs.length ? logs.join('\n') : 'no page errors'); if (logs.length) fails++;
   console.log(fails ? fails + ' FAILED' : 'ALL OK'); await browser.close(); process.exit(fails ? 1 : 0);
 })();
