@@ -106,7 +106,7 @@ function step(dt) {
   c.crashFlag = 0; c.landImpact = 0; c.hitB = null; Police.ram = false;
   if (Bots.on) Bots.update(dt, Race.refProg());
   if (Heist.ride) Heist.rideStep(dt);   /* in the heist wagon: the train carries the car */
-  else for (let i = 0; i < n; i++) { if (AF.fly) AF.sub(c, h); else stepCar(h); if (Rally.on) { Rally.sub(c, h); continue; } if (Drag.on) { Drag.sub(c, h); continue; } if (Derby.on) { Derby.sub(c, h); continue; } if (Bots.on) Bots.step(h); if (Dunes.on) Dunes.step(h); if (Gorge.on) Gorge.step(h); Crash.run(c); collideDyn(c); if (Rail.built && !Rally.on && !Drag.on && !Derby.on) Rail.collide(c); }
+  else for (let i = 0; i < n; i++) { if (AF.fly || AF.su) AF.sub(c, h); else if (AF.bt) AF.boatSub(c, h); else stepCar(h); if (Rally.on) { Rally.sub(c, h); continue; } if (Drag.on) { Drag.sub(c, h); continue; } if (Derby.on) { Derby.sub(c, h); continue; } if (Bots.on) Bots.step(h); if (Dunes.on) Dunes.step(h); if (Gorge.on) Gorge.step(h); Crash.run(c); collideDyn(c); if (Rail.built && !Rally.on && !Drag.on && !Derby.on) Rail.collide(c); }
   c.kmh = Math.abs(c.speed) * 3.6;
   Vit.update(dt);   /* health, stamina, food, water, intoxication (07_vit.js) */
   /* impacts */
@@ -143,7 +143,7 @@ function step(dt) {
     else { c.wrecked -= dt; if (c.wrecked <= 0) Tow.mechanic(); }
   } else if (Tow.on) Tow.abort();
   /* water */
-  if (c.surf.water && !Rumble.fly) {   /* (not while the mega jump carries you over the sea) */
+  if (c.surf.water && !Rumble.fly && !AF.bt) {   /* (not while the mega jump carries you over the sea) */
     c.waterT = (c.waterT || 0) + dt; c.vx *= 1 - 1.8 * dt; c.vz *= 1 - 1.8 * dt;
     if (c.waterT > 0.4 && !c.splashed) { c.splashed = true; Snd.splash(); Cam.shake = 1.2; App.dmg = Math.min(1, App.dmg + 0.2); }
     if (c.waterT > 2.2) { c.splashed = false; c.waterT = 0; App.respawn(false); UI.toast('Fished out of the water', 'bad'); }
