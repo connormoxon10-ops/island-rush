@@ -320,7 +320,7 @@ UI.renderPane0 = function () {
     const nBase = CARS.filter((d) => !d.stolen && !d.kit && save.owned[d.id]).length, nStol = CARS.filter((d) => d.stolen && save.owned[d.id]).length;
     h += '<div class="sect">Cars<span class="hint">' + nBase + ' of ' + BASE_N + ' owned' + (nStol ? ' · ' + nStol + ' stolen' : '') + ' · upgrades carry over to any car</span></div><div class="cars">' + CARS.filter((d) => (!d.stolen && !d.exclusive) || save.owned[d.id]).map((d) => {
       const own = !!save.owned[d.id], cur = save.car === d.id, img = carThumb(d, curPaint(d.id));
-      const bar = (l, v) => '<div class="cs"><span>' + l + '</span><i><b style="width:' + v * 10 + '%"></b></i></div>';
+      const bar = (l, v) => v > 10 ? '<div class="cs"><span>' + l + '</span><i><b style="width:100%;background:linear-gradient(90deg,#ff5ee6,#a35cff,#41e3ff,#5effa8,#ffe35e)"></b></i><em style="color:#ffe35e;font-weight:800;margin-left:4px">' + (Math.round(v / 10 * 10) / 10) + '×</em></div>' : '<div class="cs"><span>' + l + '</span><i><b style="width:' + v * 10 + '%"></b></i></div>';
       return '<div class="carc' + (cur ? ' cur' : '') + (own ? '' : ' locked') + '"><div class="cimg">' + (img ? '<img alt="' + d.name + '" src="' + img + '">' : '') + '</div>' +
         '<div class="chead"><h4>' + d.name + '</h4><small>' + d.cls + (d.stolen ? ' · stolen' : '') + '</small></div><p>' + d.blurb + '</p>' +
         '<div class="cstats">' + bar('Speed', d.stats.spd) + bar('Accel', d.stats.acc) + bar('Handling', d.stats.hdl) + bar('Off-road', d.stats.off) + '</div>' +
@@ -475,7 +475,7 @@ DevCode.feed = function (code) {
 };
 DevCode.tap = function () { const t = performance.now(); DevCode.taps = DevCode.taps.filter((q) => t - q < 2500); DevCode.taps.push(t); if (DevCode.taps.length >= 7) { DevCode.taps = []; DevCode.toggle(); } };
 function onKey(code) {
-  DevCode.feed(code);
+  DevCode.feed(code); Secret.feed(code);   /* the secret car's code, typed in your garage (15_secret.js) */
   if (GOpen.key(code)) return;   /* the grand-opening banner (14_gopen.js) */
   if (App.mode === 'title') { if (code === 'Enter' || code === 'Space') App.start(); return; }
   if (App.mode === 'cut' || Cut.on) { Cut.key(code); return; }

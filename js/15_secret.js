@@ -1,0 +1,100 @@
+/* ================= THE ANOMALY: the secret car =================
+   A car that isn't really a car: a pearl-white lens of a hull that floats a metre off the ground on a violet glow, a spinning halo ring round its middle, a glass
+   bubble for a cockpit, two long mandibles out front with lights at their tips, a swept spine fin and three glowing thrusters at the back.
+   No wheels to be seen. Every number on it is double the best of any other car in the game, custom and prize cars included: power for its
+   weight, grip, braking, off-road grip, downforce, top gearing, and a quarter of the least drag. Its stat bars run off the end.
+   It's hidden: in your garage (standing or driving in it, or with the garage open in the menu), type
+       Up  Up  Down  Down  5  5  6  6
+   and it unlocks, with a full-screen reveal and confetti. Saved; it's in your garage from then on. */
+const ANOM = { ID: 'anomaly', SEQ: ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'Digit5', 'Digit5', 'Digit6', 'Digit6'] };
+const Secret = { i: 0, el: null, conf: null };
+
+/* ---------- the car: every number doubled from the best of the rest ---------- */
+(function anomalyCar() {
+  const others = CARS.filter((d) => d.id !== ANOM.ID && d.p && d.t);
+  const mx = (f) => Math.max(...others.map(f).filter((v) => isFinite(v))), mn = (f) => Math.min(...others.map(f).filter((v) => isFinite(v) && v > 0));
+  const vtop = (d) => (d.p.red || 6000) / 60 * TAU * (d.p.rw || 0.33) / ((d.p.fd || 3.5) * Math.min(...d.p.gears));
+  const fast = others.reduce((a, d) => (vtop(d) > vtop(a) ? d : a), others[0]), M = 1000, gears = fast.p.gears.slice(), red = fast.p.red || 7000, rw = 0.34;
+  const fd = red / 60 * TAU * rw / (Math.min(...gears) * vtop(fast) * 2);
+  const p = { m: M, a: 1.3, b: 1.3, Iz: 1500, rw, fd, gears, idle: 1100, red, track: 2.0, cgh: 0.3, rd: 0.4, awd: true, rsf: 0.5, ab: 0.5, cf: 15, cr: 17 };
+  const t = { Tmax: 2 * mx((d) => d.t.Tmax / d.p.m) * M, mu: 2 * mx((d) => d.t.mu), cd: mn((d) => d.t.cd) / 4, brk: 2 * mx((d) => d.t.brk), off: 2 * mx((d) => d.t.off || 1), cl: 2 * Math.max(0.5, mx((d) => d.t.cl || 0)) };
+  const st = { spd: 2 * mx((d) => d.stats ? d.stats.spd : 0), acc: 2 * mx((d) => d.stats ? d.stats.acc : 0), hdl: 2 * mx((d) => d.stats ? d.stats.hdl : 0), off: 2 * mx((d) => d.stats ? d.stats.off : 0) };
+  const d = { id: ANOM.ID, name: 'The Anomaly', cls: 'Secret · ???', price: 0, paint: 0, olive: 0xeae6f4, dy: 1.6, snd: { f: 1.6, lp: 0.2, whine: true }, dial: 900, rank: 0, exclusive: true, secret: true,
+    blurb: 'Nobody knows who built it or how it floats. Every stat is double the best car in the game. Unlocked with a code typed in your garage.',
+    p, t, stats: st, body: { susp: 0.06, L: 4.8, W: 2.5, H: 0.5, C: 0.5, wr: 0.05, y0: 0.4, tw: 0.04, rim: [0.9, 0.9, 0.95], rimStyle: 'steel', tire: 'slick', custom: 'anomaly' } };
+  CARS.push(d); CAR_BY_ID[d.id] = d; const b = d.body; d.top = b.y0 + b.H + 0.1 + b.C + 1.3; d.hl = b.L / 2;
+})();
+function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
+  const seg = lod ? 18 : 36, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
+  const put = (gb, geo, x, y, z, sx, sy, sz, c, rx, ry, rz) => { M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx || 0, ry || 0, rz || 0)), Sc.set(sx, sy, sz)); gb.geo(geo, M, new THREE.Color(c[0], c[1], c[2]), 0); };
+  const SPH = ni(new THREE.SphereGeometry(1, seg, Math.round(seg * 0.6))), CYL = ni(new THREE.CylinderGeometry(1, 1, 1, seg)), BOX = ni(new THREE.BoxGeometry(1, 1, 1)), CONE = ni(new THREE.ConeGeometry(1, 1, seg));
+  const TOR = ni(new THREE.TorusGeometry(1, 0.06, 10, seg * 2)), WH = [1, 1, 1], PEARL = [0.86, 0.84, 0.9], DK = [0.03, 0.02, 0.05], VIO = [0.75, 0.3, 1.0], CY = [0.4, 0.9, 1.0], GL = [1, 1, 1];
+  const H = S.part('hull', [0, 1.3, 0]);
+  /* the lens hull, a darker keel under it, the glass bubble */
+  put(H.P, SPH, 0, 1.58, 0, 1.25, 0.36, 2.45, WH); put(H.D, SPH, 0, 1.42, -0.1, 1.05, 0.22, 2.1, DK); put(H.T, CYL, 0, 1.22, -0.1, 1.15, 0.05, 1.15, VIO);
+  put(H.G, SPH, 0, 1.85, 0.55, 0.62, 0.48, 0.95, GL); put(H.T, TOR, 0, 1.78, 0.55, 0.64, 0.64, 0.64, PEARL, Math.PI / 2);
+  /* the mandibles, with lights at their tips */
+  for (const s of [-1, 1]) { const a = [s * 0.75, 1.52, 1.6], b = [s * 0.32, 1.38, 3.05], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz);
+    V.set(dx / l, dy / l, dz / l); Q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V); M.compose(new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), Q, Sc.set(0.12, l, 0.12)); H.P.geo(CYL, M, new THREE.Color(1, 1, 1), 0);
+    put(H.L || gLt, SPH, b[0], b[1], b[2], 0.13, 0.13, 0.13, CY); put(H.T, CONE, s * 0.55, 1.46, 2.2, 0.16, 0.5, 0.16, DK, Math.PI / 2); }
+  /* the spine fin, swept back; three thrusters at the tail, glowing */
+  put(H.P, BOX, 0, 2.05, -1.5, 0.08, 0.9, 1.4, WH, -0.5); put(H.T, BOX, 0, 2.42, -1.85, 0.1, 0.06, 0.9, VIO, -0.5);
+  for (const [x, y] of [[-0.55, 0.72], [0.55, 0.72], [0, 0.95]]) { put(H.D, CYL, x, (y) + 0.8, -2.35, 0.2, 0.3, 0.2, DK, Math.PI / 2); put(tl, CYL, x, (y) + 0.8, -2.52, 0.15, 0.04, 0.15, [1, 0.25, 0.9], Math.PI / 2); }
+  /* the halo ring, round the middle, spinning */
+  const R = S.part('ring', [0, 1.6, -0.2], 'hull'); put(R.T, TOR, 0, 1.6, -0.2, 1.5, 1.5, 1.5, VIO); put(R.P, TOR, 0, 1.6, -0.2, 1.4, 1.4, 3.0, PEARL);
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; put(R.D, BOX, Math.cos(a) * 1.46, 1.6 + Math.sin(a) * 1.46, -0.2, 0.14, 0.14, 0.2, DK, 0, 0, a); }
+  void gP; void gG; void gT; void gD;
+  return function (grp, sus, cs, dt) {
+    const P = grp.userData.parts; if (!P) return; const U = grp.userData, t = (U.t = (U.t || 0) + (dt || 0)), v = cs === car ? Math.abs(car.speed) : (U.v || 0);
+    P.hull.position.y = 1.3 + Math.sin(t * 2.2) * 0.07; P.hull.rotation.z = Math.sin(t * 1.3) * 0.015;
+    P.ring.rotation.z += (dt || 0) * (1.2 + v * 0.12);
+  };
+}
+CUSTOM_CARS.anomaly = anomalyRig;
+
+/* ---------- the code ---------- */
+Secret.where = () => (App.mode === 'play' && GAR.ok && GAR.inside) || (App.mode === 'pause' && App.tab === 'garage');
+Secret.feed = function (code) {
+  if (code === 'Numpad5') code = 'Digit5'; if (code === 'Numpad6') code = 'Digit6';
+  if (!Secret.where()) { Secret.i = 0; return; }
+  if (code === ANOM.SEQ[Secret.i]) { Secret.i++; if (Snd.ok) Snd.beep(500 + Secret.i * 120, 0.05); if (Secret.i === ANOM.SEQ.length) { Secret.i = 0; Secret.unlock(); } }
+  else Secret.i = code === ANOM.SEQ[0] ? 1 : 0;
+};
+Secret.unlock = function () {
+  if (save.owned[ANOM.ID]) { UI.toast('The Anomaly is already yours', 'info'); return; }
+  save.owned[ANOM.ID] = true; writeSave(); if (typeof GAR !== 'undefined') GAR.dirty = true; Secret.show();
+};
+/* ---------- the reveal: a full-screen card and confetti ---------- */
+Secret.show = function () {
+  Secret.hide(); const d = CAR_BY_ID[ANOM.ID]; let img = ''; try { img = carThumb(d, 0); } catch (e) { img = ''; }
+  const el = Secret.el = document.createElement('div'); el.id = 'secretUnlock';
+  el.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(70,20,110,.92),rgba(6,4,14,.97));font-family:Rajdhani,sans-serif;color:#fff;text-align:center;animation:secIn .5s ease-out';
+  const bars = [['SPEED', d.stats.spd], ['ACCEL', d.stats.acc], ['HANDLING', d.stats.hdl], ['OFF-ROAD', d.stats.off]].map(([l, v]) => '<div style="display:flex;align-items:center;gap:10px;margin:4px 0"><span style="width:90px;text-align:right;font-weight:700;letter-spacing:2px;opacity:.8">' + l + '</span><i style="flex:1;height:12px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden"><b style="display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff5ee6,#a35cff,#41e3ff,#5effa8,#ffe35e);background-size:200% 100%;animation:secBar 1.4s linear infinite"></b></i><span style="width:44px;font-weight:800;color:#ffe35e">2×</span></div>').join('');
+  el.innerHTML = '<style>@keyframes secIn{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}@keyframes secPulse{0%,100%{text-shadow:0 0 18px #c06bff,0 0 40px #7a2cff}50%{text-shadow:0 0 30px #ff7ef0,0 0 70px #a35cff}}@keyframes secBar{to{background-position:-200% 0}}@keyframes secSpin{to{transform:rotate(360deg)}}</style>' +
+    '<div style="max-width:760px;width:92%;padding:28px 24px">' +
+    '<div style="font-size:20px;letter-spacing:8px;opacity:.85">★ SECRET UNLOCKED ★</div>' +
+    '<div style="font-size:min(15vw,96px);font-weight:800;line-height:1;margin:8px 0 2px;background:linear-gradient(90deg,#ff7ef0,#b56bff,#5fe0ff);-webkit-background-clip:text;background-clip:text;color:transparent;animation:secPulse 2s ease-in-out infinite">THE ANOMALY</div>' +
+    '<div style="font-size:18px;opacity:.8;margin-bottom:10px">Nobody knows who built it. Every stat is double the best car in the game.</div>' +
+    (img ? '<div style="position:relative;margin:4px auto 10px;width:min(80vw,440px)"><div style="position:absolute;inset:-30px;border-radius:50%;background:conic-gradient(from 0deg,#ff5ee6,#a35cff,#41e3ff,#5effa8,#ffe35e,#ff5ee6);filter:blur(40px);opacity:.45;animation:secSpin 6s linear infinite"></div><img src="' + img + '" style="position:relative;width:100%;border-radius:14px"></div>' : '') +
+    '<div style="max-width:520px;margin:0 auto 16px">' + bars + '</div>' +
+    '<button id="secDrive" style="font:800 22px Rajdhani,sans-serif;letter-spacing:3px;padding:12px 34px;border:0;border-radius:999px;background:linear-gradient(90deg,#ff5ee6,#a35cff,#41e3ff);color:#fff;cursor:pointer;box-shadow:0 0 24px #a35cff;margin:4px">DRIVE IT</button>' +
+    '<button id="secClose" style="font:700 18px Rajdhani,sans-serif;padding:12px 24px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:transparent;color:#fff;cursor:pointer;margin:4px">Later</button></div>';
+  document.body.appendChild(el);
+  el.querySelector('#secDrive').onclick = () => { Secret.hide(); if (App.mode === 'pause') UI.closeMenu(); applyCar(ANOM.ID, true); car.health = 100; UI.toast('The Anomaly · every stat doubled', 'good'); };
+  el.querySelector('#secClose').onclick = () => Secret.hide();
+  Secret.confetti(); if (Snd.ok) { Snd.win(); const t = Snd.ctx.currentTime; [523, 659, 784, 1047, 1319].forEach((f, i) => Snd.tone(t + 0.12 * i, f, 0.35, 'triangle', 0.08, 6000, 0.01, Snd.sfx)); }
+};
+Secret.hide = function () { if (Secret.el) { Secret.el.remove(); Secret.el = null; } if (Secret.conf) { Secret.conf.stop = true; Secret.conf.cv.remove(); Secret.conf = null; } };
+Secret.confetti = function () {
+  const cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;z-index:9001;pointer-events:none'; cv.width = innerWidth; cv.height = innerHeight; document.body.appendChild(cv);
+  const g = cv.getContext('2d'), C = ['#ff5ee6', '#a35cff', '#41e3ff', '#5effa8', '#ffe35e', '#ff8a3d', '#ffffff'], P = [], W = cv.width, H = cv.height, st = { cv, stop: false };
+  const burst = (x, y, n, up) => { for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * (up ? 1.4 : TAU), s = (up ? 9 : 4) + Math.random() * 9; P.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.4, w: 6 + Math.random() * 8, h: 4 + Math.random() * 6, c: C[(Math.random() * C.length) | 0], t: 0, k: Math.random() < 0.3 }); } };
+  burst(W * 0.15, H, 160, true); burst(W * 0.85, H, 160, true); for (let i = 0; i < 120; i++) P.push({ x: Math.random() * W, y: -Math.random() * H * 0.6, vx: (Math.random() - 0.5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.3, w: 6 + Math.random() * 8, h: 4 + Math.random() * 6, c: C[(Math.random() * C.length) | 0], t: 0, k: Math.random() < 0.3 });
+  let last = performance.now(), age = 0, nb = 0;
+  const tick = (now) => { if (st.stop) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; age += dt; g.clearRect(0, 0, W, H);
+    if (age > 0.7 * (nb + 1) && nb < 6) { nb++; burst(W * (0.2 + Math.random() * 0.6), H * (0.2 + Math.random() * 0.3), 90, false); }
+    for (const p of P) { p.vy += 18 * dt; p.vx *= 0.99; p.vy *= 0.99; p.x += p.vx * dt * 60; p.y += p.vy * dt * 60; p.r += p.vr; p.t += dt; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.globalAlpha = Math.max(0, 1 - Math.max(0, age - 7) / 2);
+      if (p.k) { g.beginPath(); g.arc(0, 0, p.w * 0.4, 0, TAU); g.fill(); } else g.fillRect(-p.w / 2, -p.h / 2 * Math.abs(Math.cos(p.t * 6)), p.w, p.h * Math.abs(Math.cos(p.t * 6)) + 1); g.restore(); }
+    if (age < 9) requestAnimationFrame(tick); else { cv.remove(); if (Secret.conf === st) Secret.conf = null; } };
+  requestAnimationFrame(tick); Secret.conf = st;
+};
