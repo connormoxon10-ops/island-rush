@@ -36,7 +36,7 @@ const OUT = process.env.OUT || '';
   ok(s.bolts > 0 && s.arm > 0.3, 'B: the arm comes up and the blaster fires');
   ok(s.hud && !s.model && s.hudOff, 'first person shows the sleek HUD (and hides the suit); third person hides it');
   ok(s.down, 'J again sets it down (' + s.downS + ' s) and it turns back into the car');
-  if (OUT) { await page.evaluate(() => { const g = window.__game; g.key('KeyJ', true); g.key('KeyJ', false); window.__run(90); g.Cam.view = 0; window.__run(4); }); await page.screenshot({ path: path.join(OUT, 'suit_hud.jpg'), quality: 85 }); await page.evaluate(() => { const g = window.__game; g.Cam.view = 2; g.AF.land(); window.__run(5); }); }
+  if (OUT) { await page.evaluate(() => { const g = window.__game; g.key('KeyJ', true); g.key('KeyJ', false); window.__run(90); g.Cam.view = 0; window.__run(4); }); await page.screenshot({ path: path.join(OUT, 'suit_hud.jpg'), quality: 85, timeout: 180000 }); await page.evaluate(() => { const g = window.__game; g.Cam.view = 2; g.AF.land(); window.__run(5); }); }
   /* the boat (a fresh page: the software renderer the tests run on tires in very long sessions) */
   await page.reload({ timeout: 600000 }); await page.waitForFunction(() => window.__ready || window.__bootError, null, { timeout: 600000 });
   const b = await page.evaluate(() => { const g = window.__game, A = g.AF, c = g.car; g.App.start(); window.requestAnimationFrame = () => 0; window.__now = performance.now(); window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 33; g.frame(window.__now); } }; g.applyCar('anomaly', true); g.Cam.view = 2; const x = g.BASTION.X - 1100, z = g.BASTION.Z; g.loadAround(x, z, 30); g.spawnAt(x, z, -Math.PI / 2); c.y = 0.6; window.__run(10);
@@ -45,14 +45,17 @@ const OUT = process.env.OUT || '';
     g.key('KeyW', true); window.__run(240); g.key('KeyW', false); r.kmh = Math.round(A.bv * 3.6); r.lift = +A.blift.toFixed(2); r.y = +c.y.toFixed(2); r.strut = +P.bfS0.scale.y.toFixed(2); r.fished = c.waterT > 1;
     window.__run(300); r.rest = +A.bv.toFixed(1); r.lift2 = +A.blift.toFixed(2);
     /* ashore: aim it at the island's beach and go */
-    let bx = 0, bz = 0; for (let d = 300; d < 1400; d += 10) { const tx = g.BASTION.X - d, tz = g.BASTION.Z; if (g.terrainHeight(tx, tz) < -1.5) { bx = tx; bz = tz; break; } }
-    g.spawnAt(bx, bz, Math.PI / 2); c.y = 0.6; window.__run(80); g.key('KeyW', true); let n = 0; while (A.bt && n < 900) { window.__run(1); n++; } g.key('KeyW', false); window.__run(20);
+    /* find a shelving beach round Fort Bastion's island: the ray whose sea bed rises most gently to the shore */
+    let best = null; for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a); let prev = null;
+      for (let d = 200; d < 1500; d += 5) { const tx = g.BASTION.X + dx * d, tz = g.BASTION.Z + dz * d, hh = g.terrainHeight(tx, tz); if (hh < 0) { const h30 = g.terrainHeight(tx + dx * 30, tz + dz * 30); const sl = (0 - h30) / 30; if (h30 < -1.5 && (!best || sl < best.sl)) best = { sl, x: tx + dx * 140, z: tz + dz * 140, yaw: Math.atan2(-dx, -dz) }; break; } prev = hh; } void prev; }
+    const bx = best.x, bz = best.z; r.slope = +best.sl.toFixed(3); g.loadAround(bx, bz, 30);
+    g.spawnAt(bx, bz, best.yaw); c.y = 0.6; window.__run(80); g.key('KeyW', true); let n = 0; while (A.bt && n < 900) { window.__run(1); n++; } g.key('KeyW', false); window.__run(20);
     r.ashore = !A.bt && !c.surf.water; r.landH = +g.terrainHeight(c.x, c.z).toFixed(1); return r; });
   console.log(JSON.stringify(b));
   ok(b.sea && b.bt && b.bh === 1 && b.parts, 'into the sea: it turns into the hydrofoil boat by itself (hull, foils, roll hoop)');
   ok(b.stillBoat, 'N out on open water: it stays a boat');
   ok(b.kmh > 180 && b.lift > 0.9 && b.y > 0.7 && b.strut > 1.2 && !b.fished, 'W: ' + b.kmh + ' km/h, up on its foils (hull ' + b.y + ' m clear, struts out), never fished out');
-  ok(b.rest < 5 && b.lift2 < 0.2, 'let go and it settles back into the water');
+  ok(b.rest < 4 && b.lift2 < 0.2, 'let go and it settles back into the water');
   ok(b.ashore && b.landH > -0.3, 'driven into the shallows it comes ashore as a car');
   console.log(logs.length ? logs.join('\n') : 'no page errors'); if (logs.length) fails++;
   console.log(fails ? fails + ' FAILED' : 'ALL OK'); await browser.close(); process.exit(fails ? 1 : 0);
