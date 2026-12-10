@@ -325,6 +325,7 @@ function updateWheels(dt) {
     const tail = o.userData.tail; if (tail) tail.material = brake ? MAT.carBrake : MAT.carTail;
     const ts = Wheels.sets['t:' + rec.tire], rs = Wheels.sets['r:' + rec.rimKey], rho = TIRE_RHO[rec.tire];
     const cs = rec.player ? car : o.userData.cs, sus = rec.sus || (rec.sus = [0, 0, 0, 0]); if (cs && cs.wh) wheelTravel(rec, cs, o, sus, dt); else sus[0] = sus[1] = sus[2] = sus[3] = 0; if (o.userData.rig) o.userData.rig(o, sus, cs, dt);
+    if (rec.S.b.noWheels) continue;   /* a car that floats (The Anomaly): no wheels at all */
     for (const w of rec.S.wheels) {
       const left = w.side < 0, wy = w.r + sus[(w.front ? 0 : 2) + (w.x > 0 ? 1 : 0)]; _we.set(left ? -rec.roll : rec.roll, (w.front ? steer : 0) + (left ? Math.PI : 0), 0, 'YXZ'); _wq.setFromEuler(_we);
       _wl.compose(_wp.set(w.x, wy, w.z), _wq, _ws.set(w.w, w.r, w.r)); _wm.multiplyMatrices(o.matrixWorld, _wl); ts.m.setMatrixAt(ts.n++, _wm);
@@ -733,7 +734,7 @@ function buildCarModel(def, hex, opts) {
     /* thumbnails: ordinary wheel meshes (no instancing) */
     wheelsInit(); const geo = Wheels.geo, rim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.8, envMapIntensity: 1.1, side: THREE.DoubleSide, envMap: Env.studio, color: new THREE.Color(...(b.rim || [0.6, 0.6, 0.64])) });
     grp.userData.studioMats = (grp.userData.studioMats || []).concat([rim]);
-    for (const w of S.wheels) {
+    for (const w of (b.noWheels ? [] : S.wheels)) {
       const left = w.side < 0, tk = TIRE_RHO[b.tire] ? b.tire : 'std', rho = TIRE_RHO[tk];
       const t = new THREE.Mesh(geo.tire[tk], MAT.tire), r = new THREE.Mesh(geo.rim[b.rimStyle || 'multi'], rim);
       for (const m of [t, r]) { m.position.set(w.x, w.r, w.z); m.rotation.y = left ? Math.PI : 0; m.castShadow = false; grp.add(m); }

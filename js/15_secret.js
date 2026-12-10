@@ -20,7 +20,7 @@ const Secret = { i: 0, el: null, conf: null };
   const st = { spd: 2 * mx((d) => d.stats ? d.stats.spd : 0), acc: 2 * mx((d) => d.stats ? d.stats.acc : 0), hdl: 2 * mx((d) => d.stats ? d.stats.hdl : 0), off: 2 * mx((d) => d.stats ? d.stats.off : 0) };
   const d = { id: ANOM.ID, name: 'The Anomaly', cls: 'Secret · ???', price: 0, paint: 0, olive: 0xeae6f4, dy: 1.6, snd: { f: 1.6, lp: 0.2, whine: true }, dial: 900, rank: 0, exclusive: true, secret: true,
     blurb: 'Nobody knows who built it or how it floats. Every stat is double the best car in the game. Unlocked with a code typed in your garage.',
-    p, t, stats: st, body: { susp: 0.06, L: 4.8, W: 2.5, H: 0.5, C: 0.5, wr: 0.05, y0: 0.4, tw: 0.04, rim: [0.9, 0.9, 0.95], rimStyle: 'steel', tire: 'slick', custom: 'anomaly' } };
+    p, t, stats: st, body: { susp: 0.06, L: 4.8, W: 2.5, H: 0.5, C: 0.5, wr: 0.05, y0: 0.4, tw: 0.04, rim: [0.9, 0.9, 0.95], rimStyle: 'steel', tire: 'slick', custom: 'anomaly', noWheels: true } };
   CARS.push(d); CAR_BY_ID[d.id] = d; const b = d.body; d.top = b.y0 + b.H + 0.1 + b.C + 1.3; d.hl = b.L / 2;
 })();
 function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
@@ -42,11 +42,30 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   /* the halo ring, round the middle, spinning */
   const R = S.part('ring', [0, 1.6, -0.2], 'hull'); put(R.T, TOR, 0, 1.6, -0.2, 1.5, 1.5, 1.5, VIO); put(R.P, TOR, 0, 1.6, -0.2, 1.4, 1.4, 3.0, PEARL);
   for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; put(R.D, BOX, Math.cos(a) * 1.46, 1.6 + Math.sin(a) * 1.46, -0.2, 0.14, 0.14, 0.2, DK, 0, 0, a); }
+  /* the nose turret: a dark dome on the hull's nose, a head that turns, twin barrels that lift, with glowing muzzles */
+  const TU = S.part('tur', [0, 1.86, 1.85], 'hull'); put(TU.D, SPH, 0, 1.86, 1.85, 0.3, 0.14, 0.3, DK); put(TU.T, TOR, 0, 1.86, 1.85, 0.3, 0.3, 0.3, VIO, Math.PI / 2);
+  const GU = S.part('gun', [0, 1.99, 1.85], 'tur'); put(GU.P, BOX, 0, 1.99, 1.92, 0.34, 0.15, 0.42, WH); put(GU.D, BOX, 0, 2.07, 1.88, 0.2, 0.05, 0.3, DK);
+  for (const s of [-1, 1]) { put(GU.D, CYL, s * 0.09, 1.99, 2.42, 0.045, 0.78, 0.045, DK, Math.PI / 2); put(GU.T, CYL, s * 0.09, 1.99, 2.2, 0.06, 0.12, 0.06, VIO, Math.PI / 2); put(GU.L, SPH, s * 0.09, 1.99, 2.82, 0.055, 0.055, 0.055, CY); }
+  /* the wings: folded away inside the hull, they slide out swept back when it takes off (the rig scales them out); a glowing leading edge and lights at the tips */
+  for (const s of [-1, 1]) {
+    const W = S.part(s < 0 ? 'wR' : 'wL', [s * 0.95, 1.52, -0.5], 'hull'), sh = new THREE.Shape(), pts = [[0, 0.55], [2.75, -1.2], [2.75, -1.75], [0, -1.45]];
+    sh.moveTo(s * (0.95 + pts[0][0]), pts[0][1]); for (let i = 1; i < pts.length; i++) sh.lineTo(s * (0.95 + pts[i][0]), pts[i][1]);
+    const wg = new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 }); wg.rotateX(Math.PI / 2); wg.translate(0, 1.56, 0);
+    M.identity(); W.P.geo(ni(wg), M, new THREE.Color(1, 1, 1), 0);
+    const ex = 2.75, ez = -1.75, el = Math.hypot(ex, ez), ang = s > 0 ? Math.asin(-ez / el) : Math.PI - Math.asin(-ez / el);
+    put(W.T, BOX, s * (0.95 + ex / 2), 1.535, 0.55 + ez / 2, el, 0.05, 0.07, VIO, 0, ang); put(W.T, BOX, s * (0.95 + ex / 2), 1.46, -1.45 - 0.15, el * 0.9, 0.03, 0.05, DK, 0, s > 0 ? Math.asin(0.3 / el) : Math.PI - Math.asin(0.3 / el));
+    put(W.P, BOX, s * 3.72, 1.78, -1.5, 0.06, 0.5, 0.5, WH, 0, 0, s * -0.25); put(W.L || gLt, SPH, s * 3.72, 2.04, -1.42, 0.08, 0.08, 0.08, CY);
+    for (const zz of [-0.2, -0.9]) put(W.D, CYL, s * 2.1, 1.44, zz - 0.3, 0.11, 0.5, 0.11, DK, Math.PI / 2);
+  }
   void gP; void gG; void gT; void gD;
   return function (grp, sus, cs, dt) {
     const P = grp.userData.parts; if (!P) return; const U = grp.userData, t = (U.t = (U.t || 0) + (dt || 0)), v = cs === car ? Math.abs(car.speed) : (U.v || 0);
-    P.hull.position.y = 1.3 + Math.sin(t * 2.2) * 0.07; P.hull.rotation.z = Math.sin(t * 1.3) * 0.015;
-    P.ring.rotation.z += (dt || 0) * (1.2 + v * 0.12);
+    const A = cs === car && typeof AF !== 'undefined' ? AF : null, k = A ? A.k : 0, e = k * k * (3 - 2 * k);   /* flight: the wings slide out and the halo lies down flat */
+    P.hull.position.y = 1.3 + Math.sin(t * 2.2) * 0.07 * (1 - e); P.hull.rotation.z = Math.sin(t * 1.3) * 0.015 * (1 - e);
+    P.ring.rotation.z += (dt || 0) * (1.2 + v * 0.12); P.ring.rotation.x = e * Math.PI / 2; P.ring.position.y = 1.6 + e * 0.36;
+    for (const n of ['wL', 'wR']) { const w = P[n]; if (!w) continue; w.visible = e > 0.01; w.scale.set(Math.max(0.01, e), 1, Math.max(0.3, e)); }
+    if (P.tur) P.tur.rotation.y = A ? A.tY : 0; if (P.gun) P.gun.rotation.x = A ? -A.tP : 0;
+    if (A) A.attach(grp);
   };
 }
 CUSTOM_CARS.anomaly = anomalyRig;
