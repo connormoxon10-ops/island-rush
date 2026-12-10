@@ -8,7 +8,7 @@
    in tight round the body, and Space makes it jump.
    A twin-barrelled turret on the nose follows your aim (drag the view) and locks on to a target close to it; hold B or the mouse button to fire plasma bolts. */
 const AFC = { VMAX: 125, BOOST: 215, ACC: 28, BRK: 42, CLIMB: 0.7, DIVE: -0.85, HOVER: 14, MORPH: 1.1, SH: 100, REGEN: 30, BOLT_V: 320, RATE: 0.13, LIFE: 1.6, AIM: 0.32, RANGE: 450, WEAK: 1.6, SU_VMAX: 85, SU_BOOST: 150, SU_ACC: 22, SU_HOVER: 10, B_VMAX: 60, B_BOOST: 85, B_ACC: 14 };
-const AF = { mode: 'car', fly: false, k: 0, hy: false, hh: 0, hyB: null, bt: false, bh: 0, blift: 0, bv: 0, sb: false, sbh: 0, sv: 0, sp: 0, sbUp: false, su: false, ss: 0, suDown: false, armUp: 0, armT: 0, heat: 0, spd: 0, fp: 0, bank: 0, vv: 0, sh: AFC.SH, shOn: true, regenT: 0, grow: 1, flash: 0, tY: 0, tP: 0, rel: 0, side: 1, bolts: [], shards: [], hintT: 0, hp0: 100, was: false, mouse: false, grp: null, wetT: 0, camP: null };
+const AF = { mode: 'car', fly: false, k: 0, hy: false, hh: 0, hyB: null, bt: false, bh: 0, blift: 0, bv: 0, sb: false, sbh: 0, sv: 0, sp: 0, sbUp: false, mk: false, mkh: 0, mv: 0, mkPh: 0, mkBob: 0, stompT: 0, stompK: 0, su: false, ss: 0, suDown: false, armUp: 0, armT: 0, heat: 0, spd: 0, fp: 0, bank: 0, vv: 0, sh: AFC.SH, shOn: true, regenT: 0, grow: 1, flash: 0, tY: 0, tP: 0, rel: 0, side: 1, bolts: [], shards: [], hintT: 0, hp0: 100, was: false, mouse: false, grp: null, wetT: 0, camP: null };
 const _afC = new THREE.Color(), _afV = new THREE.Vector3(), _afW = new THREE.Vector3(), _afG = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 
 AF.mine = () => !!(typeof CUR !== 'undefined' && CUR && CUR.id === ANOM.ID);
@@ -101,6 +101,13 @@ AF.BEATS_S = [
   [0.9, () => { if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.tone(t, 880, 0.25, 'sine', 0.06, 8000, 0.005, Snd.sfx); Snd.tone(t + 0.08, 1320, 0.3, 'sine', 0.05, 8000, 0.005, Snd.sfx); } AF.burstAt(0, 2.25, 0.15, 10, 3, [0.4, 0.9, 1], true); }],
   [0.97, (f) => { if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.5, 0.25, 200, 4000, Snd.sfx); (f ? [523, 659, 988, 1318] : [988, 659, 523]).forEach((fq, j) => Snd.tone(t + j * 0.06, fq, 0.3, 'triangle', 0.05, 7000, 0.005, Snd.sfx)); } AF.burstAt(0, 0.5, 0, 20, 6, [0.4, 0.85, 1], true); Cam.shake = Math.max(Cam.shake, 0.5); }]
 ];
+AF.BEATS_MK = [
+  [0.01, (f) => AF.servo(f ? 80 : 400, f ? 400 : 80, 0.5)], [0.12, () => { AF.servo(500, 200, 0.4); AF.burstAt(0, 1.6, -0.2, 14, 5, [0.8, 0.5, 1]); }], [0.3, () => AF.servo(90, 300, 0.7)],
+  [0.45, () => { AF.clank(0.7, 1); AF.burstAt(0, 2.85, 0, 10, 4, [0.5, 0.85, 1]); }], [0.62, () => { AF.clank(0.85, 1); AF.burstAt(0, 3.5, 0.5, 10, 3, [1, 0.9, 1]); }],
+  [0.7, () => AF.servo(120, 60, 0.5)], [0.86, () => { AF.clank(0.6, 1); AF.burstAt(0.62, 0.2, 0, 12, 4, [0.7, 0.65, 0.6]); }], [0.91, () => { AF.clank(0.6, 1); AF.burstAt(-0.62, 0.2, 0, 12, 4, [0.7, 0.65, 0.6]); Cam.shake = Math.max(Cam.shake, 0.6); }],
+  [0.9, () => AF.clank(1.3, 0.7)], [0.94, () => AF.clank(1.3, 0.7)],
+  [0.98, (f) => { if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.5, 0.4, 0, 500, Snd.sfx); (f ? [262, 392, 523] : [523, 392, 262]).forEach((fq, j) => Snd.tone(t + j * 0.07, fq, 0.3, 'sawtooth', 0.05, 3000, 0.005, Snd.sfx)); } }]
+];
 AF.HY = { Tmax: 1.7, mu: 1.2, cd: 0.5, cl: 1.5, fd: 0.7 };
 AF.hyPhys = function () {
   const want = AF.hy && AF.mine();
@@ -124,16 +131,18 @@ AF.pick = function (n) {
   const c = car;
   if (n === 1) {   /* back to The Anomaly itself */
     if (AF.hy) AF.shift(false); else if (AF.fly) { if (AF.mode !== 'down') AF.setDown(); } else if (AF.su) { if (!AF.suDown) AF.suitKey(); }
+    else if (AF.mk) AF.mechKey();
     else if (AF.sb) UI.toast('Surface (4) and drive ashore to be a car again', 'info'); else if (AF.bt) AF.boatKey(); else UI.toast('Already The Anomaly', 'info'); return;
   }
-  if (n === 2) { if (AF.hy) return; if (AF.bt || AF.sb || AF.su || AF.fly) { UI.toast('Get back on the road first (1)', 'info'); return; } AF.shift(true); AF.hintT = 8; return; }
-  if (n === 3) { if (AF.fly) return; if (AF.su) { AF.su = false; AF.suDown = false; } if (AF.hy) AF.shift(false, true); AF.bt = false; AF.sb = false; AF.takeOff(); return; }
+  if (n === 2) { if (AF.hy) return; if (AF.mk) AF.mk = false; if (AF.bt || AF.sb || AF.su || AF.fly) { UI.toast('Get back on the road first (1)', 'info'); return; } AF.shift(true); AF.hintT = 8; return; }
+  if (n === 3) { if (AF.fly) return; AF.mk = false; if (AF.su) { AF.su = false; AF.suDown = false; } if (AF.hy) AF.shift(false, true); AF.bt = false; AF.sb = false; AF.takeOff(); return; }
   if (n === 4) { if (AF.sb) { AF.subToBoat(); return; } if (AF.bt) return; if (AF.su || AF.fly) { UI.toast('Come down onto the water first', 'info'); return; } AF.boatKey(); return; }
   if (n === 5) { if (AF.sb) { AF.subToBoat(); return; } AF.subKey(); return; }
-  if (n === 6) { if (AF.su) return; AF.sb = false; AF.suitKey(); return; }
+  if (n === 6) { if (AF.su) return; AF.sb = false; AF.mk = false; AF.suitKey(); return; }
+  if (n === 7) { AF.mechKey(); return; }
   UI.toast('Form ' + n + ' is on its way', 'info'); void c;
 };
-AF.land = function () { AF.mode = 'car'; AF.fly = false; AF.k = 0; AF.spd = 0; AF.vv = 0; AF.bank = 0; AF.fp = 0; AF.su = false; AF.suDown = false; AF.ss = 0; AF.bt = false; AF.bh = 0; AF.blift = 0; AF.bv = 0; AF.sb = false; AF.sbh = 0; AF.sv = 0; AF.sp = 0; AF.sbUp = false; AF.underFog(false); };
+AF.land = function () { AF.mode = 'car'; AF.fly = false; AF.k = 0; AF.spd = 0; AF.vv = 0; AF.bank = 0; AF.fp = 0; AF.su = false; AF.suDown = false; AF.ss = 0; AF.bt = false; AF.bh = 0; AF.blift = 0; AF.bv = 0; AF.sb = false; AF.sbh = 0; AF.sv = 0; AF.sp = 0; AF.sbUp = false; AF.underFog(false); AF.mk = false; AF.mkh = 0; AF.mv = 0; AF.stompT = 0; AF.stompK = 0; };
 AF.floor = function (x, z) { groundAt(x, z, _afG); return Math.max(_afG.h, 0.25); };
 AF.wet = (x, z) => terrainHeight(x, z) < 0.2 && _afG.h < 0.3;
 
@@ -173,24 +182,25 @@ AF.sub = function (c, h) {
   AF.post(c, th, br); void sp0;
 };
 AF.post = function (c, th, br) {
-  const fl = AF.fly || AF.su; c.speed = fl ? AF.spd : AF.bt ? AF.bv : AF.sb ? AF.sv : c.speed; c.pitch = AF.fly ? AF.fp * 0.85 : AF.su ? AF.fp * 0.3 : AF.sb ? AF.sp : c.pitch; c.roll = AF.fly ? -AF.bank : AF.bt || AF.su || AF.sb ? c.roll : 0; c.air = fl; c.airT = 0; c.axL = c.ayL = 0; c.thr = th; c.brk = br;
+  const fl = AF.fly || AF.su; c.speed = fl ? AF.spd : AF.bt ? AF.bv : AF.sb ? AF.sv : AF.mk ? AF.mv : c.speed; c.pitch = AF.fly ? AF.fp * 0.85 : AF.su ? AF.fp * 0.3 : AF.sb ? AF.sp : c.pitch; c.roll = AF.fly ? -AF.bank : AF.bt || AF.su || AF.sb ? c.roll : 0; c.air = fl; c.airT = 0; c.axL = c.ayL = 0; c.thr = th; c.brk = br;
   c.nitroUse = false; c.drifting = false; c.slip = 0; c.driftAng = 0; c.braking = false; c.gear = Math.min(6, 1 + Math.floor(c.speed / 20)); c.rpm = 2200 + (c.speed % 20) * 220; c.surf.water = false; c.vyPrev = c.vy; c.steer = c.delta = 0;
 };
 
 /* ---------- each frame ---------- */
 AF.update = function (dt) {
   const mine = AF.mine() && !Foot.on && !Fly.on && !Boat.on;
-  if ((AF.fly || AF.su || AF.bt || AF.sb) && (!mine || car.wrecked > 0 || !AF.free())) AF.land();
+  if ((AF.fly || AF.su || AF.bt || AF.sb || AF.mk) && (!mine || car.wrecked > 0 || !AF.free())) AF.land();
   AF.stepBurning(dt);
   if (!AF.mine()) { AF.hy = false; AF.hh = 0; AF.hyB = null; AF.fpHud(false); AF.was = false; AF.k = 0; AF.stepBolts(dt); AF.stepShards(dt); AF.hud(false); return; }
   /* the forms change one at a time: the one being left runs back to nothing (twice as fast when another is waiting) before the next one starts */
-  const blend = (cur, on, others, T) => approach(cur, on && others <= 0 ? 1 : 0, dt / (on ? T : others > 0 || AF.hy || AF.bt || AF.su || AF.sb ? T * 0.5 : T));
+  const blend = (cur, on, others, T) => approach(cur, on && others <= 0 ? 1 : 0, dt / (on ? T : others > 0 || AF.hy || AF.bt || AF.su || AF.sb || AF.mk ? T * 0.5 : T));
   const hh0 = AF.hh, bh0 = AF.bh, ss0 = AF.ss;
-  const sbh0 = AF.sbh;
-  AF.hh = blend(AF.hh, AF.hy, Math.max(AF.bh, AF.ss, AF.sbh), AF.TF); AF.bh = blend(AF.bh, AF.bt, Math.max(AF.hh, AF.ss, AF.sbh), AF.TB); AF.ss = blend(AF.ss, AF.su, Math.max(AF.hh, AF.bh, AF.sbh), AF.TS); AF.sbh = blend(AF.sbh, AF.sb, Math.max(AF.hh, AF.bh, AF.ss), AF.TSB);
-  AF.hyPhys(); if (AF.hh !== hh0) AF.tfx(hh0, AF.hh, dt); if (AF.bh !== bh0) AF.tfx(bh0, AF.bh, dt, AF.BEATS_B); if (AF.ss !== ss0) AF.tfx(ss0, AF.ss, dt, AF.BEATS_S); if (AF.sbh !== sbh0) AF.tfx(sbh0, AF.sbh, dt, AF.BEATS_B);
+  const sbh0 = AF.sbh, mkh0 = AF.mkh;
+  AF.hh = blend(AF.hh, AF.hy, Math.max(AF.bh, AF.ss, AF.sbh, AF.mkh), AF.TF); AF.bh = blend(AF.bh, AF.bt, Math.max(AF.hh, AF.ss, AF.sbh, AF.mkh), AF.TB); AF.ss = blend(AF.ss, AF.su, Math.max(AF.hh, AF.bh, AF.sbh, AF.mkh), AF.TS); AF.sbh = blend(AF.sbh, AF.sb, Math.max(AF.hh, AF.bh, AF.ss, AF.mkh), AF.TSB); AF.mkh = blend(AF.mkh, AF.mk, Math.max(AF.hh, AF.bh, AF.ss, AF.sbh), AF.TMK);
+  AF.hyPhys(); if (AF.hh !== hh0) AF.tfx(hh0, AF.hh, dt); if (AF.bh !== bh0) AF.tfx(bh0, AF.bh, dt, AF.BEATS_B); if (AF.ss !== ss0) AF.tfx(ss0, AF.ss, dt, AF.BEATS_S); if (AF.sbh !== sbh0) AF.tfx(sbh0, AF.sbh, dt, AF.BEATS_B); if (AF.mkh !== mkh0) AF.tfx(mkh0, AF.mkh, dt, AF.BEATS_MK);
   /* into the sea in car form: it turns into the boat by itself */
-  if (mine && AF.mode === 'car' && !AF.su && !AF.bt && !AF.sb && AF.free() && car.surf.water && car.wrecked <= 0) AF.setBoat(true, true);
+  if (mine && AF.mode === 'car' && !AF.su && !AF.bt && !AF.sb && !AF.mk && AF.free() && car.surf.water && car.wrecked <= 0) AF.setBoat(true, true);
+  if (AF.mk) AF.mechFx(dt);
   if (AF.sb) AF.subFx(dt); else if (Snd.ok && AF.sbh > 0) Snd.loopSet('afsub', 40, 0, 'sine', 400);
   if (AF.bt) AF.boatFx(dt); else if (Snd.ok && AF.bh > 0) Snd.loopSet('afboat', 50, 0, 'sawtooth', 500);
   if (AF.su) AF.suitFx(dt); else if (Snd.ok && AF.ss > 0) Snd.loopSet('afsuit', 60, 0, 'triangle', 900);
@@ -328,6 +338,61 @@ AF.underFog = function (on) {
   Dive.surf(true); Dive.sur.position.set(camera.position.x, -0.02, camera.position.z); Dive.sur.material.opacity = 0.75;
 };
 AF.fog = function () { AF.underFog(AF.mine() && AF.sb && !Foot.on && camera.position.y < -0.15); };
+/* ---------- the mech walker: 7 on land; W/S walk (Shift strides out), A/D turn, Space stomps, B fires the shoulder cannons ----------
+   Heavy and slow: every step thumps, shakes the camera and puffs dust. It doesn't stop for traffic: cars it walks into are shoved aside, people knocked down
+   (no blood). The stomp knocks down everyone near and flings the cars round it; on Rumble Rock it smashes the trees too. Deep water stops it. */
+AF.TMK = 2.6;
+AF.mechKey = function () {
+  const c = car;
+  if (AF.mk) { AF.mk = false; AF.mv = 0; UI.toast('Back to The Anomaly', 'info'); return; }
+  if (AF.bt || AF.sb) { UI.toast('Not on the water: drive ashore first', 'info'); return; } if (AF.fly || AF.su) { UI.toast('Come down onto land first (1)', 'info'); return; }
+  if (AF.hy) AF.shift(false, true); AF.mk = true; AF.mv = 0; AF.mkPh = 0; AF.hintT = 12; c.vx = c.vz = 0; c.speed = 0;
+  UI.toast('MECH · W/S walk · Shift strides · A/D turn · Space stomps · B fires the shoulder cannons · 7 or 1 back', 'good');
+};
+AF.mechSub = function (c, h) {
+  const K = Keys; let th = (K.KeyW || K.ArrowUp) ? 1 : 0, br = (K.KeyS || K.ArrowDown) ? 1 : 0, st = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0) + TouchIn.l - TouchIn.r;
+  th = Math.max(th, TouchIn.gas); br = Math.max(br, TouchIn.brk); st = clamp(st, -1, 1); const run = !!(K.ShiftLeft || K.ShiftRight || TouchIn.nit), ready = AF.mkh > 0.92 && AF.stompT <= 0;
+  const want = !ready ? 0 : th ? (run ? 11 : 6.5) : br ? -3 : 0; AF.mv += clamp(want - AF.mv, -9 * h, 5 * h);
+  if (ready) c.yaw += st * 1.1 * h;
+  const fx = Math.sin(c.yaw) * AF.mv, fz = Math.cos(c.yaw) * AF.mv, nx = c.x + fx * h, nz = c.z + fz * h; groundAt(nx, nz, _afG);
+  if (_afG.h < -2.2) { AF.mv = 0; if ((AF.wetT || 0) < App.time) { AF.wetT = App.time + 3; UI.toast('Too deep to wade: back to The Anomaly (1) for the boat', 'info'); } }
+  else { c.x = nx; c.z = nz; } c.vx = Math.sin(c.yaw) * AF.mv; c.vz = Math.cos(c.yaw) * AF.mv;
+  groundAt(c.x, c.z, _afG); c.y = Math.max(_afG.h, -2.2) + 0.12; c.vy = 0; c.pitch += (0 - c.pitch) * Math.min(1, h * 4); c.roll += (0 - c.roll) * Math.min(1, h * 4);
+  c.w = 0; const cf = c.crashFlag; collideStatic(c, CARP); c.w = 0; if (c.crashFlag > cf) AF.mv *= 0.3;
+  /* the walk: the legs' phase runs with the distance covered (a stride is about 2.4 m); each footfall thumps */
+  const ph0 = AF.mkPh; AF.mkPh += AF.mv * h / 2.4 * Math.PI; if (Math.floor(AF.mkPh / Math.PI) !== Math.floor(ph0 / Math.PI)) AF.footfall(c, Math.floor(AF.mkPh / Math.PI) % 2 ? 1 : -1);
+  if (Math.abs(AF.mv) < 0.2) AF.mkPh += (Math.round(AF.mkPh / Math.PI) * Math.PI - AF.mkPh) * Math.min(1, h * 4);   /* standing still: settle the feet */
+  AF.mkBob = Math.abs(Math.sin(AF.mkPh)) * 0.12 * clamp(Math.abs(AF.mv) / 6.5, 0, 1);
+  AF.post(c, th, br); c.air = false; c.surf.water = false; c.gear = 1; c.rpm = 900 + Math.abs(AF.mv) * 120;
+};
+AF.footfall = function (c, side) {
+  AF.steps = (AF.steps || 0) + 1;
+  const s = Math.sin(c.yaw), co = Math.cos(c.yaw), x = c.x + co * side * 0.62, z = c.z - s * side * 0.62, d = Math.hypot(c.x - Pl.x, c.z - Pl.z);
+  for (let i = 0; i < 8; i++) emit(Part.smoke, x + (Math.random() - 0.5) * 0.8, c.y + 0.1, z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 2, 0.4 + Math.random() * 0.6, (Math.random() - 0.5) * 2, 1.2, 0.6, 1.6, 0.55, 0.5, 0.42, 0.55, 0.5);
+  Cam.shake = Math.max(Cam.shake, 0.35 * clamp(1 - d / 60, 0, 1)); if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.22, 0.28, 0, 260, Snd.sfx); Snd.tone(t, 55, 0.25, 'sine', 0.16, 300, 0.002, Snd.sfx); if (Math.random() < 0.5) AF.servo(160, 90, 0.18); }
+};
+AF.mechFx = function (dt) {
+  const c = car; AF.stompT = Math.max(0, AF.stompT - dt);
+  if (AF.stompT > 0) { const t = 0.7 - AF.stompT; AF.stompK = t < 0.35 ? eo3(t / 0.35) * 0.6 : Math.max(0, 0.6 - (t - 0.35) * 3); if (!AF.stompDone && t >= 0.35) { AF.stompDone = true; AF.stompHit(c); } } else AF.stompK = 0;
+  if (Keys.Space && AF.stompT <= 0 && AF.mkh > 0.92 && (AF.stompCd || 0) < App.time) { AF.stompT = 0.7; AF.stompDone = false; AF.stompCd = App.time + 1.2; if (Snd.ok) AF.servo(120, 380, 0.35); }
+  /* walking into traffic: the cars are shoved aside */
+  for (const d of Dyn.list) { if (d.afDead || d.mkT > App.time) continue; const dx = d.x - c.x, dz = d.z - c.z, dd = Math.hypot(dx, dz); if (dd > 2.9 || Math.abs((d.y || 0) - c.y) > 2.5) continue; d.mkT = App.time + 1.5;
+    if (!d.free) Crash.wreck(d, { x: d.x, z: d.z, vx: dx / dd * 7 + c.vx, vz: dz / dd * 7 + c.vz, w: (Math.random() - 0.5) * 3, imp: 8, hx: c.x, hz: c.z }); else { d.vx += dx / dd * 6; d.vz += dz / dd * 6; } sparks(d.x, d.y + 0.8, d.z, 8, 3); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.3, 0.35, 100, 2500, Snd.sfx); }
+  if (Snd.ok) Snd.loopSet('afmech', 48 + Math.abs(AF.mv) * 3, 0.025, 'sawtooth', 300);
+};
+const eo3 = (x) => 1 - Math.pow(1 - x, 3);
+/* the stomp: a shockwave ring; everyone within 9 m knocked down, cars flung, guards and zombies too; trees on Rumble Rock smashed */
+AF.stompHit = function (c) {
+  const d0 = Math.hypot(c.x - Pl.x, c.z - Pl.z); Cam.shake = Math.max(Cam.shake, 1.4 * clamp(1 - d0 / 80, 0, 1));
+  for (let i = 0; i < 48; i++) { const a = i / 48 * TAU; emit(Part.smoke, c.x + Math.cos(a) * 1.5, c.y + 0.2, c.z + Math.sin(a) * 1.5, Math.cos(a) * 9, 0.6, Math.sin(a) * 9, 1.0, 0.9, 2.2, 0.6, 0.55, 0.48, 0.6, 0.3); }
+  for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; emit(Part.spark, c.x + Math.cos(a), c.y + 0.3, c.z + Math.sin(a), Math.cos(a) * 12, 1, Math.sin(a) * 12, 0.35, 0.3, 0.4, 0.5, 0.85, 1, 1, 2); }
+  if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.9, 0.6, 0, 400, Snd.sfx); Snd.tone(t, 40, 0.6, 'sine', 0.25, 200, 0.002, Snd.sfx); }
+  if (typeof Peds !== 'undefined') for (const p of Peds.list) { const dx = p.x - c.x, dz = p.z - c.z, dd = Math.hypot(dx, dz); if (dd < 9 && AF_UP(p) && Math.abs(p.y - c.y) < 3) AF.knock(p, dx, dz, 'Stomping on people'); }
+  if (typeof Zom !== 'undefined' && Zom.on && Zom.list) for (const z of Zom.list) { const dx = z.x - c.x, dz = z.z - c.z, dd = Math.hypot(dx, dz); if (dd < 9 && z.state !== 'dead') Zom.hitBy(z, dx / (dd || 1) * 10, dz / (dd || 1) * 10, 120); }
+  if (typeof Guards !== 'undefined') for (const g of Guards.list) { const dx = g.x - c.x, dz = g.z - c.z; if (g.mode !== 'down' && Math.hypot(dx, dz) < 9) { g.mode = 'down'; g.downT = BSG.DOWN_T; g.state = 'down'; g.vx = dx * 0.8; g.vz = dz * 0.8; g.vy = 2; } }
+  for (const d of Dyn.list) { const dx = d.x - c.x, dz = d.z - c.z, dd = Math.hypot(dx, dz) || 1; if (dd > 10 || d.afDead) continue; if (!d.free) Crash.wreck(d, { x: d.x, z: d.z, vx: dx / dd * 10, vz: dz / dd * 10, w: (Math.random() - 0.5) * 5, imp: 10, hx: c.x, hz: c.z }); else { d.vx += dx / dd * 8; d.vz += dz / dd * 8; } }
+  if (typeof Timber !== 'undefined' && typeof Rumble !== 'undefined' && Rumble.s && Rumble.on(c.x, c.z)) for (const ch of Chunks.map.values()) for (const r of ch.trees || []) if (!r.dead && r.col && Math.hypot(r.x - c.x, r.z - c.z) < 9) Timber.smash(r, (r.x - c.x) * 2, (r.z - c.z) * 2);
+};
 /* ---------- the super suit: J; it flies like the jet but slower, and hovers when you let go; J again sets it down (on the water it becomes the boat) ---------- */
 AF.suitKey = function () {
   const c = car;
@@ -360,6 +425,7 @@ AF.jetFx = function (dt) {
 AF.camera = function (dt) {
   if (AF.su && !Foot.on && !devOn('free') && !Cam.hold && Cam.view === 0 && AF.ss > 0.5) { AF.fpCam(); AF.camP = null; return; }
   if (AF.sb && !Foot.on && !devOn('free') && !Cam.hold && AF.sbh > 0.5) { AF.subCam(dt); return; }
+  if (AF.mk && AF.mkh > 0.3 && !Foot.on && !devOn('free') && !Cam.hold && Cam.view === 2) { AF.mechCam(dt); return; }
   if (!(AF.fly || AF.su) || Foot.on || Cam.view !== 2 || devOn('free') || Cam.hold) { AF.camP = null; return; }
   const c = car, ly = Cam.lookYaw + (Cam.back ? Math.PI : 0), yaw = c.yaw + ly, pit = AF.fp * 0.7 + Cam.lookPitch * 0.5, d = AF.su ? 4.6 + AF.spd * 0.03 : 11 + AF.spd * 0.035 + AF.k * 2;
   const tx = c.x - Math.sin(yaw) * Math.cos(pit) * d, ty = c.y + (AF.su ? 2.3 : 3.2) - Math.sin(pit) * d, tz = c.z - Math.cos(yaw) * Math.cos(pit) * d;
@@ -378,6 +444,14 @@ AF.subCam = function (dt) {
   if (!AF.camP) AF.camP = new THREE.Vector3(camera.position.x, camera.position.y, camera.position.z); const kk = Math.min(1, dt * 4); AF.camP.x += (tx - AF.camP.x) * kk; AF.camP.y += (ty - AF.camP.y) * kk; AF.camP.z += (tz - AF.camP.z) * kk;
   AF.camP.y = Math.max(AF.camP.y, terrainHeight(AF.camP.x, AF.camP.z) + 1.0); if (c.y < -1.5) AF.camP.y = Math.min(AF.camP.y, -0.4); else AF.camP.y = Math.max(AF.camP.y, 0.6);   /* never half in, half out of the water */
   camera.position.copy(AF.camP); camera.lookAt(c.x + Math.sin(c.yaw) * 5, c.y + 0.8 + Math.sin(AF.sp) * 5, c.z + Math.cos(c.yaw) * 5); car.ext.visible = true;
+};
+/* the mech's camera: high and back, so the whole walker is in view */
+AF.mechCam = function (dt) {
+  const c = car, yaw = c.yaw + Cam.lookYaw + (Cam.back ? Math.PI : 0), d = 10.5, k = AF.mkh * AF.mkh * (3 - 2 * AF.mkh);
+  const tx = c.x - Math.sin(yaw) * d, ty = c.y + lerp(3, 6.2, k) + Cam.lookPitch * -4, tz = c.z - Math.cos(yaw) * d;
+  if (!AF.camP) AF.camP = new THREE.Vector3(camera.position.x, camera.position.y, camera.position.z); const kk = Math.min(1, dt * 3.5); AF.camP.x += (tx - AF.camP.x) * kk; AF.camP.y += (ty - AF.camP.y) * kk; AF.camP.z += (tz - AF.camP.z) * kk;
+  AF.camP.y = Math.max(AF.camP.y, terrainHeight(AF.camP.x, AF.camP.z) + 1.2); const sh = save.set.shake ? Cam.shake : 0;
+  camera.position.set(AF.camP.x + (Math.random() - 0.5) * sh * 0.08, AF.camP.y + (Math.random() - 0.5) * sh * 0.08, AF.camP.z); camera.lookAt(c.x + Math.sin(c.yaw) * 3, c.y + lerp(1.4, 3.4, k), c.z + Math.cos(c.yaw) * 3);
 };
 /* first person in the suit: from inside the helmet (the model is hidden), the view leans and banks with it */
 AF.fpCam = function () {
@@ -438,7 +512,8 @@ AF.aim = function (dt) {
 const AF_R = { boat: 6, cg: 4, guard: 1.2, ped: 0.9, zom: 0.9, car: 2.4, pcar: 2.5 }, AF_DY = { guard: 1.4, ped: 1.2, zom: 1.2, car: 1.4, pcar: 1.4 };
 let _afBoltGeo = null, _afBoltMat = null, _afCoreMat = null;
 AF.fire = function () {
-  if (AF.hh > 0.3 || AF.bh > 0.3 || AF.sbh > 0.3 || (AF.ss > 0.05 && AF.ss < 0.9)) return;
+  if (AF.hh > 0.3 || AF.bh > 0.3 || AF.sbh > 0.3 || (AF.ss > 0.05 && AF.ss < 0.9) || (AF.mkh > 0.05 && AF.mkh < 0.9)) return;
+  if (AF.mkh >= 0.9) { AF.fireMech(); return; }
   if (AF.ss >= 0.9) { AF.fireArm(); return; }   /* the turret lives on The Anomaly's shell: folded away in hypercar form */
   if (AF.rel > 0 || !AF.grp || !AF.grp.userData.parts || !AF.grp.userData.parts.gun) return; AF.rel = AFC.RATE;
   const g = AF.grp.userData.parts.gun.userData.inner; AF.grp.updateMatrixWorld(true); AF.side = -AF.side;
@@ -449,6 +524,7 @@ AF.fire = function () {
 };
 /* the suit's arm blaster: the arm comes up to shoot; bolts go where you look (first person: the middle of the view), or at a locked target */
 AF.shoot = function (m, f) {
+  AF.shots = (AF.shots || 0) + 1;
   if (!_afBoltGeo) { _afBoltGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1); _afBoltGeo.rotateX(Math.PI / 2);
     _afBoltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.35, 1.0), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
     _afCoreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.92, 1), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }); }
@@ -462,6 +538,13 @@ AF.fireArm = function () {
   AF.grp.updateMatrixWorld(true); const m = E0.userData.inner.localToWorld(_afV.set(0.85 * (0.37 + AF.side * 0.045), 0.81 + 0.85 * 0.6, 0.85 * 0.1)).clone(), f = new THREE.Vector3();
   if (AF.lock) { const T = AF.lock, d = Math.hypot(T.x - m.x, (T.y || 1) - m.y, T.z - m.z), tof = d / AFC.BOLT_V; f.set(T.x + (T.vx || 0) * tof - m.x, (T.y || 1) - m.y, T.z + (T.vz || 0) * tof - m.z).normalize(); }
   else if (Cam.view === 0) camera.getWorldDirection(f); else { const yw = car.yaw + Cam.lookYaw, pt = AF.fp * 0.5 + Cam.lookPitch * 0.4; f.set(Math.sin(yw) * Math.cos(pt), Math.sin(pt), Math.cos(yw) * Math.cos(pt)); }
+  AF.shoot(m, f);
+};
+AF.fireMech = function () {
+  const P = AF.grp && AF.grp.userData.parts; if (AF.rel > 0 || !P || !P.mkG0) return; AF.rel = AFC.RATE; AF.side = -AF.side; const i = AF.side > 0 ? 0 : 1, s = i === 0 ? 1 : -1, G2 = P['mkG' + i]; AF.grp.updateMatrixWorld(true);
+  const m = G2.userData.inner.localToWorld(_afV.set(s * 0.95 + (Math.random() < 0.5 ? 0.09 : -0.09), 4.0, 1.1)).clone(), f = new THREE.Vector3();
+  if (AF.lock) { const T = AF.lock, d = Math.hypot(T.x - m.x, (T.y || 1) - m.y, T.z - m.z), tof = d / AFC.BOLT_V; f.set(T.x + (T.vx || 0) * tof - m.x, (T.y || 1) - m.y, T.z + (T.vz || 0) * tof - m.z).normalize(); }
+  else { const yw = car.yaw + Cam.lookYaw; f.set(Math.sin(yw), -0.08 + Cam.lookPitch * 0.4, Math.cos(yw)).normalize(); }
   AF.shoot(m, f);
 };
 AF.placeBolt = function (B) { B.mesh.position.set(B.x, B.y, B.z); B.mesh.lookAt(B.x + B.vx, B.y + B.vy, B.z + B.vz); };
@@ -505,12 +588,12 @@ AF.boom = function (x, y, z, water, B) {
 
 /* a person knocked off their feet: the same fall as being hit by a car (07_peds.js), no blood; they get up again after a while. An officer goes down too.
    It's a crime, of course: the police come for you */
-AF.knock = function (p, dx, dz) {
+AF.knock = function (p, dx, dz, why) {
   const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
   if (p.cop) { Police.copDown(p, dx, dz); Wanted.crime('Shooting at an officer', 3); return; }
   if (typeof Fight !== 'undefined') Fight.clear(p); if (p.reg && typeof Rel !== 'undefined') Rel.hurt(p.reg.id, 25, 'you knocked them down with your turret', 1800);
   p.state = 'down'; p.t = 0; p.air = true; p.vx = dx * 4 + (Math.random() - 0.5); p.vz = dz * 4 + (Math.random() - 0.5); p.vy = 3.2 + Math.random(); p.spin = (Math.random() < 0.5 ? -1 : 1) * 5; p.tilt = 0; p.crossing = false; p.onRoad = false;
-  p.report = Math.random() < 0.5; Wanted.crime('Shooting at people', 2, p);
+  p.report = Math.random() < 0.5; Wanted.crime(why || 'Shooting at people', 2, p);
 };
 /* a car hit by bolts: it lurches and smokes; the third hit blows it up, tips it over and leaves it a burnt-out shell */
 AF.CHAR = null;
@@ -689,6 +772,7 @@ AF.shieldLook = function (dt) {
   const hb = AF.bh * AF.bh * (3 - 2 * AF.bh), hu = AF.ss * AF.ss * (3 - 2 * AF.ss);
   if (hb > 0) { m.position.set(0, lerp(m.position.y, 0.42, hb), lerp(m.position.z, 0.15, hb)); m.scale.set(lerp(m.scale.x, 1.3 * gr, hb), lerp(m.scale.y, 0.95 * gr, hb), lerp(m.scale.z, 3.45 * gr, hb)); }
   const hsb = AF.sbh * AF.sbh * (3 - 2 * AF.sbh); if (hsb > 0) { m.position.set(0, lerp(m.position.y, 0.55, hsb), lerp(m.position.z, -0.1, hsb)); m.scale.set(lerp(m.scale.x, 1.25 * gr, hsb), lerp(m.scale.y, 1.15 * gr, hsb), lerp(m.scale.z, 3.6 * gr, hsb)); }
+  const hmk = AF.mkh * AF.mkh * (3 - 2 * AF.mkh); if (hmk > 0) { m.position.set(0, lerp(m.position.y, 2.55, hmk), lerp(m.position.z, 0.1, hmk)); m.scale.set(lerp(m.scale.x, 1.75 * gr, hmk), lerp(m.scale.y, 2.75 * gr, hmk), lerp(m.scale.z, 1.6 * gr, hmk)); }
   const ln = AF.su ? clamp(AF.spd / 55, 0, 1) * 1.15 * clamp((AF.ss - 0.85) / 0.15, 0, 1) : 0, py = 0.81 + 0.85 * 0.85;
   m.rotation.set(ln * hu, 0, AF.su ? -(AF.bank || 0) * 0.7 * hu : 0);
   if (hu > 0) { m.position.set(0, lerp(m.position.y, py - 0.31 * Math.cos(ln), hu), lerp(m.position.z, -0.31 * Math.sin(ln), hu)); m.scale.set(lerp(m.scale.x, 0.66 * gr, hu), lerp(m.scale.y, 1.34 * gr, hu), lerp(m.scale.z, 0.62 * gr, hu)); }
@@ -704,11 +788,12 @@ AF.hud = function (on) {
 };
 AF.prompt = function (pr) {
   if (!AF.mine() || !AF.free()) return false; let h = null; const T = TouchIn.on;
-  if (AF.sb) h = AF.sbUp ? '<em>SUB</em> Surfacing…' : AF.hintT > 0 ? '<em>SUB</em> W thrust · A/D turn · Space up · Z dive · Shift boost · C first person · 4 surfaces into the boat' : '<em>SUB</em> ' + Math.max(0, Math.round(-car.y - 0.55)) + ' m down · ' + Math.round(toUnit(Math.abs(AF.sv) * 3.6)) + ' ' + unitName().toLowerCase();
+  if (AF.mk) h = AF.hintT > 0 ? '<em>MECH</em> W/S walk · Shift strides · A/D turn · Space stomp · B fires the shoulder cannons · 7 or 1 back to the car' : null;
+  else if (AF.sb) h = AF.sbUp ? '<em>SUB</em> Surfacing…' : AF.hintT > 0 ? '<em>SUB</em> W thrust · A/D turn · Space up · Z dive · Shift boost · C first person · 4 surfaces into the boat' : '<em>SUB</em> ' + Math.max(0, Math.round(-car.y - 0.55)) + ' m down · ' + Math.round(toUnit(Math.abs(AF.sv) * 3.6)) + ' ' + unitName().toLowerCase();
   else if (AF.su) h = AF.suDown ? '<em>SUIT</em> Setting down · J to keep flying' : AF.hintT > 0 ? '<em>SUIT</em> W thrust · A/D bank · Space up · Z down · let go to hover · Shift boost · B fires · C first person · J sets down' : null;
   else if (AF.bt) h = AF.hintT > 0 ? '<em>BOAT</em> W throttle · S slow / reverse · A/D steer · Shift boost · up on its foils over 45 km/h · drive onto land (or N in the shallows) to change back · J suit' : null;
   else if (AF.fly) h = AF.mode === 'down' ? '<em>JET</em> Setting down · X to keep flying' : AF.hintT > 0 ? '<em>JET</em> W thrust · S slow · A/D bank · Space climb · Z dive · Shift boost · B fires · X sets down' : '<em>JET</em> ' + Math.round(toUnit(AF.spd * 3.6)) + ' ' + unitName().toLowerCase() + ' · ' + Math.round(car.y - Math.max(terrainHeight(car.x, car.z), 0)) + ' m up · X sets down';
-  else if (AF.hintT > 0) h = AF.hy ? '<em>HYPERCAR</em> Space jumps · a tight force field wraps it · H changes back · X takes off' : '<em>ANOMALY</em> ' + (T ? '' : 'Forms on the number keys: 1 car · 2 hypercar · 3 jet · 4 boat · 5 sub · 6 suit · ') + 'B or click fires the nose turret';
+  else if (AF.hintT > 0) h = AF.hy ? '<em>HYPERCAR</em> Space jumps · a tight force field wraps it · H changes back · X takes off' : '<em>ANOMALY</em> ' + (T ? '' : 'Forms on the number keys: 1 car · 2 hypercar · 3 jet · 4 boat · 5 sub · 6 suit · 7 mech · ') + 'B or click fires the nose turret';
   else if (!AF.shOn) h = '<em>FORCE FIELD</em> Shattered · rebuilding in ' + Math.ceil(AF.regenT) + ' s, or drive into your garage';
   if (!h) return false; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
 };

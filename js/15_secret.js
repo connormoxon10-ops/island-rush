@@ -144,6 +144,21 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
     const ST2 = S.part('sbT', [0, 0.55, -2.55]); for (const s of [-1, 1]) { put(ST2.P, BOX, s * 0.75, 0.55, -2.6, 0.9, 0.05, 0.4, WH); put(ST2.P, BOX, 0, 0.55 + s * 0.7, -2.6, 0.05, 0.9, 0.4, WH); put(ST2.T, BOX, s * 0.75, 0.55, -2.42, 0.9, 0.03, 0.03, VIO); }
     const SR = S.part('sbR', [0, 1.6, -0.2]); put(SR.T, TOR, 0, 1.6, -0.2, 1.5, 1.5, 1.5, VIO); put(SR.P, TOR, 0, 1.6, -0.2, 1.4, 1.4, 3.0, PEARL); put(SR.L || gLt, TOR, 0, 1.6, -0.2, 1.56, 1.56, 0.4, CY);
     const SPp = S.part('sbB', [0, 0.55, -3.15]); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; put(SPp.T, BOX, Math.sin(a) * 0.35, 0.55 + Math.cos(a) * 0.35, -3.15, 0.12, 0.65, 0.03, VIO, 0, 0.5, -a); } put(SPp.D, SPH, 0, 0.55, -3.15, 0.14, 0.14, 0.2, DK); }
+  /* ---------- the mech walker form ----------
+     About 5 m tall. The Anomaly's own shell rises to become the cockpit on top; under it an armoured chest with a glowing core; the halo becomes the hip ring;
+     two backward-bending legs (thigh, knee with a piston, shin, ankle, three toes and a heel) unfold out of it; two shoulder cannons. The feet stand 0.12 m
+     below the car's y (it walks with its y 0.12 above the ground). */
+  { const MT = S.part('mkT', [0, 3.4, 0]); put(MT.D, BOX, 0, 3.5, 0, 1.5, 0.9, 1.1, DK); put(MT.P, BOX, 0, 3.62, 0.12, 1.62, 0.62, 1.05, WH); put(MT.P, BOX, 0, 3.25, 0.05, 1.2, 0.4, 0.95, WH);
+    put(MT.T, BOX, 0, 3.62, 0.66, 1.1, 0.04, 0.02, VIO); put(MT.L || gLt, SPH, 0, 3.42, 0.56, 0.16, 0.16, 0.06, [0.85, 0.5, 1]); for (const s of [-1, 1]) { put(MT.D, BOX, s * 0.55, 3.25, 0.53, 0.3, 0.2, 0.02, DK); put(MT.T, BOX, s * 0.82, 3.62, 0.1, 0.02, 0.5, 0.9, VIO); }
+    put(MT.D, CYL, 0, 3.0, 0, 0.45, 0.4, 0.45, DK);
+    const MR = S.part('mkR', [0, 1.6, -0.2]); put(MR.T, TOR, 0, 1.6, -0.2, 1.5, 1.5, 1.5, VIO); put(MR.P, TOR, 0, 1.6, -0.2, 1.4, 1.4, 3.0, PEARL); put(MR.L || gLt, TOR, 0, 1.6, -0.2, 1.56, 1.56, 0.4, CY);
+    for (const s of [1, -1]) { const i = s > 0 ? 0 : 1, hx = s * 0.62, MG = S.part('mkG' + i, [s * 0.95, 3.95, 0]);
+      put(MG.P, SPH, s * 0.95, 3.95, 0, 0.32, 0.28, 0.38, WH); put(MG.T, BOX, s * 0.95, 4.2, 0, 0.3, 0.03, 0.5, VIO); for (const o of [-1, 1]) { put(MG.D, CYL, s * 0.95 + o * 0.09, 4.0, 0.6, 0.06, 0.9, 0.06, DK, Math.PI / 2); put(MG.L || gLt, SPH, s * 0.95 + o * 0.09, 4.0, 1.06, 0.05, 0.05, 0.05, CY); }
+      const ML = S.part('mkL' + i, [hx, 2.85, 0]), MK = S.part('mkK' + i, [hx, 1.6, 0.32], 'mkL' + i), MA = S.part('mkA' + i, [hx, 0.3, -0.06], 'mkK' + i);
+      put(ML.D, SPH, hx, 2.85, 0, 0.26, 0.26, 0.26, DK); put(ML.P, BOX, hx, 2.23, 0.15, 0.32, 1.3, 0.42, WH, 0.25); put(ML.T, BOX, hx + s * 0.17, 2.23, 0.15, 0.02, 1.1, 0.2, VIO, 0.25);
+      put(MK.D, SPH, hx, 1.6, 0.32, 0.2, 0.2, 0.2, DK); put(MK.P, BOX, hx, 0.95, 0.14, 0.24, 1.35, 0.3, WH, -0.3); put(MK.D, CYL, hx, 1.2, 0.42, 0.05, 0.9, 0.05, [0.55, 0.58, 0.64], -0.1);
+      put(MA.D, SPH, hx, 0.3, -0.06, 0.14, 0.14, 0.14, DK); for (const a of [-0.45, 0, 0.45]) put(MA.P, BOX, hx + Math.sin(a) * 0.3, 0.18, -0.06 + Math.cos(a) * 0.3 + 0.05, 0.14, 0.12, 0.6, WH, 0, a); put(MA.P, BOX, hx, 0.18, -0.31, 0.14, 0.12, 0.35, WH);
+      put(MA.L || gLt, BOX, hx, 0.13, 0.2, 0.3, 0.02, 0.3, CY); } }
   /* ---------- the super suit form ----------
      White and human-shaped, about 2.4 m: a smooth helmet with a glowing cyan visor band, a chest plate with a glowing violet core, a dark midriff, a tapered
      waist ending in a point; shoulder plates, arms with gauntlets and hands; twin blaster barrels on the right forearm. No legs: five rings float under it, each
@@ -185,13 +200,14 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   return function (grp, sus, cs, dt) {
     const P = grp.userData.parts; if (!P) return; const U = grp.userData, t = (U.t = (U.t || 0) + (dt || 0)), v = cs === car ? Math.abs(car.speed) : (U.v || 0);
     const A = cs === car && typeof AF !== 'undefined' ? AF : null, k = A ? A.k : 0, e = k * k * (3 - 2 * k);   /* flight: the wings slide out and the halo lies down flat */
-    const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, sbh = A ? A.sbh || 0 : 0, mx = Math.max(hh, bh, ss, sbh);   /* one form changes at a time: hypercar, boat or suit */
+    const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, sbh = A ? A.sbh || 0 : 0, mkh = A ? A.mkh || 0 : 0, mx = Math.max(hh, bh, ss, sbh, mkh);   /* one form changes at a time: hypercar, boat or suit */
     /* the shell: powers up (lifts); for the hypercar and the boat it sinks and flattens into the body forming round it; for the suit it stands up on end
        and shrinks into the chest */
     const sk = Math.max(hh, bh, sbh), lift = sg(0, 0.1, mx) * (1 - sg(0.2, 0.45, mx)) * 0.28, sink = eio(sg(0.14, 0.5, sk)), up = eio(sg(0.1, 0.42, ss));
     P.hull.position.y = lerp(lerp(1.3 + Math.sin(t * 2.2) * 0.07 * (1 - e) * (1 - sg(0, 0.1, mx)), bh > 0 || sbh > 0 ? 0.5 : 0.74, sink), 1.95, up) + lift; P.hull.position.z = lerp(0, 0.1, up);
     P.hull.rotation.z = Math.sin(t * 1.3) * 0.015 * (1 - e) * (1 - sink) * (1 - up); P.hull.rotation.x = -up * Math.PI / 2;
     sc(P.hull, lerp(lerp(1, 0.7, sink), 0.3, up), lerp(lerp(1, 0.36, sink), 0.3, up), lerp(lerp(1, 0.92, sink), 0.3, up)); vis(P.hull, sk < 0.66 && ss < 0.46);
+    if (mkh > 0) { const ru = eio(sg(0.08, 0.45, mkh)), wk = A && A.mk ? A.mkBob || 0 : 0; P.hull.position.y = lerp(1.3 + lift, 4.25, ru) + wk - (A ? A.stompK || 0 : 0) * 0.5; P.hull.position.z = lerp(0, 0.1, ru); sc(P.hull, lerp(1, 0.78, ru)); vis(P.hull, true); P.hull.rotation.z = 0; }
     const tr = eio(sg(0.03, 0.2, mx)); if (P.tur) { P.tur.position.y = 1.86 - 0.3 * tr; sc(P.tur, 1 - 0.95 * tr); P.tur.rotation.y = A ? A.tY * (1 - tr) : 0; } if (P.gun) P.gun.rotation.x = A ? -A.tP * (1 - tr) : 0;
     for (const s of [1, -1]) { const m = P[s > 0 ? 'md0' : 'md1'], f1 = eio(sg(0.05, 0.18, mx)), f2 = eio(sg(0.14, 0.28, mx)); if (m) { m.rotation.y = -s * 1.15 * f1; sc(m, 1 - 0.9 * f2); vis(m, f2 < 0.99); } }
     if (P.fin) P.fin.rotation.x = -1.05 * eio(sg(0.08, 0.3, mx));
@@ -255,6 +271,15 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
       const fT4 = sg(0.66, 0.9, sbh); vis(P.sbT, fT4 > 0); sc(P.sbT, bo(fT4));
       const fB = sg(0.7, 0.9, sbh); vis(P.sbB, fB > 0); if (P.sbB) { sc(P.sbB, bo(fB)); P.sbB.rotation.z += (dt || 0) * (2 + (cs === car && A && A.sb ? Math.abs(A.sv || 0) * 1.2 : 0)) * fB; }
       if (A && P.sbH) A.subLights(grp, sg(0.9, 1, sbh)); }
+    /* ---------- the mech: the shell rises to be the cockpit; the halo drops and lies flat as the hip ring; the chest assembles under the cockpit; the legs swing
+       down out of the hips, unfolding at the knee and ankle; the shoulder cannons pop out. Walking, the legs swing with A.mkPh and the body bobs ---------- */
+    { const fR = eio(sg(0.12, 0.5, mkh)); vis(P.mkR, mkh >= 0.12); if (P.mkR && P.mkR.visible) { P.mkR.position.set(0, lerp(1.6 + lift, 2.85, fR), lerp(-0.2, 0, fR)); P.mkR.rotation.set(fR * Math.PI / 2, 0, (1 - fR) * 5); sc(P.mkR, lerp(1, 0.57, fR)); }
+      const bob = A && A.mk ? A.mkBob || 0 : 0, sk2 = A ? A.stompK || 0 : 0, fT = sg(0.3, 0.62, mkh); vis(P.mkT, fT > 0); if (P.mkT) { sc(P.mkT, lerp(0.2, 1, bo(fT)), lerp(0.3, 1, eo(fT)), lerp(0.4, 1, eo(fT))); P.mkT.position.y = 3.4 + bob - sk2 * 0.5; }
+      const v2 = A && A.mk ? clamp(Math.abs(A.mv || 0) / 7, 0, 1) : 0, ph = A ? A.mkPh || 0 : 0;
+      for (let i = 0; i < 2; i++) { const L = P['mkL' + i], Kk = P['mkK' + i], An = P['mkA' + i], G2 = P['mkG' + i]; if (!L) continue; const f = sg(0.42 + i * 0.05, 0.82 + i * 0.05, mkh), fo = 1 - bo(f), p2 = ph + i * Math.PI;
+        vis(L, f > 0); sc(L, lerp(0.3, 1, eo(Math.min(1, f * 2)))); const th = Math.sin(p2) * 0.45 * v2 - 0.1 - sk2 * 0.35, kn = 0.35 + Math.max(0, Math.cos(p2)) * 0.6 * v2 + sk2 * 0.7;
+        L.rotation.x = th - 2.2 * fo; L.position.y = 2.85 + bob - sk2 * 0.5; Kk.rotation.x = kn + 2.4 * fo; An.rotation.x = -0.25 - th * 0.5 - 0.6 * fo;
+        const fg = sg(0.7 + i * 0.04, 0.9 + i * 0.04, mkh); vis(G2, fg > 0); if (G2) { sc(G2, bo(fg)); G2.position.y = 3.95 + bob - sk2 * 0.5; G2.rotation.x = A && A.mk ? -(A.tP || 0) * 0.5 : 0; } } }
     if (A) A.attach(grp);
   };
 }
