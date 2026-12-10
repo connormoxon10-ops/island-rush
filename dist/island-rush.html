@@ -38991,13 +38991,18 @@ AF.fire = function () {
 };
 AF.placeBolt = function (B) { B.mesh.position.set(B.x, B.y, B.z); B.mesh.lookAt(B.x + B.vx, B.y + B.vy, B.z + B.vz); };
 AF.stepBolts = function (dt) {
+  const TG = AF.bolts.length ? AF.targets() : null;
   for (const B of AF.bolts) {
     const n = 5, h = dt / n;
     for (let i = 0; i < n && !B.dead; i++) {
-      B.x += B.vx * h; B.y += B.vy * h; B.z += B.vz * h; B.t += h;
+      const x0 = B.x, y0 = B.y, z0 = B.z; B.x += B.vx * h; B.y += B.vy * h; B.z += B.vz * h; B.t += h;
+      /* anyone or anything along this step of its path (a bolt covers a couple of metres a step: test the whole segment, not just where it ends up) */
+      const sx = B.x - x0, sz = B.z - z0, sl = sx * sx + sz * sz || 1e-6;
+      for (const T of TG) { const u = clamp(((T.x - x0) * sx + (T.z - z0) * sz) / sl, 0, 1), px = x0 + sx * u, pz = z0 + sz * u, py = y0 + (B.y - y0) * u;
+        if (Math.hypot(T.x - px, T.z - pz) < (AF_R[T.k] || 1.4) && Math.abs((T.y || 1) - py) < (AF_DY[T.k] || 4)) { B.x = px; B.y = py; B.z = pz; AF.boom(px, py, pz, false, B); B.dead = true; break; } }
+      if (B.dead) break;
       if (B.y < Math.max(terrainHeight(B.x, B.z), 0)) { AF.boom(B.x, Math.max(B.y, terrainHeight(B.x, B.z), 0.2), B.z, terrainHeight(B.x, B.z) < 0, B); B.dead = true; break; }
       if (solidHit(B.x, B.y, B.z, 0.1)) { AF.boom(B.x, B.y, B.z, false, B); B.dead = true; break; }
-      if (i % 2 === 0 || i === n - 1) for (const T of AF.targets()) { const r = AF_R[T.k] || 1.4, dy = AF_DY[T.k] || 4; if (Math.hypot(T.x - B.x, T.z - B.z) < r && Math.abs((T.y || 1) - B.y) < dy) { AF.boom(B.x, B.y, B.z, false, B); B.dead = true; break; } }
       if (B.t > AFC.LIFE) B.dead = true;
     }
     if (B.dead) { scene.remove(B.mesh); continue; }
