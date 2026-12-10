@@ -34122,6 +34122,8 @@ UI.renderPane0 = function () {
       row('Back up or move your progress', '<div class="btnrow"><button class="btn sm" type="button" data-act="savex">Download save</button><button class="btn sm" type="button" data-act="savei">Load save file</button></div>') +
       '<div class="note">Progress lives in this browser under this site address, so it survives new releases. It does not follow you to another browser, another device or a different address — use the buttons above for that.</div>' +
       row('Progress is stored in this browser', '<button class="btn sm" type="button" data-act="reset">Erase progress</button>');
+    /* a secret code (15_secret.js) */
+    h += '<div class="sect">Enter code</div>' + row('Got a code?', '<div class="btnrow"><input id="sCode" type="text" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="Code" style="width:110px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font:700 16px Rajdhani,sans-serif;letter-spacing:3px"><button class="btn sm" type="button" data-act="code">Enter code</button></div>');
   } else {
     const rows = [['Get out of / into the car', 'F (stop first)'], ['On foot: walk, strafe', 'W A S D · ← → turn'], ['On foot: run, jump', 'Shift · Space'], ['On foot: punch', 'Q · click · PUNCH button'], ['On foot: carjack a traffic car', 'F beside it (stand in its lane to stop it) · wanted +2'], ['Stash a stolen car (in your garage)', 'E · keep, sell or scrap'], ['Talk to a pedestrian', 'E when close · 1–6 or click to reply'], ['Gas / brake / reverse', 'W S or ↑ ↓'], ['Steer', 'A D or ← →'], ['Nitro', 'Shift'], ['Handbrake (drift)', 'Space'], ['Start mission', 'E'], ['Change camera', 'C (cockpit, third person, bumper) or 1 2 3'], ['Third-person zoom', 'Mouse wheel'], ['Look around', 'Drag with mouse or touch'], ['Look behind', 'Hold B'], ['Map and GPS', 'M'], ['Reset car to road', 'R'], ['Pause menu', 'Esc or P'], ['Hide HUD', 'T'], ['Photo mode', 'K (or the phone’s Camera) · free camera, focus, exposure, looks'], ['Replay the last 30 seconds', 'U · Space pause · ← → scrub · 1–5 cameras'], ['Dive (from a stopped boat over deep water)', 'E · W A S D swim · drag look · Space up · C down · Shift kick · E at the boat climbs aboard'], ['Gamepad: driving', 'RT gas · LT brake · stick steer · A handbrake · B nitro · LB look back · right stick look · Y camera · X start · D-pad ↑ get out, ↓ reset, ← phone · Back map · Start menu'], ['Gamepad: on foot', 'Stick walk · right stick look · A jump · B run · X punch · LB heavy · D-pad → kick · Y talk / use · D-pad ↑ get in, ↓ camera, ← phone'], ['Gamepad: menus', 'D-pad or stick move · A choose · B back · LB / RB tabs · ← → sliders · right stick scroll']];
     rows.push(['Get in a plane (airfield)', 'F beside it · F again to get out when stopped'], ['Fly: pitch', 'W / ↑ nose down · S / ↓ pull up'], ['Fly: roll · rudder', 'A D · Q E'], ['Fly: throttle · brake', 'Shift or X up · Z down · Space'], ['Fly: camera · assist · reset', 'C or 1 2 3 · H · R']);
@@ -34169,6 +34171,7 @@ function bindUI() {
     else if (a === 'buy') { const k = b.dataset.k, l = save.up[k], cost = upCost(l); if (l < 5 && save.money >= cost) { save.money -= cost; save.up[k]++; refreshTune(); writeSave(); Snd.beep(900, 0.1); UI.renderPane(); } }
     else if (a === 'repair') { const cost = Math.ceil((100 - car.health) * 4); if (save.money >= cost) { save.money -= cost; car.health = 100; writeSave(); Snd.beep(700, 0.1); UI.renderPane(); } }
     else if (a === 'set') { const k = b.dataset.k; let v = b.dataset.v; if (v === 'true') v = true; else if (v === 'false') v = false; else if (k === 'cycle') v = +v; if (k === 'cam') { UI.setView(+v, false); UI.renderPane(); return; } save.set[k] = v; if (App.onSetting) App.onSetting(k); writeSave(); UI.renderPane(); }
+    else if (a === 'code') { const inp = document.getElementById('sCode'); Secret.tryCode(inp ? inp.value : ''); if (inp) inp.value = ''; }
     else if (a === 'savex') { writeSave(); try { const u = URL.createObjectURL(new Blob([JSON.stringify(save)], { type: 'application/json' })); const l = document.createElement('a'); l.href = u; l.download = 'island-rush-save-' + IR_VERSION + '-' + new Date().toISOString().slice(0, 10) + '.json'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 10000); UI.toast('Save downloaded', 'good'); } catch (er) { UI.toast('Could not download the save', 'bad'); } }
     /* the file is handed straight to localStorage and the page reloads, so loadSave() does every bit of the validation */
     else if (a === 'savei') { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json'; inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { const o = JSON.parse(String(rd.result)); if (!o || typeof o !== 'object' || Array.isArray(o) || (typeof o.money !== 'number' && !o.set && !o.owned)) { UI.toast('That is not an Island Rush save', 'bad'); return; } localStorage.setItem(SAVE_KEY, JSON.stringify(o)); location.reload(); } catch (er) { UI.toast('Could not read that save file', 'bad'); } }; rd.onerror = () => UI.toast('Could not read that file', 'bad'); rd.readAsText(f); }; inp.click(); }
@@ -38614,10 +38617,9 @@ Zom.phoneAct = function (a) { if (a === 'start') { Phone.toggle(false); Zom.star
    bubble for a cockpit, two long mandibles out front with lights at their tips, a swept spine fin and three glowing thrusters at the back.
    No wheels to be seen. Every number on it is double the best of any other car in the game, custom and prize cars included: power for its
    weight, grip, braking, off-road grip, downforce, top gearing, and a quarter of the least drag. Its stat bars run off the end.
-   It's hidden: in your garage (standing or driving in it, or with the garage open in the menu), type
-       Up  Up  Down  Down  5  5  6  6
-   and it unlocks, with a full-screen reveal and confetti. Saved; it's in your garage from then on. */
-const ANOM = { ID: 'anomaly', SEQ: ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'Digit5', 'Digit5', 'Digit6', 'Digit6'] };
+   It's hidden: open the menu, go to Settings, and at the bottom type 1865 into "Enter code" (or type 1 8 6 5 in your garage). It
+   unlocks with a full-screen reveal and confetti. Saved; it's in your garage from then on. */
+const ANOM = { ID: 'anomaly', CODE: '1865', SEQ: ['Digit1', 'Digit8', 'Digit6', 'Digit5'] };
 const Secret = { i: 0, el: null, conf: null };
 
 /* ---------- the car: every number doubled from the best of the rest ---------- */
@@ -38666,7 +38668,8 @@ CUSTOM_CARS.anomaly = anomalyRig;
 /* ---------- the code ---------- */
 Secret.where = () => (App.mode === 'play' && GAR.ok && GAR.inside) || (App.mode === 'pause' && App.tab === 'garage');
 Secret.feed = function (code) {
-  if (code === 'Numpad5') code = 'Digit5'; if (code === 'Numpad6') code = 'Digit6';
+  if (/^Numpad[0-9]$/.test(code)) code = 'Digit' + code.slice(6);
+  if (document.activeElement && document.activeElement.id === 'sCode') return;
   if (!Secret.where()) { Secret.i = 0; return; }
   if (code === ANOM.SEQ[Secret.i]) { Secret.i++; if (Snd.ok) Snd.beep(500 + Secret.i * 120, 0.05); if (Secret.i === ANOM.SEQ.length) { Secret.i = 0; Secret.unlock(); } }
   else Secret.i = code === ANOM.SEQ[0] ? 1 : 0;
@@ -38675,6 +38678,13 @@ Secret.unlock = function () {
   if (save.owned[ANOM.ID]) { UI.toast('The Anomaly is already yours', 'info'); return; }
   save.owned[ANOM.ID] = true; writeSave(); if (typeof GAR !== 'undefined') GAR.dirty = true; Secret.show();
 };
+/* the Settings menu's "Enter code" box */
+Secret.tryCode = function (txt) {
+  const c = String(txt || '').replace(/\s+/g, '');
+  if (c === ANOM.CODE) { Secret.unlock(); return true; }
+  if (Snd.ok) Snd.beep(220, 0.15); UI.toast(c ? 'That code doesn\'t do anything' : 'Type a code first', 'bad'); return false;
+};
+window.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'sCode' && e.key === 'Enter') { e.preventDefault(); Secret.tryCode(e.target.value); e.target.value = ''; } });
 /* ---------- the reveal: a full-screen card and confetti ---------- */
 Secret.show = function () {
   Secret.hide(); const d = CAR_BY_ID[ANOM.ID]; let img = ''; try { img = carThumb(d, 0); } catch (e) { img = ''; }
