@@ -39321,7 +39321,7 @@ AF.sub = function (c, h) {
   AF.post(c, th, br); void sp0;
 };
 AF.post = function (c, th, br) {
-  const fl = AF.fly || AF.su; c.speed = fl ? AF.spd : AF.bt ? AF.bv : AF.sb ? AF.sv : AF.mk ? AF.mv : AF.spi ? AF.spV : c.speed; c.pitch = AF.fly ? AF.fp * 0.85 : AF.su ? AF.fp * 0.3 : AF.sb ? AF.sp : c.pitch; c.roll = AF.fly ? -AF.bank : AF.bt || AF.su || AF.sb ? c.roll : 0; c.air = fl; c.airT = 0; c.axL = c.ayL = 0; c.thr = th; c.brk = br;
+  const fl = AF.fly || AF.su; c.speed = fl ? AF.spd : AF.bt ? AF.bv : AF.sb ? AF.sv : AF.mk ? AF.mv : AF.spi ? AF.spV : c.speed; c.pitch = AF.fly ? AF.fp * 0.85 : AF.su ? AF.fp * 0.3 : AF.sb ? AF.sp : c.pitch; c.roll = AF.fly ? -AF.bank : AF.bt || AF.su || AF.sb || AF.spi ? c.roll : 0; c.air = fl; c.airT = 0; c.axL = c.ayL = 0; c.thr = th; c.brk = br;
   c.nitroUse = false; c.drifting = false; c.slip = 0; c.driftAng = 0; c.braking = false; c.gear = Math.min(6, 1 + Math.floor(c.speed / 20)); c.rpm = 2200 + (c.speed % 20) * 220; c.surf.water = false; c.vyPrev = c.vy; c.steer = c.delta = 0;
 };
 
