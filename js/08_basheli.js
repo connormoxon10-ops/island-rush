@@ -7,7 +7,7 @@
      chin cannon, a nose sensor turret and a mast-top radar dome, stub wings with rocket pods and missile rails, side sponsons, engines on
      the shoulders with exhausts turned out, a tail wheel.
    Walk up and hold E to break the lock (about five seconds of noisy work: guards close by may hear it). Then F to climb in and fly it like the
-   Kestrel. Its own air defences leave it alone, but the guards shoot at it. Land it at the airport on the main island to register it: from
+   Kestrel. Both carry rocket pods: B or a click fires a rocket, left and right in turn. Its own air defences leave it alone, but the guards shoot at it. Land it at the airport on the main island to register it: from
    then on it's yours and lives at the airport. Crash it before then and it's taken back to its pad and locked again. */
 const BSH = { PICK: 5.0, IDS: ['warden', 'hornet'], AIR: { warden: [-260, 118, Math.PI], hornet: [-215, 118, Math.PI] } };
 const Heli = { list: [], made: false, pickT: 0, pickP: null, msgT: 0 };
@@ -51,6 +51,8 @@ function buildWarden(liv) {
     pbox(gbD, s * 1.385, 1.05, -1.9, s * 1.395, 2.85, -1.86, ...DK); pbox(gbD, s * 1.385, 1.05, 2.2, s * 1.395, 2.85, 2.24, ...DK); pbox(gbD, s * 1.39, 2.88, -2.3, s * 1.44, 2.94, 2.4, ...GR);
     pbox(gbD, s * 1.15, 0.95, 2.4, s * 1.5, 1.0, 3.2, ...GR);   /* step */
     pbox(gbD, s * 1.36, 2.0, 3.6, s * 1.38, 2.62, 4.4, 0.1, 0.13, 0.16);   /* cockpit door window */
+    /* a stub pylon behind the door with a rocket pod (19 rockets) */
+    pbox(gbD, s * 1.3, 1.95, -2.3, s * 2.05, 2.05, -1.6, ...GR); { const [g, m] = cylBetween([s * 2.0, 1.72, -1.0], [s * 2.0, 1.72, -2.7], 0.24, 14); pgeo(gbPD, g, m, _bhc(B)); const [cg, cm] = cylBetween([s * 2.0, 1.72, -0.98], [s * 2.0, 1.72, -1.02], 0.2, 14); pgeo(gbD, cg, cm, _bhc(DK)); }
     /* the door gun on its pintle */
     const gx = s * 1.6; pbox(gbD, gx - 0.04, 1.9, 1.0, gx + 0.04, 2.25, 1.08, ...GR); { const [g, m] = cylBetween([gx, 2.25, 0.7], [gx, 2.32, 2.1], 0.05, 6); pgeo(gbD, g, m, _bhc(DK)); } pbox(gbD, gx - 0.07, 2.15, 0.7, gx + 0.07, 2.35, 1.2, ...DK); pbox(gbD, gx - 0.12, 2.05, 1.15, gx + (s > 0 ? -0.02 : 0.02) * 0 + 0.12, 2.25, 1.35, 0.25, 0.27, 0.2);
   }
@@ -170,6 +172,21 @@ Heli.register = function (P) {
   P.home = { x: A.cx + at[0], y: Air.groundY(A.cx + at[0], A.cz + at[1]) + P.spec.cgY, z: A.cz + at[1], yaw: at[2] };
   UI.banner('The ' + P.spec.name + ' is yours · it lives at the airport now', 'REGISTERED'); if (Snd.ok) Snd.win();
 };
+/* rockets: B or a click fires from the pods, left and right in turn; they burst like the tank's shells (08_bastank.js): boats, gun bunkers
+   and guards (knocked down, nobody dies) */
+const BSH_POD = { hornet: [[1.55, 1.5, 1.0], [-1.55, 1.5, 1.0]], warden: [[2.0, 1.72, -1.0], [-2.0, 1.72, -1.0]] };
+Heli.armed = () => Fly.on && Fly.p && BSH_POD[Fly.p.id] && Fly.p.st === 'flying';
+Heli.fire = function () {
+  if (!Heli.armed() || (Heli.rel || 0) > App.time) return; const P = Fly.p, pods = BSH_POD[P.id], k = (Heli.side = (Heli.side || 0) ^ 1), p = pods[k];
+  Heli.rel = App.time + 0.22; const o = new THREE.Vector3(p[0], p[1] - P.spec.cgY, p[2] + 0.6).applyQuaternion(P.q), f = new THREE.Vector3(0, 0, 1).applyQuaternion(P.q), V = 190;
+  const x = P.x + o.x, y = P.y + o.y, z = P.z + o.z; Tank.shells.push({ x, y, z, vx: f.x * V + (P.vx || 0), vy: f.y * V + (P.vy || 0), vz: f.z * V + (P.vz || 0), t: 0, rk: true });
+  for (let i = 0; i < 6; i++) emit(Part.smoke, x, y, z, -f.x * 6 + (Math.random() - 0.5) * 2, -f.y * 6 + (Math.random() - 0.5) * 2, -f.z * 6 + (Math.random() - 0.5) * 2, 1.2, 1, 3, 0.85, 0.85, 0.82, 0.7, 0);
+  emit(Part.fire, x, y, z, 0, 0, 0, 0.15, 1.2, 3, 1, 0.8, 0.4, 1, 0);
+  if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.5, 0.45, 200, 3000, Snd.sfx); Snd.tone(t, 180, 0.4, 'sawtooth', 0.04, 1200, 0.005, Snd.sfx); }
+  if (Math.hypot(P.x - BASTION.X, P.z - BASTION.Z) < BASTION.R + 500) for (const g of Guards.list) if (g.mode === 'post' || g.mode === 'patrol') { if (Math.hypot(g.x - P.x, g.z - P.z) < 400) Guards.raise(g, { x: P.x, z: P.z }); break; }
+};
+Heli.key = function (code) { if (code === 'KeyB' && Heli.armed()) { Heli.fire(); return true; } return false; };
+window.addEventListener('mousedown', (e) => { if (e.button === 0 && typeof App !== 'undefined' && App.mode === 'play' && Heli.armed() && e.target && e.target.tagName === 'CANVAS') Heli.fire(); });
 Heli.label = function () {
   const P = Fly.near, pct = Heli.pickP === P ? Math.round(Heli.pickT / BSH.PICK * 100) : 0;
   return pct > 0 ? '<em>E</em> Breaking the lock… ' + pct + ' % · keep holding (it\'s noisy)' : '<em>HOLD E</em> Break the lock on the ' + esc(P.spec.name) + ' · ' + esc(P.spec.role);
