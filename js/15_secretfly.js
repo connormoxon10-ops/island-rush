@@ -7,8 +7,8 @@
    H shapeshifts it into a hypercar: long and low on four anti-gravity wheels that flip flat and glow, faster than its own car form; its force field pulls
    in tight round the body, and Space makes it jump.
    A twin-barrelled turret on the nose follows your aim (drag the view) and locks on to a target close to it; hold B or the mouse button to fire plasma bolts. */
-const AFC = { VMAX: 125, BOOST: 215, ACC: 28, BRK: 42, CLIMB: 0.7, DIVE: -0.85, HOVER: 14, MORPH: 1.1, SH: 100, REGEN: 30, BOLT_V: 320, RATE: 0.13, LIFE: 1.6, AIM: 0.32, RANGE: 450, WEAK: 1.6 };
-const AF = { mode: 'car', fly: false, k: 0, hy: false, hh: 0, hyB: null, spd: 0, fp: 0, bank: 0, vv: 0, sh: AFC.SH, shOn: true, regenT: 0, grow: 1, flash: 0, tY: 0, tP: 0, rel: 0, side: 1, bolts: [], shards: [], hintT: 0, hp0: 100, was: false, mouse: false, grp: null, wetT: 0, camP: null };
+const AFC = { VMAX: 125, BOOST: 215, ACC: 28, BRK: 42, CLIMB: 0.7, DIVE: -0.85, HOVER: 14, MORPH: 1.1, SH: 100, REGEN: 30, BOLT_V: 320, RATE: 0.13, LIFE: 1.6, AIM: 0.32, RANGE: 450, WEAK: 1.6, SU_VMAX: 85, SU_BOOST: 150, SU_ACC: 22, SU_HOVER: 10, B_VMAX: 60, B_BOOST: 85, B_ACC: 14 };
+const AF = { mode: 'car', fly: false, k: 0, hy: false, hh: 0, hyB: null, bt: false, bh: 0, blift: 0, bv: 0, su: false, ss: 0, suDown: false, armUp: 0, armT: 0, heat: 0, spd: 0, fp: 0, bank: 0, vv: 0, sh: AFC.SH, shOn: true, regenT: 0, grow: 1, flash: 0, tY: 0, tP: 0, rel: 0, side: 1, bolts: [], shards: [], hintT: 0, hp0: 100, was: false, mouse: false, grp: null, wetT: 0, camP: null };
 const _afC = new THREE.Color(), _afV = new THREE.Vector3(), _afW = new THREE.Vector3(), _afG = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 
 AF.mine = () => !!(typeof CUR !== 'undefined' && CUR && CUR.id === ANOM.ID);
@@ -19,9 +19,11 @@ AF.up = () => AF.mine() && AF.shOn && !Foot.on && !Rally.on && !Derby.on && !Dra
 /* ---------- keys and the mouse ---------- */
 AF.key = function (code) {
   if (!AF.mine() || Foot.on || Fly.on || Boat.on || App.mode !== 'play') return false;
-  if (code === 'KeyH' && AF.mode === 'car' && !(typeof Duty !== 'undefined' && Duty.on)) { if (!AF.ok()) return false; AF.shift(!AF.hy); AF.hintT = 8; return true; }
+  if (code === 'KeyH' && AF.mode === 'car' && !(typeof Duty !== 'undefined' && Duty.on)) { if (!AF.ok()) return false; if (AF.bt || AF.su) { UI.toast(AF.bt ? 'Not on the water: N or drive ashore first' : 'J to come back down first', 'info'); return true; } AF.shift(!AF.hy); AF.hintT = 8; return true; }
+  if (code === 'KeyN' && AF.mode === 'car') { if (!AF.ok()) return false; AF.boatKey(); return true; }
+  if (code === 'KeyJ') { if (!AF.ok()) return false; AF.suitKey(); return true; }
   if (code === 'Space' && AF.hy && AF.hh > 0.9 && AF.mode === 'car') { if (!AF.ok()) return false; AF.jump(); return true; }
-  if (code === 'KeyX') { if (!AF.ok()) return false; if (AF.mode === 'car') { if (AF.hy) AF.shift(false, true); AF.takeOff(); } else if (AF.mode === 'down') { AF.mode = 'fly'; UI.toast('Flying on', 'info'); } else AF.setDown(); return true; }
+  if (code === 'KeyX') { if (!AF.ok()) return false; if (AF.mode === 'car') { if (AF.hy) AF.shift(false, true); if (AF.su) { AF.su = false; AF.suDown = false; } AF.bt = false; AF.takeOff(); } else if (AF.mode === 'down') { AF.mode = 'fly'; UI.toast('Flying on', 'info'); } else AF.setDown(); return true; }
   if (code === 'KeyB') { if (AF.free()) AF.fire(); return true; }
   return false;
 };
@@ -75,14 +77,28 @@ AF.BEATS = [
   [0.86, () => AF.servo(220, 880, 0.35)],
   [0.97, (f) => { for (const W of AF_WP) AF.burstAt(W[0], 0.2, W[2], 16, 6, [0.35, 0.8, 1], true); if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.6, 0.3, 200, 3000, Snd.sfx); (f ? [523, 784, 1046, 1568] : [784, 523, 392]).forEach((fq, j) => Snd.tone(t + j * 0.06, fq, 0.3, 'triangle', 0.05, 7000, 0.005, Snd.sfx)); } Cam.shake = Math.max(Cam.shake, 0.6); }]
 ];
-AF.tfx = function (a, b, dt) {
+AF.tfx = function (a, b, dt, list) {
   const fwd = b > a;
-  for (const [at, fn] of AF.BEATS) if ((fwd && a < at && b >= at) || (!fwd && b < at && a >= at)) fn(fwd);
+  for (const [at, fn] of (list || AF.BEATS)) if ((fwd && a < at && b >= at) || (!fwd && b < at && a >= at)) fn(fwd);
   /* energy arcs crackle over it while it changes */
   if (b > 0.02 && b < 0.98 && Math.random() < dt * 40) { const x = (Math.random() - 0.5) * 2.2, z = (Math.random() - 0.5) * 4.6, y = 0.3 + Math.random() * 1.4, p = AF.at(x, y, z);
     for (let i = 0; i < 4; i++) emit(Part.spark, p.x + (Math.random() - 0.5) * 0.4, p.y + (Math.random() - 0.5) * 0.4, p.z + (Math.random() - 0.5) * 0.4, car.vx * 0.9 + (Math.random() - 0.5) * 3, car.vy * 0.9 + (Math.random() - 0.5) * 3, car.vz * 0.9 + (Math.random() - 0.5) * 3, 0.12, 0.18, 0.2, 0.55, 0.8, 1, 1, 0); }
   if (Snd.ok && Math.random() < dt * 12) Snd.noiseHit(Snd.ctx.currentTime, 0.03, 0.05, 4000, 0, Snd.sfx);
 };
+AF.BEATS_B = [
+  [0.01, (f) => AF.servo(f ? 90 : 500, f ? 500 : 90, 0.45)], [0.12, () => { AF.servo(600, 220, 0.4); AF.burstAt(0, 1.6, -0.2, 18, 5, [0.8, 0.5, 1]); }],
+  [0.33, () => AF.clank(0.7, 1)], [0.55, () => { AF.clank(0.9, 0.9); AF.burstAt(0, 0.66, -0.75, 10, 3, [0.8, 0.5, 1]); }], [0.62, () => { AF.clank(1.1, 0.9); AF.burstAt(0, 0.5, 3.0, 10, 4, [1, 0.9, 0.7]); }],
+  [0.68, () => { AF.clank(0.95, 0.8); AF.burstAt(0, 0.5, -2.7, 10, 4, [1, 0.9, 0.7]); }], [0.78, () => { if (Snd.ok) Snd.hiss(); }],
+  ...[0, 1, 2].map((i) => [0.68 + i * 0.03 + 0.24, () => { AF.clank(1.2 + i * 0.1, 0.8); }]),
+  [0.97, (f) => { if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.7, 0.35, 100, 2500, Snd.sfx); (f ? [392, 587, 784] : [784, 587, 392]).forEach((fq, j) => Snd.tone(t + j * 0.07, fq, 0.3, 'triangle', 0.05, 6000, 0.005, Snd.sfx)); } for (const sd of [-1, 1]) AF.burstAt(sd * 0.38, 0.35, -2.9, 14, 5, [0.4, 0.85, 1], true); }]
+];
+AF.BEATS_S = [
+  [0.01, (f) => AF.servo(f ? 90 : 700, f ? 700 : 90, 0.5)], [0.15, () => { for (let q = 0; q < 5; q++) AF.burstAt(0, 1.6 - q * 0.1, -0.2, 8, 5, [0.5, 0.85, 1]); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.35, 0.35, 2500, 12000, Snd.sfx); }],
+  [0.2, () => AF.servo(200, 600, 0.5)], [0.42, () => AF.clank(0.8, 1)], [0.6, () => { AF.clank(1.0, 0.9); AF.burstAt(0, 1.85, 0, 12, 4, [1, 0.9, 1]); }],
+  [0.74, () => { AF.clank(1.25, 0.8); AF.burstAt(0, 2.2, 0, 8, 3, [0.5, 0.85, 1]); }], [0.8, () => { AF.clank(1.1, 0.9); AF.burstAt(0.32, 1.9, 0, 6, 3, [1, 0.9, 1]); AF.burstAt(-0.32, 1.9, 0, 6, 3, [1, 0.9, 1]); }],
+  [0.9, () => { if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.tone(t, 880, 0.25, 'sine', 0.06, 8000, 0.005, Snd.sfx); Snd.tone(t + 0.08, 1320, 0.3, 'sine', 0.05, 8000, 0.005, Snd.sfx); } AF.burstAt(0, 2.25, 0.15, 10, 3, [0.4, 0.9, 1], true); }],
+  [0.97, (f) => { if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.5, 0.25, 200, 4000, Snd.sfx); (f ? [523, 659, 988, 1318] : [988, 659, 523]).forEach((fq, j) => Snd.tone(t + j * 0.06, fq, 0.3, 'triangle', 0.05, 7000, 0.005, Snd.sfx)); } AF.burstAt(0, 0.5, 0, 20, 6, [0.4, 0.85, 1], true); Cam.shake = Math.max(Cam.shake, 0.5); }]
+];
 AF.HY = { Tmax: 1.7, mu: 1.2, cd: 0.5, cl: 1.5, fd: 0.7 };
 AF.hyPhys = function () {
   const want = AF.hy && AF.mine();
@@ -102,29 +118,29 @@ AF.touch = function (c) {
   AF.mode = 'car'; AF.fly = false; c.air = false; c.vy = c.vyPrev = 0; c.pitch = c.roll = 0; c.w = 0; c.airT = 0;
   const s = Math.sin(c.yaw), co = Math.cos(c.yaw); c.speed = c.vx * s + c.vz * co; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.4, 0.3, 0, 900, Snd.sfx);
 };
-AF.land = function () { AF.mode = 'car'; AF.fly = false; AF.k = 0; AF.spd = 0; AF.vv = 0; AF.bank = 0; AF.fp = 0; };
+AF.land = function () { AF.mode = 'car'; AF.fly = false; AF.k = 0; AF.spd = 0; AF.vv = 0; AF.bank = 0; AF.fp = 0; AF.su = false; AF.suDown = false; AF.ss = 0; AF.bt = false; AF.bh = 0; AF.blift = 0; AF.bv = 0; };
 AF.floor = function (x, z) { groundAt(x, z, _afG); return Math.max(_afG.h, 0.25); };
 AF.wet = (x, z) => terrainHeight(x, z) < 0.2 && _afG.h < 0.3;
 
 /* ---------- the flight model: one physics sub-step, in place of the car's ---------- */
 AF.sub = function (c, h) {
-  const K = Keys, sp0 = AF.spd, landing = AF.mode === 'down';
+  const K = Keys, sp0 = AF.spd, SU = AF.su, landing = SU ? AF.suDown : AF.mode === 'down';
   let th = (K.KeyW || K.ArrowUp) ? 1 : 0, br = (K.KeyS || K.ArrowDown) ? 1 : 0, up = K.Space ? 1 : 0, dn = (K.KeyZ || K.ControlLeft) ? 1 : 0;
   let st = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0) + TouchIn.l - TouchIn.r; st = clamp(st, -1, 1);
   th = Math.max(th, TouchIn.gas); br = Math.max(br, TouchIn.brk); up = Math.max(up, TouchIn.hand); const boost = !!(K.ShiftLeft || K.ShiftRight || TouchIn.nit);
   /* speed: thrust up to cruise (or boost), brakes, and a little drag so it glides */
-  const vmax = boost ? AFC.BOOST : AFC.VMAX;
+  const vmax = SU ? (boost ? AFC.SU_BOOST : AFC.SU_VMAX) : boost ? AFC.BOOST : AFC.VMAX, acc = SU ? AFC.SU_ACC : AFC.ACC;
   if (landing) AF.spd = Math.max(0, AF.spd - Math.max(14, AF.spd * 0.5) * h);
-  else if (th) AF.spd = AF.spd < vmax ? Math.min(vmax, AF.spd + AFC.ACC * (boost ? 1.8 : 1) * h) : Math.max(vmax, AF.spd - 30 * h);
+  else if (th) AF.spd = AF.spd < vmax ? Math.min(vmax, AF.spd + acc * (boost ? 1.8 : 1) * h) : Math.max(vmax, AF.spd - 30 * h);
   else if (br) AF.spd = Math.max(0, AF.spd - AFC.BRK * h);
-  else AF.spd = Math.max(0, AF.spd - (3 + AF.spd * 0.02) * h);
+  else AF.spd = Math.max(0, AF.spd - (SU ? 12 + AF.spd * 0.35 : 3 + AF.spd * 0.02) * h);   /* the suit slows to a hover when you let go */
   const sp = AF.spd, fast = clamp(sp / 45, 0, 1);
   /* turning: it banks into the turn; slow or hovering, it turns on the spot */
   AF.bank += (st * (0.25 + 0.65 * fast) - AF.bank) * Math.min(1, h * 4); c.yaw += st * lerp(1.7, 0.8, fast) * h;
   /* climbing and diving: the nose follows Space / Z and levels itself when you let go */
   const want = landing ? -0.22 : up ? AFC.CLIMB : dn ? AFC.DIVE : 0; AF.fp += (want * fast - AF.fp) * Math.min(1, h * 2.2);
   /* the lift: it holds its height on its own; slow, Space and Z take it straight up or down */
-  const vvT = landing ? -6 - 4 * (1 - fast) : (up - dn) * AFC.HOVER * (1 - fast) + (AF.mode === 'up' ? 9 * (1 - AF.k) : 0); AF.vv += (vvT - AF.vv) * Math.min(1, h * 3);
+  const vvT = landing ? -6 - 4 * (1 - fast) : (up - dn) * (SU ? AFC.SU_HOVER : AFC.HOVER) * (1 - fast) + (!SU && AF.mode === 'up' ? 9 * (1 - AF.k) : 0) + 0; AF.vv += (vvT - AF.vv) * Math.min(1, h * 3);
   const cp = Math.cos(AF.fp);
   c.vx = Math.sin(c.yaw) * cp * sp; c.vz = Math.cos(c.yaw) * cp * sp; c.vy = Math.sin(AF.fp) * sp + AF.vv;
   c.x += c.vx * h; c.z += c.vz * h; c.y = Math.min(2400, c.y + c.vy * h);
@@ -132,8 +148,9 @@ AF.sub = function (c, h) {
   const gh = AF.floor(c.x, c.z);
   if (c.y <= gh) {
     const imp = -c.vy; c.y = gh;
+    if (landing && SU) { AF.suitLand(c); AF.post(c, th, br); return; }
     if (landing) { if (!AF.wet(c.x, c.z)) { AF.touch(c); AF.post(c, th, br); return; } AF.vv = 2; if ((AF.wetT || 0) < App.time) { AF.wetT = App.time + 4; UI.toast('Not on the water · find land to set down', 'bad'); } }
-    else { if (imp > 6) c.landImpact = Math.max(c.landImpact || 0, imp); AF.fp = Math.max(-AF.fp * 0.3, 0.05); AF.vv = Math.max(AF.vv, 0); if (imp > 6) AF.spd *= 0.75; }
+    else { const lim = SU ? 14 : 6; if (imp > lim) c.landImpact = Math.max(c.landImpact || 0, imp); AF.fp = Math.max(-AF.fp * 0.3, SU ? 0 : 0.05); AF.vv = Math.max(AF.vv, 0); if (imp > lim) AF.spd *= 0.75; }
   }
   /* walls, trees and buildings: the car's own collisions push it out and slow it */
   c.w = 0; const cf = c.crashFlag; collideStatic(c, CARP); c.w = 0;
@@ -141,17 +158,27 @@ AF.sub = function (c, h) {
   AF.post(c, th, br); void sp0;
 };
 AF.post = function (c, th, br) {
-  c.speed = AF.fly ? AF.spd : c.speed; c.pitch = AF.fly ? AF.fp * 0.85 : 0; c.roll = AF.fly ? -AF.bank : 0; c.air = AF.fly; c.airT = 0; c.axL = c.ayL = 0; c.thr = th; c.brk = br;
+  const fl = AF.fly || AF.su; c.speed = fl ? AF.spd : AF.bt ? AF.bv : c.speed; c.pitch = AF.fly ? AF.fp * 0.85 : AF.su ? AF.fp * 0.3 : c.pitch; c.roll = AF.fly ? -AF.bank : AF.bt || AF.su ? c.roll : 0; c.air = fl; c.airT = 0; c.axL = c.ayL = 0; c.thr = th; c.brk = br;
   c.nitroUse = false; c.drifting = false; c.slip = 0; c.driftAng = 0; c.braking = false; c.gear = Math.min(6, 1 + Math.floor(c.speed / 20)); c.rpm = 2200 + (c.speed % 20) * 220; c.surf.water = false; c.vyPrev = c.vy; c.steer = c.delta = 0;
 };
 
 /* ---------- each frame ---------- */
 AF.update = function (dt) {
   const mine = AF.mine() && !Foot.on && !Fly.on && !Boat.on;
-  if (AF.fly && (!mine || car.wrecked > 0 || !AF.free())) AF.land();
+  if ((AF.fly || AF.su || AF.bt) && (!mine || car.wrecked > 0 || !AF.free())) AF.land();
   AF.stepBurning(dt);
-  if (!AF.mine()) { AF.hy = false; AF.hh = 0; AF.hyB = null; AF.was = false; AF.k = 0; AF.stepBolts(dt); AF.stepShards(dt); AF.hud(false); return; }
-  const hh0 = AF.hh; AF.hh = approach(AF.hh, AF.hy ? 1 : 0, dt / AF.TF); AF.hyPhys(); if (AF.hh !== hh0) AF.tfx(hh0, AF.hh, dt);
+  if (!AF.mine()) { AF.hy = false; AF.hh = 0; AF.hyB = null; AF.fpHud(false); AF.was = false; AF.k = 0; AF.stepBolts(dt); AF.stepShards(dt); AF.hud(false); return; }
+  /* the forms change one at a time: the one being left runs back to nothing (twice as fast when another is waiting) before the next one starts */
+  const blend = (cur, on, others, T) => approach(cur, on && others <= 0 ? 1 : 0, dt / (on ? T : others > 0 || AF.hy || AF.bt || AF.su ? T * 0.5 : T));
+  const hh0 = AF.hh, bh0 = AF.bh, ss0 = AF.ss;
+  AF.hh = blend(AF.hh, AF.hy, Math.max(AF.bh, AF.ss), AF.TF); AF.bh = blend(AF.bh, AF.bt, Math.max(AF.hh, AF.ss), AF.TB); AF.ss = blend(AF.ss, AF.su, Math.max(AF.hh, AF.bh), AF.TS);
+  AF.hyPhys(); if (AF.hh !== hh0) AF.tfx(hh0, AF.hh, dt); if (AF.bh !== bh0) AF.tfx(bh0, AF.bh, dt, AF.BEATS_B); if (AF.ss !== ss0) AF.tfx(ss0, AF.ss, dt, AF.BEATS_S);
+  /* into the sea in car form: it turns into the boat by itself */
+  if (mine && AF.mode === 'car' && !AF.su && !AF.bt && AF.free() && car.surf.water && car.wrecked <= 0) AF.setBoat(true, true);
+  if (AF.bt) AF.boatFx(dt); else if (Snd.ok && AF.bh > 0) Snd.loopSet('afboat', 50, 0, 'sawtooth', 500);
+  if (AF.su) AF.suitFx(dt); else if (Snd.ok && AF.ss > 0) Snd.loopSet('afsuit', 60, 0, 'triangle', 900);
+  AF.armUp = approach(AF.armUp, App.time < AF.armT ? 1 : 0, dt * 5); AF.heat = Math.max(0, AF.heat - dt * 0.35);
+  AF.fpHud(mine && AF.su && Cam.view === 0 && AF.ss > 0.5);
   /* the wings and halo: out while flying, in while setting down */
   AF.k = approach(AF.k, AF.mode === 'up' || AF.mode === 'fly' ? 1 : 0, dt / AFC.MORPH); if (AF.mode === 'up' && AF.k >= 1) AF.mode = 'fly';
   if (AF.fly) AF.jetFx(dt); else if (Snd.ok && AF.k > 0) Snd.loopSet('afjet', 60, 0, 'sawtooth', 600);
@@ -166,6 +193,74 @@ AF.update = function (dt) {
   AF.stepBolts(dt); AF.stepShards(dt); AF.shieldLook(dt); AF.hud(!Foot.on && !Fly.on && !Boat.on);
   AF.hp0 = car.health;
 };
+/* ---------- the boat: N on the water, or by itself when you drive into the sea; drive onto land and it's a car again ---------- */
+AF.TB = 2.0; AF.TS = 2.4;
+AF.boatKey = function () {
+  if (AF.bt) { const g = AF.floor(car.x, car.z); if (_afG.h > -0.4) { AF.ashore(car); return; } UI.toast('Still on the water: drive onto land (or J for the suit)', 'info'); void g; return; }
+  AF.floor(car.x, car.z); if (!(_afG.h < -0.4 || car.surf.water)) { UI.toast('Drive into the water first: it turns into the boat by itself', 'info'); return; }
+  AF.setBoat(true);
+};
+AF.setBoat = function (on, auto) {
+  const c = car; AF.bt = on; if (!on) return; if (AF.hy) AF.shift(false, true); if (AF.su) { AF.su = false; AF.suDown = false; }
+  const s = Math.sin(c.yaw), co = Math.cos(c.yaw); AF.bv = clamp(c.vx * s + c.vz * co, -6, AFC.B_BOOST); AF.blift = 0; c.air = false; c.vy = c.vyPrev = 0; c.waterT = 0; c.splashed = false; AF.hintT = 10;
+  UI.toast(auto ? 'Into the water: BOAT · W throttle · A/D steer · Shift boost · it rises on its foils at speed' : 'BOAT · W throttle · A/D steer · Shift boost', 'good');
+  for (let i = 0; i < 40; i++) emit(Part.smoke, c.x + (Math.random() - 0.5) * 3, 0.3, c.z + (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5, 3 + Math.random() * 5, (Math.random() - 0.5) * 5, 1.2, 0.9, 2.2, 0.93, 0.96, 1, 0.85, 9);
+  if (Snd.ok) Snd.splash();
+};
+AF.ashore = function (c) {
+  AF.bt = false; groundAt(c.x, c.z, _afG); c.y = Math.max(c.y, _afG.h); c.air = false; c.vy = c.vyPrev = 0; c.pitch = c.roll = 0; c.w = 0; c.speed = AF.bv; AF.blift = 0;
+  UI.toast('Ashore: back to The Anomaly', 'info'); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.4, 0.3, 0, 1500, Snd.sfx);
+};
+/* one physics sub-step on the water: thrust, drag, a heading the hull follows (firmly once it's up on the foils), the foils lifting it as it speeds up, bobbing at rest */
+AF.boatSub = function (c, h) {
+  const K = Keys; let th = (K.KeyW || K.ArrowUp) ? 1 : 0, br = (K.KeyS || K.ArrowDown) ? 1 : 0, st = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0) + TouchIn.l - TouchIn.r;
+  th = Math.max(th, TouchIn.gas); br = Math.max(br, TouchIn.brk); st = clamp(st, -1, 1); const boost = !!(K.ShiftLeft || K.ShiftRight || TouchIn.nit), vmax = boost ? AFC.B_BOOST : AFC.B_VMAX, ready = AF.bh > 0.85;
+  if (th && ready) AF.bv = AF.bv < vmax ? Math.min(vmax, AF.bv + AFC.B_ACC * (boost ? 1.6 : 1) * (AF.bv < 0 ? 2 : 1) * h) : Math.max(vmax, AF.bv - 12 * h);
+  else if (br && ready) AF.bv = Math.max(-7, AF.bv - (AF.bv > 0 ? 20 : 4) * h);
+  else AF.bv -= Math.sign(AF.bv) * Math.min(Math.abs(AF.bv), (2 + Math.abs(AF.bv) * 0.12) * h);
+  const v = AF.bv, av = Math.abs(v), fast = clamp(av / 40, 0, 1);
+  AF.blift += (clamp((av - 12) / 18, 0, 1) * (ready ? 1 : 0) - AF.blift) * Math.min(1, h * 1.6);
+  c.yaw += st * lerp(0.9, 0.55, fast) * clamp(av / 5, 0.15, 1) * Math.sign(v || 1) * h;
+  /* the hull's velocity swings round to its heading: slowly in the water, quickly up on the foils */
+  const fx = Math.sin(c.yaw) * v, fz = Math.cos(c.yaw) * v, kk = Math.min(1, h * (1.4 + 3.5 * AF.blift)); c.vx += (fx - c.vx) * kk; c.vz += (fz - c.vz) * kk;
+  c.x += c.vx * h; c.z += c.vz * h;
+  const tt = App.time; c.y = AF.blift * 0.95 + Math.sin(tt * 1.7 + c.x * 0.05) * 0.06 * (1 - AF.blift); c.vy = 0;
+  c.pitch += ((th && ready ? 0.07 : 0) * (1 - AF.blift) - 0.03 * AF.blift + Math.sin(tt * 1.3 + c.z * 0.04) * 0.02 * (1 - AF.blift) - c.pitch) * Math.min(1, h * 3);
+  c.roll += (-st * (0.08 + 0.12 * AF.blift) * fast + Math.sin(tt * 1.1 + c.x * 0.03) * 0.025 * (1 - AF.blift) - c.roll) * Math.min(1, h * 3);
+  /* piers, rocks, cliffs */
+  c.w = 0; const cf = c.crashFlag; collideStatic(c, CARP); c.w = 0;
+  if (c.crashFlag > cf) AF.bv = c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw);
+  /* the shore: shallow water or land under the bow and it turns back into a car and drives up the beach */
+  groundAt(c.x + Math.sin(c.yaw) * 1.5 * Math.sign(v || 1), c.z + Math.cos(c.yaw) * 1.5 * Math.sign(v || 1), _afG); if (_afG.h > -0.25 && AF.bh > 0.5) { AF.ashore(c); AF.post(c, th, br); return; }
+  AF.post(c, th, br); c.gear = 1 + Math.min(5, Math.floor(av / 14)); c.rpm = 2000 + (av % 14) * 400;
+};
+/* spray off the bow, a rooster tail behind the jets, foam in the wake; the engine */
+AF.boatFx = function (dt) {
+  const c = car, s = Math.sin(c.yaw), co = Math.cos(c.yaw), v = Math.abs(AF.bv), n = Math.min(4, Math.floor(v / 10) + (v > 2 ? 1 : 0));
+  for (let i = 0; i < n; i++) { if (Math.random() > dt * 30) continue;
+    emit(Part.smoke, c.x - s * 2.9 + (Math.random() - 0.5) * 0.6, 0.15, c.z - co * 2.9 + (Math.random() - 0.5) * 0.6, -s * v * 0.15 + (Math.random() - 0.5) * 2, 1.5 + v * 0.08 * Math.random(), -co * v * 0.15 + (Math.random() - 0.5) * 2, 0.9 + Math.random() * 0.6, 0.5 + v * 0.01, 2 + v * 0.03, 0.94, 0.97, 1, 0.75, 6);
+    for (const sd of [-1, 1]) emit(Part.smoke, c.x + s * (AF.blift > 0.5 ? 1.5 : 2.4) + co * sd * 0.8, 0.12, c.z + co * (AF.blift > 0.5 ? 1.5 : 2.4) - s * sd * 0.8, co * sd * (1 + v * 0.06) - s * 0.5, 0.8 + Math.random() * (1 + v * 0.04), -s * sd * (1 + v * 0.06) - co * 0.5, 0.6, 0.35, 1.2, 0.94, 0.97, 1, 0.6, 5); }
+  if (v > 1 && Math.random() < dt * 18) emit(Part.smoke, c.x - s * 3.5, 0.05, c.z - co * 3.5, (Math.random() - 0.5) * 0.5, 0.05, (Math.random() - 0.5) * 0.5, 4, 1.2, 4, 0.9, 0.95, 0.98, 0.4, 0);
+  if (Snd.ok) Snd.loopSet('afboat', 55 + v * 2.2, 0.04 + Math.min(0.05, v * 0.0008), 'sawtooth', 500 + v * 25);
+};
+/* ---------- the super suit: J; it flies like the jet but slower, and hovers when you let go; J again sets it down (on the water it becomes the boat) ---------- */
+AF.suitKey = function () {
+  const c = car;
+  if (AF.su) { if (AF.suDown) { AF.suDown = false; UI.toast('Flying on', 'info'); return; } AF.suDown = true; UI.toast('Setting down · J to keep flying', 'info'); return; }
+  if (AF.hy) AF.shift(false, true); if (AF.bt) AF.bt = false;
+  if (AF.fly) { AF.fly = false; AF.mode = 'car'; } else { AF.spd = Math.max(0, c.speed * 0.6); AF.fp = 0; AF.bank = 0; }
+  AF.su = true; AF.suDown = false; AF.vv = 1.2; c.air = true; c.vyPrev = 0; AF.hintT = 14;
+  UI.toast('SUPER SUIT · W thrust · A/D bank · Space up · Z down · let go to hover · B fires · C for first person · J sets down', 'good');
+};
+AF.suitLand = function (c) {
+  AF.su = false; AF.suDown = false; if (AF.wet(c.x, c.z)) { AF.setBoat(true, true); return; }
+  AF.touch(c); AF.spd = 0; UI.toast('Down: back to The Anomaly', 'info');
+};
+AF.suitFx = function (dt) { if (Snd.ok) Snd.loopSet('afsuit', 90 + AF.spd * 2 + Math.abs(AF.vv) * 6, 0.035 + Math.min(0.04, AF.spd * 0.0006), 'triangle', 900 + AF.spd * 20); };
+AF.suitGlow = function (grp, dt, ry) {
+  const P = grp.userData.parts, R4 = P.suR4; if (!R4 || Math.random() > dt * 30) return; R4.getWorldPosition(_afV); void ry;
+  const fast = AF.spd > 20; emit(Part.fire, _afV.x + (Math.random() - 0.5) * 0.3, _afV.y - 0.15, _afV.z + (Math.random() - 0.5) * 0.3, car.vx * (fast ? 0.6 : 0) + (Math.random() - 0.5), -2 - Math.random() * 2 + (car.vy || 0) * 0.5, car.vz * (fast ? 0.6 : 0) + (Math.random() - 0.5), 0.2, 0.45, 1.3, 0.35, 0.8, 1, 0.9, 0);
+};
 AF.jetFx = function (dt) {
   const b = car.body; if (!b) return; const n = Math.min(3, 1 + Math.floor(AF.spd / 50));
   for (const [x, y] of [[-0.55, 1.52], [0.55, 1.52], [0, 1.75]]) for (let i = 0; i < n; i++) {
@@ -178,14 +273,52 @@ AF.jetFx = function (dt) {
 
 /* ---------- the camera: in jet mode the chase camera follows the climb and the dive ---------- */
 AF.camera = function (dt) {
-  if (!AF.fly || Foot.on || Cam.view !== 2 || devOn('free') || Cam.hold) { AF.camP = null; return; }
-  const c = car, ly = Cam.lookYaw + (Cam.back ? Math.PI : 0), yaw = c.yaw + ly, pit = AF.fp * 0.7 + Cam.lookPitch * 0.5, d = 11 + AF.spd * 0.035 + AF.k * 2;
-  const tx = c.x - Math.sin(yaw) * Math.cos(pit) * d, ty = c.y + 3.2 - Math.sin(pit) * d, tz = c.z - Math.cos(yaw) * Math.cos(pit) * d;
+  if (AF.su && !Foot.on && !devOn('free') && !Cam.hold && Cam.view === 0 && AF.ss > 0.5) { AF.fpCam(); AF.camP = null; return; }
+  if (!(AF.fly || AF.su) || Foot.on || Cam.view !== 2 || devOn('free') || Cam.hold) { AF.camP = null; return; }
+  const c = car, ly = Cam.lookYaw + (Cam.back ? Math.PI : 0), yaw = c.yaw + ly, pit = AF.fp * 0.7 + Cam.lookPitch * 0.5, d = AF.su ? 4.6 + AF.spd * 0.03 : 11 + AF.spd * 0.035 + AF.k * 2;
+  const tx = c.x - Math.sin(yaw) * Math.cos(pit) * d, ty = c.y + (AF.su ? 2.3 : 3.2) - Math.sin(pit) * d, tz = c.z - Math.cos(yaw) * Math.cos(pit) * d;
   if (!AF.camP) AF.camP = new THREE.Vector3(camera.position.x, camera.position.y, camera.position.z);
   const kk = Math.min(1, dt * 5); AF.camP.x += (tx - AF.camP.x) * kk; AF.camP.y += (ty - AF.camP.y) * kk; AF.camP.z += (tz - AF.camP.z) * kk;
   AF.camP.y = Math.max(AF.camP.y, Math.max(terrainHeight(AF.camP.x, AF.camP.z), 0) + 1.2);
   const sh = save.set.shake ? Cam.shake : 0; camera.position.set(AF.camP.x + (Math.random() - 0.5) * sh * 0.05, AF.camP.y + (Math.random() - 0.5) * sh * 0.05, AF.camP.z);
-  camera.lookAt(c.x + Math.sin(c.yaw) * 6, c.y + 1.8 + Math.sin(AF.fp) * 6, c.z + Math.cos(c.yaw) * 6); camera.rotation.z += -AF.bank * 0.35 * (Math.abs(ly) < 1 ? 1 : 0);
+  camera.lookAt(c.x + Math.sin(c.yaw) * 6, c.y + (AF.su ? 1.6 : 1.8) + Math.sin(AF.fp) * 6, c.z + Math.cos(c.yaw) * 6); camera.rotation.z += -AF.bank * 0.35 * (Math.abs(ly) < 1 ? 1 : 0);
+};
+/* first person in the suit: from inside the helmet (the model is hidden), the view leans and banks with it */
+AF.fpCam = function () {
+  const P = AF.grp && AF.grp.userData.parts, H = P && P.suH; if (!H) return; AF.grp.updateMatrixWorld(true);
+  H.userData.inner.localToWorld(_afV.set(0, 0.81 + 0.85 * 1.7, 0.85 * 0.12)); const sh = save.set.shake ? Cam.shake : 0;
+  camera.position.set(_afV.x + (Math.random() - 0.5) * sh * 0.03, _afV.y + (Math.random() - 0.5) * sh * 0.03, _afV.z);
+  camera.rotation.set(AF.fp * 0.6 + Cam.lookPitch, car.yaw + Math.PI + Cam.lookYaw, AF.bank * 0.35, 'YXZ'); if (typeof Cockpit !== 'undefined' && Cockpit.group) Cockpit.group.visible = false; car.ext.visible = false;
+};
+/* ---------- the suit's first-person HUD: thin lines and soft glow drawn over the view (an SVG), nothing blocky ---------- */
+AF.fpEl = null; AF.fpN = 0;
+const _afArc = (cx, cy, r, a0, a1) => { const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1); return 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + r.toFixed(1) + ' ' + r.toFixed(1) + ' 0 ' + (Math.abs(a1 - a0) > Math.PI ? 1 : 0) + ' 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1); };
+AF.fpHud = function (on) {
+  on = on && App.mode === 'play' && save.set.hud !== false;
+  if (!on) { if (AF.fpEl && AF.fpEl.style.display !== 'none') AF.fpEl.style.display = 'none'; return; }
+  if (!AF.fpEl) { const el = AF.fpEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.id = 'afFP'; el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:35'; (E.hud || document.body).appendChild(el); }
+  AF.fpEl.style.display = ''; if ((AF.fpN++ & 1) === 1) return;   /* redrawn every other frame */
+  const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.42, v = AF.spd, kmh = Math.round(toUnit(v * 3.6)), alt = Math.round(car.y - Math.max(terrainHeight(car.x, car.z), 0));
+  const hdg = ((-(car.yaw + Cam.lookYaw) * 180 / Math.PI) % 360 + 360 + 180) % 360, ffp = AF.shOn ? AF.sh / AFC.SH : 0, heat = Math.min(1, AF.heat);
+  let tape = ''; const tw = Math.min(260, W * 0.25);
+  for (let d = -60; d <= 60; d += 5) { const a = Math.round(hdg / 5) * 5 + d, x = cx + (a - hdg) * (tw / 60); if (Math.abs(x - cx) > tw) continue; const o = (1 - Math.abs(x - cx) / tw).toFixed(2), big = ((a % 15) + 15) % 15 === 0;
+    tape += '<line x1="' + x.toFixed(1) + '" y1="40" x2="' + x.toFixed(1) + '" y2="' + (big ? 52 : 46) + '" stroke="#dff6ff" stroke-opacity="' + o + '" stroke-width="1.2"/>';
+    if (((a % 45) + 45) % 45 === 0) tape += '<text x="' + x.toFixed(1) + '" y="70" fill="#dff6ff" fill-opacity="' + o + '" font-size="14" text-anchor="middle">' + ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(((a / 45) % 8) + 8) % 8] + '</text>'; }
+  let hx = ''; for (let i = 0; i < 12; i++) { const x = cx - 105 + i * 17.5, y = cy + R * 0.62, onH = i / 12 < ffp - 0.001; hx += '<path d="M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' l7 -4 l7 4 v8 l-7 4 l-7 -4z" fill="' + (onH ? '#5fd8ff' : 'none') + '" fill-opacity="0.55" stroke="#9fe8ff" stroke-opacity="' + (onH ? 0.9 : 0.3) + '" stroke-width="1"/>'; }
+  let lock = ''; if (AF.lock) { _afW.set(AF.lock.x, AF.lock.y || 1, AF.lock.z).project(camera); if (_afW.z < 1) { const lx = (_afW.x * 0.5 + 0.5) * W, ly = (-_afW.y * 0.5 + 0.5) * H;
+    lock = '<g transform="rotate(' + ((App.time * 40) % 360).toFixed(0) + ' ' + lx.toFixed(0) + ' ' + ly.toFixed(0) + ')"><path d="M' + (lx - 20) + ' ' + (ly - 12) + ' v-8 h8 M' + (lx + 20) + ' ' + (ly - 12) + ' v-8 h-8 M' + (lx - 20) + ' ' + (ly + 12) + ' v8 h8 M' + (lx + 20) + ' ' + (ly + 12) + ' v8 h-8" fill="none" stroke="#c58bff" stroke-width="1.6"/></g><text x="' + lx.toFixed(0) + '" y="' + (ly + 40).toFixed(0) + '" fill="#c58bff" font-size="12" text-anchor="middle">LOCKED</text>'; } }
+  const sv = clamp(v / AFC.SU_BOOST, 0, 1), ah = clamp(alt / 300, 0, 1), mode = AF.suDown ? 'SETTING DOWN' : v < 2 ? 'HOVER' : 'FLIGHT';
+  AF.fpEl.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  AF.fpEl.innerHTML = '<defs><radialGradient id="afVg" cx="50%" cy="50%" r="72%"><stop offset="64%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#0a0614" stop-opacity="0.88"/></radialGradient><filter id="afGl"><feGaussianBlur stdDeviation="1.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+    '<rect width="' + W + '" height="' + H + '" fill="url(#afVg)"/><g filter="url(#afGl)" font-family="Rajdhani,sans-serif" font-weight="600">' + tape + '<path d="M' + (cx - 4) + ' 34 l4 5 l4 -5" fill="none" stroke="#c58bff" stroke-width="1.6"/>' +
+    '<path d="' + _afArc(cx, cy, R, Math.PI * 0.82, Math.PI * 1.18) + '" fill="none" stroke="#dff6ff" stroke-opacity=".35" stroke-width="2"/><path d="' + _afArc(cx, cy, R, Math.PI * 1.18 - 0.36 * Math.PI * Math.max(0.002, sv), Math.PI * 1.18) + '" fill="none" stroke="#5fd8ff" stroke-width="3"/>' +
+    '<text x="' + (cx - R - 22).toFixed(0) + '" y="' + (cy + 6) + '" fill="#fff" font-size="30" text-anchor="end">' + kmh + '</text><text x="' + (cx - R - 22).toFixed(0) + '" y="' + (cy + 26) + '" fill="#a9c7dd" font-size="13" text-anchor="end">' + unitName().toLowerCase() + '</text>' +
+    '<path d="' + _afArc(cx, cy, R, -Math.PI * 0.18, Math.PI * 0.18) + '" fill="none" stroke="#dff6ff" stroke-opacity=".35" stroke-width="2"/><path d="' + _afArc(cx, cy, R, Math.PI * 0.18 - 0.36 * Math.PI * Math.max(0.002, ah), Math.PI * 0.18) + '" fill="none" stroke="#c58bff" stroke-width="3"/>' +
+    '<text x="' + (cx + R + 22).toFixed(0) + '" y="' + (cy + 6) + '" fill="#fff" font-size="30">' + alt + '</text><text x="' + (cx + R + 22).toFixed(0) + '" y="' + (cy + 26) + '" fill="#a9c7dd" font-size="13">m up</text>' +
+    '<circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#fff"/>' + [0, 1, 2, 3].map((k2) => '<path d="' + _afArc(cx, cy, 18, k2 * Math.PI / 2 + 0.3, k2 * Math.PI / 2 + 1.27) + '" fill="none" stroke="#fff" stroke-width="1.6"/>').join('') +
+    (heat > 0.02 ? '<path d="' + _afArc(cx, cy, 26, Math.PI * 0.6, Math.PI * 0.6 + Math.PI * 0.8 * heat) + '" fill="none" stroke="#ffb35c" stroke-width="2"/>' : '') + lock + hx +
+    '<text x="' + cx + '" y="' + (cy + R * 0.62 + 34).toFixed(0) + '" fill="#a9c7dd" font-size="13" text-anchor="middle">' + (AF.shOn ? 'FORCE FIELD ' + Math.round(ffp * 100) + '%' : 'FORCE FIELD DOWN · ' + Math.ceil(AF.regenT) + ' S') + '</text>' +
+    '<text x="40" y="' + (H - 40) + '" fill="#dff6ff" font-size="15">SUIT · ' + mode + '</text></g>';
 };
 
 /* ---------- the turret ---------- */
@@ -208,11 +341,17 @@ AF.aim = function (dt) {
 const AF_R = { boat: 6, cg: 4, guard: 1.2, ped: 0.9, zom: 0.9, car: 2.4, pcar: 2.5 }, AF_DY = { guard: 1.4, ped: 1.2, zom: 1.2, car: 1.4, pcar: 1.4 };
 let _afBoltGeo = null, _afBoltMat = null, _afCoreMat = null;
 AF.fire = function () {
-  if (AF.hh > 0.3) return;   /* the turret lives on The Anomaly's shell: folded away in hypercar form */
+  if (AF.hh > 0.3 || AF.bh > 0.3 || (AF.ss > 0.05 && AF.ss < 0.9)) return;
+  if (AF.ss >= 0.9) { AF.fireArm(); return; }   /* the turret lives on The Anomaly's shell: folded away in hypercar form */
   if (AF.rel > 0 || !AF.grp || !AF.grp.userData.parts || !AF.grp.userData.parts.gun) return; AF.rel = AFC.RATE;
   const g = AF.grp.userData.parts.gun.userData.inner; AF.grp.updateMatrixWorld(true); AF.side = -AF.side;
   const m = g.localToWorld(_afV.set(AF.side * 0.09, 1.99, 2.86)).clone(), f = g.localToWorld(_afW.set(AF.side * 0.09, 1.99, 3.86)).sub(m).normalize();
   if (AF.lock) { const T = AF.lock, d = Math.hypot(T.x - m.x, (T.y || 1) - m.y, T.z - m.z), tof = d / AFC.BOLT_V; f.set(T.x + (T.vx || 0) * tof - m.x, (T.y || 1) - m.y, T.z + (T.vz || 0) * tof - m.z).normalize(); }
+  AF.shoot(m, f);
+  if (typeof Guards !== 'undefined') for (const gd of Guards.list) if (gd.mode !== 'down' && gd.mode !== 'alert' && Math.hypot(gd.x - car.x, gd.z - car.z) < 220) { Guards.raise(gd, { x: car.x, z: car.z }); break; }
+};
+/* the suit's arm blaster: the arm comes up to shoot; bolts go where you look (first person: the middle of the view), or at a locked target */
+AF.shoot = function (m, f) {
   if (!_afBoltGeo) { _afBoltGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1); _afBoltGeo.rotateX(Math.PI / 2);
     _afBoltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.35, 1.0), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
     _afCoreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.92, 1), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }); }
@@ -220,7 +359,13 @@ AF.fire = function () {
   const B = { x: m.x, y: m.y, z: m.z, vx: f.x * AFC.BOLT_V + car.vx, vy: f.y * AFC.BOLT_V + (car.vy || 0), vz: f.z * AFC.BOLT_V + car.vz, t: 0, mesh: glow }; AF.bolts.push(B); AF.placeBolt(B);
   emit(Part.fire, m.x, m.y, m.z, f.x * 6 + car.vx, f.y * 6, f.z * 6 + car.vz, 0.07, 0.7, 2, 0.8, 0.5, 1, 1, 0);
   if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.tone(t, 1250, 0.09, 'sawtooth', 0.05, 5000, 0.002, Snd.sfx); Snd.tone(t, 420, 0.14, 'square', 0.035, 2200, 0.002, Snd.sfx); }
-  if (typeof Guards !== 'undefined') for (const gd of Guards.list) if (gd.mode !== 'down' && gd.mode !== 'alert' && Math.hypot(gd.x - car.x, gd.z - car.z) < 220) { Guards.raise(gd, { x: car.x, z: car.z }); break; }
+};
+AF.fireArm = function () {
+  const P = AF.grp && AF.grp.userData.parts, E0 = P && P.suE0; if (AF.rel > 0 || !E0) return; AF.rel = AFC.RATE * 1.2; AF.armT = App.time + 0.8; AF.heat = Math.min(1.2, AF.heat + 0.06); AF.side = -AF.side;
+  AF.grp.updateMatrixWorld(true); const m = E0.userData.inner.localToWorld(_afV.set(0.85 * (0.37 + AF.side * 0.045), 0.81 + 0.85 * 0.6, 0.85 * 0.1)).clone(), f = new THREE.Vector3();
+  if (AF.lock) { const T = AF.lock, d = Math.hypot(T.x - m.x, (T.y || 1) - m.y, T.z - m.z), tof = d / AFC.BOLT_V; f.set(T.x + (T.vx || 0) * tof - m.x, (T.y || 1) - m.y, T.z + (T.vz || 0) * tof - m.z).normalize(); }
+  else if (Cam.view === 0) camera.getWorldDirection(f); else { const yw = car.yaw + Cam.lookYaw, pt = AF.fp * 0.5 + Cam.lookPitch * 0.4; f.set(Math.sin(yw) * Math.cos(pt), Math.sin(pt), Math.cos(yw) * Math.cos(pt)); }
+  AF.shoot(m, f);
 };
 AF.placeBolt = function (B) { B.mesh.position.set(B.x, B.y, B.z); B.mesh.lookAt(B.x + B.vx, B.y + B.vy, B.z + B.vz); };
 AF.stepBolts = function (dt) {
@@ -443,6 +588,12 @@ AF.shieldLook = function (dt) {
   U.uA.value = (0.85 + (1 - f) * 0.2) * (f < 0.3 && Math.random() < 0.25 ? 0.35 : 1) * (0.5 + 0.5 * gr); U.uFlash.value = AF.flash; U.uT.value = App.time;
   const hs = AF.hh * AF.hh * (3 - 2 * AF.hh);   /* the hypercar: the bubble pulls in tight round the car body */
   m.position.set(0, lerp(1.55 + e * 0.1, 0.76, hs), lerp(0.15, -0.08, hs)); m.scale.set(lerp(lerp(2.95, 4.2, e), 1.5, hs) * gr, lerp(lerp(2.45, 1.7, e), 0.95, hs) * gr, lerp(3.75, 2.9, hs) * gr); void dt;
+  /* the boat: wrapped tight round the hull; the suit: a slim capsule round the figure, leaning and banking with it */
+  const hb = AF.bh * AF.bh * (3 - 2 * AF.bh), hu = AF.ss * AF.ss * (3 - 2 * AF.ss);
+  if (hb > 0) { m.position.set(0, lerp(m.position.y, 0.42, hb), lerp(m.position.z, 0.15, hb)); m.scale.set(lerp(m.scale.x, 1.3 * gr, hb), lerp(m.scale.y, 0.95 * gr, hb), lerp(m.scale.z, 3.45 * gr, hb)); }
+  const ln = AF.su ? clamp(AF.spd / 55, 0, 1) * 1.15 * clamp((AF.ss - 0.85) / 0.15, 0, 1) : 0, py = 0.81 + 0.85 * 0.85;
+  m.rotation.set(ln * hu, 0, AF.su ? -(AF.bank || 0) * 0.7 * hu : 0);
+  if (hu > 0) { m.position.set(0, lerp(m.position.y, py - 0.31 * Math.cos(ln), hu), lerp(m.position.z, -0.31 * Math.sin(ln), hu)); m.scale.set(lerp(m.scale.x, 0.66 * gr, hu), lerp(m.scale.y, 1.34 * gr, hu), lerp(m.scale.z, 0.62 * gr, hu)); }
 };
 
 /* ---------- the HUD: a force field bar just above the car's health bar (only for this car), and the prompt ---------- */
@@ -455,8 +606,10 @@ AF.hud = function (on) {
 };
 AF.prompt = function (pr) {
   if (!AF.mine() || !AF.free()) return false; let h = null; const T = TouchIn.on;
-  if (AF.fly) h = AF.mode === 'down' ? '<em>JET</em> Setting down · X to keep flying' : AF.hintT > 0 ? '<em>JET</em> W thrust · S slow · A/D bank · Space climb · Z dive · Shift boost · B fires · X sets down' : '<em>JET</em> ' + Math.round(toUnit(AF.spd * 3.6)) + ' ' + unitName().toLowerCase() + ' · ' + Math.round(car.y - Math.max(terrainHeight(car.x, car.z), 0)) + ' m up · X sets down';
-  else if (AF.hintT > 0) h = AF.hy ? '<em>HYPERCAR</em> Space jumps · a tight force field wraps it · H changes back · X takes off' : '<em>ANOMALY</em> ' + (T ? '' : 'X takes off · H hypercar · ') + 'B or click fires the nose turret (drag the view to aim; it locks on)';
+  if (AF.su) h = AF.suDown ? '<em>SUIT</em> Setting down · J to keep flying' : AF.hintT > 0 ? '<em>SUIT</em> W thrust · A/D bank · Space up · Z down · let go to hover · Shift boost · B fires · C first person · J sets down' : null;
+  else if (AF.bt) h = AF.hintT > 0 ? '<em>BOAT</em> W throttle · S slow / reverse · A/D steer · Shift boost · up on its foils over 45 km/h · drive onto land (or N in the shallows) to change back · J suit' : null;
+  else if (AF.fly) h = AF.mode === 'down' ? '<em>JET</em> Setting down · X to keep flying' : AF.hintT > 0 ? '<em>JET</em> W thrust · S slow · A/D bank · Space climb · Z dive · Shift boost · B fires · X sets down' : '<em>JET</em> ' + Math.round(toUnit(AF.spd * 3.6)) + ' ' + unitName().toLowerCase() + ' · ' + Math.round(car.y - Math.max(terrainHeight(car.x, car.z), 0)) + ' m up · X sets down';
+  else if (AF.hintT > 0) h = AF.hy ? '<em>HYPERCAR</em> Space jumps · a tight force field wraps it · H changes back · X takes off' : '<em>ANOMALY</em> ' + (T ? '' : 'X jet · H hypercar · J super suit · into the sea for the boat · ') + 'B or click fires the nose turret';
   else if (!AF.shOn) h = '<em>FORCE FIELD</em> Shattered · rebuilding in ' + Math.ceil(AF.regenT) + ' s, or drive into your garage';
   if (!h) return false; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
 };

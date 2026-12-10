@@ -108,6 +108,52 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
     for (const o of [-1, 1]) put(R.L || gLt, TOR, x + o * s * 0.09, y, z, 0.26, 0.26, 0.26, BLU, 0, Math.PI / 2);
     put(R.L || gLt, CYL, x + s * 0.1, y, z, 0.21, 0.008, 0.21, BLU, 0, 0, Math.PI / 2);   /* the glowing face, turned to the road when it lies flat */
   });
+  /* ---------- the boat form: a hydrofoil speedboat ----------
+     A long, low racing hull with a sharp V bottom (in three pieces, so it can assemble: the bow slides forward, the stern back), a glass canopy, a violet
+     stripe and rub rails, twin jets, the halo ring standing up behind the cockpit as a roll hoop (its lower half inside the hull), and three foils: struts that
+     telescope down (longer the faster it goes, lifting the hull clear) with glowing blades that fold out flat at their feet. Sea level is the car's y. */
+  const vloft = (st) => {   /* stations [z, halfWidth, deckY, chineDrop, keelY] round a V-bottomed section */
+    const P2 = [], I2 = [], ring = (z, w, yd, yc, yk) => [[w, yd], [w * 0.97, (yd + yc) / 2], [w * 0.86, yc], [w * 0.45, (yc + yk) / 2 + 0.02], [0, yk], [-w * 0.45, (yc + yk) / 2 + 0.02], [-w * 0.86, yc], [-w * 0.97, (yd + yc) / 2], [-w, yd], [-w * 0.5, yd + 0.06], [0, yd + 0.08], [w * 0.5, yd + 0.06]].map(([x, y]) => [x, y, z]);
+    const rs = st.map(([z, w, yd, yc, yk]) => ring(z, w, yd, yd - yc, yk)), m = rs[0].length; for (const r of rs) for (const q of r) P2.push(...q);
+    for (let i = 0; i < rs.length - 1; i++) for (let k2 = 0; k2 < m; k2++) { const a2 = i * m + k2, b2 = i * m + (k2 + 1) % m, c2 = a2 + m, d2 = b2 + m; I2.push(a2, b2, c2, b2, d2, c2); }
+    for (const [ri, f] of [[0, 1], [rs.length - 1, -1]]) { const ci = P2.length / 3, r = rs[ri]; let cy = 0; for (const q of r) cy += q[1]; P2.push(0, cy / m, r[0][2]); for (let k2 = 0; k2 < m; k2++) { if (f > 0) I2.push(ci, ri * m + k2, ri * m + (k2 + 1) % m); else I2.push(ci, ri * m + (k2 + 1) % m, ri * m + k2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); g.setIndex(I2); g.computeVertexNormals(); return ni(g);
+  };
+  const BST = [[3.1, 0.02, 0.56, 0.54, 0.54], [2.85, 0.2, 0.58, 0.44, 0.3], [2.5, 0.48, 0.6, 0.32, 0.12], [1.8, 0.78, 0.62, 0.22, -0.05], [0.6, 0.9, 0.64, 0.2, -0.12], [-0.8, 0.92, 0.66, 0.24, -0.12], [-2.0, 0.9, 0.68, 0.3, -0.08], [-2.7, 0.85, 0.7, 0.36, 0.0]];
+  const BB = S.part('bhB', [0, 0.3, 1.6]); M.identity(); BB.P.geo(vloft(BST.slice(0, 5)), M, new THREE.Color(1, 1, 1), 0);
+  const BM = S.part('bhM', [0, 0.3, 0]); BM.P.geo(vloft([[0.75, 0.895, 0.64, 0.2, -0.12], [-0.8, 0.92, 0.66, 0.24, -0.12], [-1.1, 0.915, 0.665, 0.25, -0.115]]), M, new THREE.Color(1, 1, 1), 0);
+  const BS = S.part('bhS', [0, 0.3, -1.8]); BS.P.geo(vloft(BST.slice(5)), M, new THREE.Color(1, 1, 1), 0);
+  for (const s of [-1, 1]) { put(BS.D, CYL, s * 0.38, 0.35, -2.72, 0.2, 0.3, 0.2, DK, Math.PI / 2); put(BS.L || gLt, CYL, s * 0.38, 0.35, -2.88, 0.15, 0.02, 0.15, CY, Math.PI / 2); }
+  put(BS.D, BOX, 0, 0.62, -2.4, 1.3, 0.05, 0.4, DK);
+  const BT = S.part('bhT', [0, 0.45, 0]); for (const s of [-1, 1]) { put(BT.T, BOX, s * 0.87, 0.42, -0.1, 0.03, 0.06, 4.4, VIO, 0, s * 0.02); put(BT.D, BOX, s * 0.91, 0.62, -0.3, 0.04, 0.05, 3.6, DK); put(BT.L || gLt, BOX, s * 0.62, 0.66, 2.0, 0.3, 0.03, 0.05, [0.85, 0.95, 1], 0, s * -0.45); }
+  const BCn = S.part('bhC', [0, 0.72, 0.5]); put(BCn.G, SPH, 0, 0.72, 0.5, 0.55, 0.32, 1.1, GL); put(BCn.T, BOX, 0, 1.0, 0.45, 0.05, 0.02, 1.5, VIO);
+  const BH = S.part('bhP', [0, 1.6, -0.2]); put(BH.T, TOR, 0, 1.6, -0.2, 1.5, 1.5, 1.5, VIO); put(BH.P, TOR, 0, 1.6, -0.2, 1.4, 1.4, 3.0, PEARL); for (let q = 0; q < 6; q++) { const a = q / 6 * TAU; put(BH.D, BOX, Math.cos(a) * 1.46, 1.6 + Math.sin(a) * 1.46, -0.2, 0.14, 0.14, 0.2, DK, 0, 0, a); }
+  [[0.85, 1.5, 0.9], [-0.85, 1.5, 0.9], [0, -2.1, 1.4]].forEach(([x, z, w], i) => { const F = S.part('bfS' + i, [x, 0.1, z]); put(F.D, BOX, x, -0.4, z, 0.05, 1, 0.22, DK); put(F.T, BOX, x, -0.4, z + 0.12, 0.06, 1, 0.03, VIO);
+    const B2 = S.part('bfB' + i, [x, -0.9, z]); put(B2.P, BOX, x, -0.9, z, w, 0.045, 0.32, WH); put(B2.L || gLt, BOX, x, -0.9, z + 0.17, w, 0.03, 0.03, CY); put(B2.D, SPH, x, -0.9, z, 0.07, 0.07, 0.22, DK); });
+  /* ---------- the super suit form ----------
+     White and human-shaped, about 2.4 m: a smooth helmet with a glowing cyan visor band, a chest plate with a glowing violet core, a dark midriff, a tapered
+     waist ending in a point; shoulder plates, arms with gauntlets and hands; twin blaster barrels on the right forearm. No legs: five rings float under it, each
+     bigger than the one above, spinning, spreading apart the faster it flies. Everything hangs off one part ('su', pivot at its middle) so it can lean and bank. */
+  const K = 0.85, Y0 = 0.81, pv = (x, y, z) => [K * x, Y0 + K * y, K * z], putS = (gb, geo, x, y, z, sx, sy, sz, c, rx, ry, rz) => put(gb, geo, K * x, Y0 + K * y, K * z, K * sx, K * sy, K * sz, c, rx, ry, rz);
+  const SU = S.part('su', pv(0, 0.85, 0)), ST = S.part('suT', pv(0, 1.1, 0), 'su');
+  const TAPER = ni(new THREE.CylinderGeometry(1, 0.62, 1, seg)), TAP2 = ni(new THREE.CylinderGeometry(1, 0.8, 1, seg)), CONE2 = ni(new THREE.ConeGeometry(1, 1, seg));
+  putS(ST.P, SPH, 0, 1.33, 0, 0.33, 0.27, 0.2, WH); putS(ST.D, TAPER, 0, 1.12, 0, 0.26, 0.3, 0.16, DK); putS(ST.P, SPH, 0, 1.36, 0.05, 0.3, 0.22, 0.17, WH);
+  for (const s of [-1, 1]) { putS(ST.P, SPH, s * 0.11, 1.08, 0.08, 0.09, 0.1, 0.07, WH); putS(ST.T, BOX, s * 0.12, 1.12, 0.17, 0.015, 0.22, 0.02, VIO, 0, 0, s * 0.35); }
+  putS(ST.P, TAP2, 0, 0.95, 0, 0.18, 0.2, 0.14, WH); putS(ST.T, BOX, 0, 1.0, 0.145, 0.02, 0.3, 0.02, VIO); putS(ST.P, CONE2, 0, 0.74, 0, 0.18, 0.26, 0.13, WH, Math.PI);
+  putS(ST.L || gLt, SPH, 0, 1.3, 0.21, 0.07, 0.07, 0.03, [0.85, 0.5, 1]); putS(ST.T, TOR, 0, 1.3, 0.215, 0.1, 0.1, 0.1, VIO);
+  const SH = S.part('suH', pv(0, 1.52, 0), 'su'); putS(SH.D, CYL, 0, 1.52, 0, 0.07, 0.1, 0.07, DK); putS(SH.P, SPH, 0, 1.68, 0, 0.155, 0.19, 0.17, WH); putS(SH.D, SPH, 0, 1.69, 0.1, 0.12, 0.045, 0.09, DK);
+  { const vz = new THREE.TorusGeometry(0.155 * K, 0.026 * K, 10, 40, Math.PI * 0.8); vz.rotateX(Math.PI / 2); vz.rotateY(-Math.PI * 0.1); vz.scale(1.02, 1, 1.06); vz.translate(0, Y0 + K * 1.69, 0); M.identity(); (SH.L || gLt).geo(ni(vz), M, new THREE.Color(CY[0], CY[1], CY[2]), 0); }
+  putS(SH.T, BOX, 0, 1.82, 0.02, 0.02, 0.06, 0.26, VIO);
+  for (const s of [1, -1]) { const i = s > 0 ? 0 : 1, A2 = S.part('suA' + i, pv(s * 0.37, 1.42, 0), 'su'), E2 = S.part('suE' + i, pv(s * 0.37, 1.04, 0), 'suA' + i);
+    putS(A2.P, SPH, s * 0.37, 1.45, 0, 0.13, 0.1, 0.13, WH); putS(A2.T, BOX, s * 0.43, 1.5, 0, 0.12, 0.015, 0.2, VIO); putS(A2.P, CYL, s * 0.37, 1.22, 0, 0.075, 0.32, 0.075, WH);
+    putS(E2.D, SPH, s * 0.37, 1.04, 0, 0.07, 0.07, 0.07, DK); putS(E2.P, CYL, s * 0.37, 0.87, 0, 0.085, 0.3, 0.085, WH); putS(E2.P, SPH, s * 0.37, 0.68, 0, 0.065, 0.08, 0.055, WH);
+    putS(E2.P, BOX, s * 0.37, 0.58, 0.01, 0.09, 0.12, 0.04, WH); putS(E2.D, BOX, s * 0.32, 0.61, 0.03, 0.025, 0.08, 0.025, DK, 0, 0, s * 0.5); putS(E2.T, BOX, s * 0.455, 0.87, 0, 0.01, 0.24, 0.03, VIO);
+    if (s > 0) for (const o of [-1, 1]) { putS(E2.D, CYL, 0.37 + o * 0.045, 0.84, 0.1, 0.025, 0.42, 0.025, DK); putS(E2.L || gLt, SPH, 0.37 + o * 0.045, 0.62, 0.1, 0.03, 0.03, 0.03, CY); } }
+  const SUR = [0.13, 0.17, 0.22, 0.28, 0.35];
+  SUR.forEach((r, i) => { const RG = S.part('suR' + i, pv(0, 0.4 - i * 0.2, 0), 'su'), y = Y0 + K * (0.4 - i * 0.2);
+    const t1 = new THREE.TorusGeometry(K * r, K * (0.03 + i * 0.006), 12, 48); t1.rotateX(Math.PI / 2); t1.translate(0, y, 0); M.identity(); RG.P.geo(ni(t1), M, new THREE.Color(1, 1, 1), 0);
+    const t2 = new THREE.TorusGeometry(K * r * 0.86, K * 0.012, 8, 48); t2.rotateX(Math.PI / 2); t2.translate(0, y, 0); (RG.L || gLt).geo(ni(t2), M, new THREE.Color(CY[0], CY[1], CY[2]), 0);
+    for (let q = 0; q < 3; q++) { const a = q / 3 * TAU; put(RG.T, BOX, Math.cos(a) * K * r, y, Math.sin(a) * K * r, K * 0.03, K * (0.05 + i * 0.01), K * 0.05, VIO); } });
   /* the transformation, The Anomaly to the hypercar, as a function of one number (AF.hh, 0 to 1 over about 2.4 s; H back plays it in reverse):
        0.00-0.12  it powers up: lifts a little, the halo spins faster
        0.03-0.30  the turret sinks in, the mandibles swing in and retract, the spine fin folds flat
@@ -125,16 +171,18 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   return function (grp, sus, cs, dt) {
     const P = grp.userData.parts; if (!P) return; const U = grp.userData, t = (U.t = (U.t || 0) + (dt || 0)), v = cs === car ? Math.abs(car.speed) : (U.v || 0);
     const A = cs === car && typeof AF !== 'undefined' ? AF : null, k = A ? A.k : 0, e = k * k * (3 - 2 * k);   /* flight: the wings slide out and the halo lies down flat */
-    const hh = A ? A.hh : 0;
-    /* the shell: powers up (lifts), then sinks and flattens into the forming body, and is gone once the body covers it */
-    const lift = sg(0, 0.1, hh) * (1 - sg(0.2, 0.45, hh)) * 0.28, sink = eio(sg(0.14, 0.5, hh));
-    P.hull.position.y = lerp(1.3 + Math.sin(t * 2.2) * 0.07 * (1 - e) * (1 - sg(0, 0.1, hh)), 0.74, sink) + lift; P.hull.rotation.z = Math.sin(t * 1.3) * 0.015 * (1 - e) * (1 - sink);
-    sc(P.hull, lerp(1, 0.7, sink), lerp(1, 0.36, sink), lerp(1, 0.92, sink)); vis(P.hull, hh < 0.66);
-    const tr = eio(sg(0.03, 0.2, hh)); if (P.tur) { P.tur.position.y = 1.86 - 0.3 * tr; sc(P.tur, 1 - 0.95 * tr); P.tur.rotation.y = A ? A.tY * (1 - tr) : 0; } if (P.gun) P.gun.rotation.x = A ? -A.tP * (1 - tr) : 0;
-    for (const s of [1, -1]) { const m = P[s > 0 ? 'md0' : 'md1'], f1 = eio(sg(0.05, 0.18, hh)), f2 = eio(sg(0.14, 0.28, hh)); if (m) { m.rotation.y = -s * 1.15 * f1; sc(m, 1 - 0.9 * f2); vis(m, f2 < 0.99); } }
-    if (P.fin) P.fin.rotation.x = -1.05 * eio(sg(0.08, 0.3, hh));
-    /* the halo: spins (faster as it powers up); breaks at 0.12 */
-    P.ring.rotation.z += (dt || 0) * (1.2 + v * 0.12 + 9 * sg(0, 0.12, hh)); P.ring.rotation.x = e * Math.PI / 2; P.ring.position.y = 1.6 + e * 0.36; vis(P.ring, hh < 0.12);
+    const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, mx = Math.max(hh, bh, ss);   /* one form changes at a time: hypercar, boat or suit */
+    /* the shell: powers up (lifts); for the hypercar and the boat it sinks and flattens into the body forming round it; for the suit it stands up on end
+       and shrinks into the chest */
+    const sk = Math.max(hh, bh), lift = sg(0, 0.1, mx) * (1 - sg(0.2, 0.45, mx)) * 0.28, sink = eio(sg(0.14, 0.5, sk)), up = eio(sg(0.1, 0.42, ss));
+    P.hull.position.y = lerp(lerp(1.3 + Math.sin(t * 2.2) * 0.07 * (1 - e) * (1 - sg(0, 0.1, mx)), bh > 0 ? 0.5 : 0.74, sink), 1.95, up) + lift; P.hull.position.z = lerp(0, 0.1, up);
+    P.hull.rotation.z = Math.sin(t * 1.3) * 0.015 * (1 - e) * (1 - sink) * (1 - up); P.hull.rotation.x = -up * Math.PI / 2;
+    sc(P.hull, lerp(lerp(1, 0.7, sink), 0.3, up), lerp(lerp(1, 0.36, sink), 0.3, up), lerp(lerp(1, 0.92, sink), 0.3, up)); vis(P.hull, sk < 0.66 && ss < 0.46);
+    const tr = eio(sg(0.03, 0.2, mx)); if (P.tur) { P.tur.position.y = 1.86 - 0.3 * tr; sc(P.tur, 1 - 0.95 * tr); P.tur.rotation.y = A ? A.tY * (1 - tr) : 0; } if (P.gun) P.gun.rotation.x = A ? -A.tP * (1 - tr) : 0;
+    for (const s of [1, -1]) { const m = P[s > 0 ? 'md0' : 'md1'], f1 = eio(sg(0.05, 0.18, mx)), f2 = eio(sg(0.14, 0.28, mx)); if (m) { m.rotation.y = -s * 1.15 * f1; sc(m, 1 - 0.9 * f2); vis(m, f2 < 0.99); } }
+    if (P.fin) P.fin.rotation.x = -1.05 * eio(sg(0.08, 0.3, mx));
+    /* the halo: spins (faster as it powers up); at 0.12 it breaks into the wheels, becomes the boat's roll hoop, or splits into the suit's rings */
+    P.ring.rotation.z += (dt || 0) * (1.2 + v * 0.12 + 9 * sg(0, 0.12, mx)); P.ring.rotation.x = e * Math.PI / 2; P.ring.position.y = 1.6 + e * 0.36; vis(P.ring, mx < 0.12);
     for (let q = 0; q < 4; q++) { const m = P['rs' + q]; if (!m) continue; const wi = RSW[q], a0 = 0.12 + q * 0.05, f = sg(a0, a0 + 0.3, hh), ff = eio(f), W = WP[wi], S0 = RS0[q];
       vis(m, hh >= 0.12 && f < 1); if (!m.visible) continue;
       m.position.set(lerp(S0[0], W[0], ff), lerp(S0[1] + lift, W[1], ff) + Math.sin(Math.PI * f) * 0.9, lerp(S0[2], W[2], ff));
@@ -154,6 +202,36 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
       R.rotation.x += (dt || 0) * (cs === car ? car.speed : 0) / 0.38 * (1 - 0.5 * tilt) + (dt || 0) * (tilt * 6 + (g > 0 && g < 1 ? 30 : 0)); }
     if (A && hh > 0.9 && dt) A.wheelGlow(grp, dt);
     for (const n of ['wL', 'wR']) { const w = P[n]; if (!w) continue; w.visible = e > 0.01; w.scale.set(Math.max(0.01, e), 1, Math.max(0.3, e)); }
+    /* ---------- the boat: the halo glides down into the roll hoop; the hull assembles (middle spreads, bow slides forward, stern back); stripes and canopy;
+       the foils telescope down and their blades fold out flat. Underway, the struts grow with A.blift, lifting the hull clear on the blades ---------- */
+    { const fH = eio(sg(0.12, 0.55, bh)); vis(P.bhP, bh >= 0.12); if (P.bhP && P.bhP.visible) { P.bhP.position.set(0, lerp(1.6 + lift, 0.66, fH), lerp(-0.2, -0.75, fH)); sc(P.bhP, lerp(1, 0.48, fH)); P.bhP.rotation.z = (1 - fH) * 7; }
+      const fM = sg(0.3, 0.6, bh); vis(P.bhM, fM > 0); sc(P.bhM, lerp(0.15, 1, bo(fM)), lerp(0.3, 1, eo(fM)), 1);
+      const fB = sg(0.4, 0.66, bh); vis(P.bhB, fB > 0); if (P.bhB) { P.bhB.position.z = 1.6 - 1.8 * (1 - bo(fB)); sc(P.bhB, lerp(0.3, 1, eo(fB)), lerp(0.4, 1, eo(fB)), 1); }
+      const fS = sg(0.44, 0.7, bh); vis(P.bhS, fS > 0); if (P.bhS) { P.bhS.position.z = -1.8 + 1.5 * (1 - bo(fS)); sc(P.bhS, lerp(0.3, 1, eo(fS)), lerp(0.4, 1, eo(fS)), 1); }
+      const fT2 = sg(0.6, 0.76, bh); vis(P.bhT, fT2 > 0); sc(P.bhT, lerp(0.8, 1, bo(fT2)), 1, lerp(0.2, 1, eo(fT2)));
+      const fC2 = sg(0.62, 0.82, bh); vis(P.bhC, fC2 > 0); if (P.bhC) { P.bhC.position.y = 0.72 - 0.45 * (1 - eo(fC2)); sc(P.bhC, lerp(0.5, 1, bo(fC2)), lerp(0.2, 1, eo(fC2)), lerp(0.6, 1, eo(fC2))); }
+      const L = 0.5 + (A ? A.blift || 0 : 0) * 0.95;
+      for (let i = 0; i < 3; i++) { const FS = P['bfS' + i], FB = P['bfB' + i]; if (!FS) continue; const a0 = 0.68 + i * 0.03, fs = eo(sg(a0, a0 + 0.14, bh)), fb = sg(a0 + 0.1, a0 + 0.24, bh);
+        vis(FS, fs > 0); FS.scale.set(1, Math.max(0.001, fs * L), 1); vis(FB, fb > 0); if (FB) { FB.position.y = 0.1 - fs * L; FB.rotation.z = (i === 1 ? -1 : 1) * (Math.PI / 2) * (1 - bo(fb)); sc(FB, lerp(0.3, 1, eo(Math.min(1, fb * 2)))); } } }
+    /* ---------- the suit: the shell stands up into the chest; the halo splits into five rings that drop and lie flat beneath it; the armour unfolds (torso,
+       head rising out, arms swinging down from straight up); then the visor and core light and it floats. Flying, it leans flat into the dive, arms reaching
+       forward, and banks; the rings spread apart the faster it goes ---------- */
+    { const SUp = P.su; vis(SUp, ss > 0.1);
+      if (SUp && SUp.visible) {
+        const spd = A ? A.spd || 0 : 0, sv = A && A.su ? clamp(spd / 55, 0, 1) : 0, done = sg(0.85, 1, ss), lean = sv * 1.15 * done, aim = A ? A.armUp || 0 : 0;
+        SUp.rotation.set(lean, 0, A && A.su ? -(A.bank || 0) * 0.7 * done : 0); SUp.position.y = 0.81 + 0.85 * 0.85 + Math.sin(t * 1.8) * 0.04 * done * (1 - sv);
+        const fT3 = sg(0.38, 0.65, ss); vis(P.suT, fT3 > 0); sc(P.suT, lerp(0.2, 1, bo(fT3)), lerp(0.3, 1, eo(fT3)), lerp(0.4, 1, eo(fT3)));
+        const fHd = sg(0.55, 0.75, ss); vis(P.suH, fHd > 0); if (P.suH) { P.suH.position.y = 0.81 + 0.85 * 1.52 - 0.3 * (1 - eo(fHd)); sc(P.suH, lerp(0.3, 1, bo(fHd))); P.suH.rotation.x = -lean * 0.75; }
+        for (let i = 0; i < 2; i++) { const sA = P['suA' + i], sE = P['suE' + i]; if (!sA) continue; const s = i === 0 ? 1 : -1, fa = sg(0.5 + i * 0.04, 0.78 + i * 0.04, ss), au = i === 0 ? aim : 0;
+          vis(sA, fa > 0); sc(sA, lerp(0.3, 1, eo(Math.min(1, fa * 2)))); const hang = s * (0.14 - 0.08 * sv) + Math.sin(t * 1.5 + s) * 0.04 * (1 - sv);
+          sA.rotation.set(lerp(sv * 1.3 * done, -1.45 + lean * 0.9, au), 0, lerp(hang, 0, au) + s * 2.8 * (1 - bo(fa)));
+          if (sE) sE.rotation.x = lerp(-0.35 * (1 - sv) - 0.1, 0, au) - 1.6 * (1 - eo(sg(0.62, 0.84, ss))); }
+        let ry = 0.52; for (let i = 0; i < 5; i++) { const R2 = P['suR' + i]; if (!R2) continue; const gap = 0.1 + sv * 0.42 + i * sv * 0.06; ry -= gap + SUR[i] * 0.25;
+          const g = sg(0.15 + i * 0.05, 0.5 + i * 0.05, ss), ge = eo(g), r0 = 1.5 / (0.85 * SUR[i]);
+          vis(R2, g > 0); const yT = 0.81 + 0.85 * ry + Math.sin(t * 2 + i * 0.7) * 0.02 * done, zT = Math.sin(t * 1.3 + i) * 0.012 * (1 - sv);
+          R2.position.set(0, lerp(1.6 + lift - 0.1 * i, yT, ge), lerp(-0.2, zT, ge)); R2.rotation.set(-Math.PI / 2 * (1 - eio(g)) + Math.sin(t + i) * 0.04 * done, (R2.rotation.y + (dt || 0) * (0.6 + i * 0.25) * (i % 2 ? -1 : 1) * done) % TAU, 0);
+          sc(R2, lerp(r0, 1, ge)); }
+        if (A && done > 0.9 && dt) A.suitGlow(grp, dt, ry); } }
     if (A) A.attach(grp);
   };
 }
