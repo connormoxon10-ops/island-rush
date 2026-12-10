@@ -506,6 +506,7 @@ function onKey(code) {
   if (Para.key(code)) return;   /* skydiving, the drop zone (08_para.js) */
   if (Surf.key(code)) return;
   if (Tank.key(code)) return;
+  if (Heli.key(code)) return;
   if (Guards.key(code)) return;
   if (Dunes.key(code)) return;
   if (Gorge.key(code)) return;
