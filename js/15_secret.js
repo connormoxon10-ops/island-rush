@@ -159,6 +159,14 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
       put(MK.D, SPH, hx, 1.6, 0.32, 0.2, 0.2, 0.2, DK); put(MK.P, BOX, hx, 0.95, 0.14, 0.24, 1.35, 0.3, WH, -0.3); put(MK.D, CYL, hx, 1.2, 0.42, 0.05, 0.9, 0.05, [0.55, 0.58, 0.64], -0.1);
       put(MA.D, SPH, hx, 0.3, -0.06, 0.14, 0.14, 0.14, DK); for (const a of [-0.45, 0, 0.45]) put(MA.P, BOX, hx + Math.sin(a) * 0.3, 0.18, -0.06 + Math.cos(a) * 0.3 + 0.05, 0.14, 0.12, 0.6, WH, 0, a); put(MA.P, BOX, hx, 0.18, -0.31, 0.14, 0.12, 0.35, WH);
       put(MA.L || gLt, BOX, hx, 0.13, 0.2, 0.3, 0.02, 0.3, CY); } }
+  /* ---------- the hover-bike form ----------
+     The shell narrows into a slim one-seater body; the halo splits into two rings that stand at the front and back as hollow glowing wheels, spinning inside;
+     a seat, handlebars and foot pegs; a pale glow on the ground under each ring. It leans into turns (A.hbLean). */
+  { for (let i = 0; i < 2; i++) { const RB = S.part('hbR' + i, [0, 1.6, -0.2]); put(RB.T, TOR, 0, 1.6, -0.2, 1.5, 1.5, 1.5, VIO); put(RB.P, TOR, 0, 1.6, -0.2, 1.45, 1.45, 2.2, PEARL); put(RB.L || gLt, TOR, 0, 1.6, -0.2, 1.25, 1.25, 0.6, CY);
+      const SPk = S.part('hbS' + i, [0, 1.6, -0.2], 'hbR' + i); for (let k = 0; k < 4; k++) put(SPk.T, BOX, 0, 1.6, -0.2, 0.07, 2.5, 0.12, VIO, 0, 0, k * Math.PI / 4); put(SPk.D, SPH, 0, 1.6, -0.2, 0.2, 0.2, 0.2, DK); }
+    const HB = S.part('hbB', [0, 0.9, 0]); put(HB.D, SPH, 0, 1.08, -0.5, 0.2, 0.08, 0.5, DK); put(HB.D, BOX, 0, 1.12, 0.62, 0.7, 0.05, 0.05, DK); for (const s of [-1, 1]) { put(HB.T, BOX, s * 0.36, 1.12, 0.62, 0.08, 0.07, 0.07, VIO); put(HB.D, BOX, s * 0.3, 0.55, -0.1, 0.22, 0.04, 0.1, DK); }
+    put(HB.D, BOX, 0, 0.72, 1.05, 0.08, 0.08, 0.6, DK); put(HB.D, BOX, 0, 0.72, -1.05, 0.08, 0.08, 0.6, DK);
+    const HG = S.part('hbG', [0, 0.02, 0]); for (const z of [1.25, -1.25]) put(HG.L || gLt, CYL, 0, 0.03, z, 0.62, 0.01, 0.62, [0.35, 0.8, 1.0]); }
   /* ---------- the super suit form ----------
      White and human-shaped, about 2.4 m: a smooth helmet with a glowing cyan visor band, a chest plate with a glowing violet core, a dark midriff, a tapered
      waist ending in a point; shoulder plates, arms with gauntlets and hands; twin blaster barrels on the right forearm. No legs: five rings float under it, each
@@ -200,13 +208,14 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   return function (grp, sus, cs, dt) {
     const P = grp.userData.parts; if (!P) return; const U = grp.userData, t = (U.t = (U.t || 0) + (dt || 0)), v = cs === car ? Math.abs(car.speed) : (U.v || 0);
     const A = cs === car && typeof AF !== 'undefined' ? AF : null, k = A ? A.k : 0, e = k * k * (3 - 2 * k);   /* flight: the wings slide out and the halo lies down flat */
-    const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, sbh = A ? A.sbh || 0 : 0, mkh = A ? A.mkh || 0 : 0, mx = Math.max(hh, bh, ss, sbh, mkh);   /* one form changes at a time: hypercar, boat or suit */
+    const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, sbh = A ? A.sbh || 0 : 0, mkh = A ? A.mkh || 0 : 0, hbh = A ? A.hbh || 0 : 0, mx = Math.max(hh, bh, ss, sbh, mkh, hbh);   /* one form changes at a time: hypercar, boat or suit */
     /* the shell: powers up (lifts); for the hypercar and the boat it sinks and flattens into the body forming round it; for the suit it stands up on end
        and shrinks into the chest */
     const sk = Math.max(hh, bh, sbh), lift = sg(0, 0.1, mx) * (1 - sg(0.2, 0.45, mx)) * 0.28, sink = eio(sg(0.14, 0.5, sk)), up = eio(sg(0.1, 0.42, ss));
     P.hull.position.y = lerp(lerp(1.3 + Math.sin(t * 2.2) * 0.07 * (1 - e) * (1 - sg(0, 0.1, mx)), bh > 0 || sbh > 0 ? 0.5 : 0.74, sink), 1.95, up) + lift; P.hull.position.z = lerp(0, 0.1, up);
     P.hull.rotation.z = Math.sin(t * 1.3) * 0.015 * (1 - e) * (1 - sink) * (1 - up); P.hull.rotation.x = -up * Math.PI / 2;
     sc(P.hull, lerp(lerp(1, 0.7, sink), 0.3, up), lerp(lerp(1, 0.36, sink), 0.3, up), lerp(lerp(1, 0.92, sink), 0.3, up)); vis(P.hull, sk < 0.66 && ss < 0.46);
+    if (hbh > 0) { const nr = eio(sg(0.1, 0.55, hbh)); P.hull.position.y = lerp(1.3 + lift, 0.62, nr); P.hull.position.z = 0; sc(P.hull, lerp(1, 0.3, nr), lerp(1, 0.55, nr), lerp(1, 0.8, nr)); vis(P.hull, true); P.hull.rotation.z = 0; }
     if (mkh > 0) { const ru = eio(sg(0.08, 0.45, mkh)), wk = A && A.mk ? A.mkBob || 0 : 0; P.hull.position.y = lerp(1.3 + lift, 4.25, ru) + wk - (A ? A.stompK || 0 : 0) * 0.5; P.hull.position.z = lerp(0, 0.1, ru); sc(P.hull, lerp(1, 0.78, ru)); vis(P.hull, true); P.hull.rotation.z = 0; }
     const tr = eio(sg(0.03, 0.2, mx)); if (P.tur) { P.tur.position.y = 1.86 - 0.3 * tr; sc(P.tur, 1 - 0.95 * tr); P.tur.rotation.y = A ? A.tY * (1 - tr) : 0; } if (P.gun) P.gun.rotation.x = A ? -A.tP * (1 - tr) : 0;
     for (const s of [1, -1]) { const m = P[s > 0 ? 'md0' : 'md1'], f1 = eio(sg(0.05, 0.18, mx)), f2 = eio(sg(0.14, 0.28, mx)); if (m) { m.rotation.y = -s * 1.15 * f1; sc(m, 1 - 0.9 * f2); vis(m, f2 < 0.99); } }
@@ -280,6 +289,17 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
         vis(L, f > 0); sc(L, lerp(0.3, 1, eo(Math.min(1, f * 2)))); const th = Math.sin(p2) * 0.45 * v2 - 0.1 - sk2 * 0.35, kn = 0.35 + Math.max(0, Math.cos(p2)) * 0.6 * v2 + sk2 * 0.7;
         L.rotation.x = th - 2.2 * fo; L.position.y = 2.85 + bob - sk2 * 0.5; Kk.rotation.x = kn + 2.4 * fo; An.rotation.x = -0.25 - th * 0.5 - 0.6 * fo;
         const fg = sg(0.7 + i * 0.04, 0.9 + i * 0.04, mkh); vis(G2, fg > 0); if (G2) { sc(G2, bo(fg)); G2.position.y = 3.95 + bob - sk2 * 0.5; G2.rotation.x = A && A.mk ? -(A.tP || 0) * 0.5 : 0; } } }
+    /* ---------- the hover-bike: the shell narrows (above); the halo splits in two, each half flying to an end and standing up as a ring wheel; the seat and
+       bars pop out; the glow comes on. Then it leans into turns: every bike part swings round the ground under it ---------- */
+    if (P.hbR0) { const lean = A && A.hb ? A.hbLean || 0 : 0;
+      for (let i = 0; i < 2; i++) { const R3 = P['hbR' + i], S3 = P['hbS' + i], f = sg(0.12 + i * 0.06, 0.55 + i * 0.06, hbh), fe = eio(f), zT = i === 0 ? 1.25 : -1.25; vis(R3, hbh >= 0.12);
+        if (R3.visible) { R3.position.set(0, lerp(1.6 + lift, 0.62, fe) + Math.sin(Math.PI * f) * 0.6, lerp(-0.2, zT, fe)); R3.rotation.set(0, fe * Math.PI / 2, (1 - fe) * (i ? -4 : 4)); sc(R3, lerp(1, 0.4, eo(f))); }
+        if (S3) S3.rotation.z -= (dt || 0) * (cs === car ? car.speed : 0) / 0.6 * (hbh > 0.9 ? 1 : 0) + (dt || 0) * 2; }
+      const fB2 = sg(0.6, 0.8, hbh); vis(P.hbB, fB2 > 0); sc(P.hbB, bo(fB2)); vis(P.hbG, hbh > 0.9);
+      if (P.hbB) { const U = P.hbB.userData; if (!U.p0) U.p0 = P.hbB.position.clone(); P.hbB.position.copy(U.p0); P.hbB.rotation.set(0, 0, 0); }
+      if (hbh > 0) { P.hull.position.x = 0; P.hull.rotation.z = 0; }
+      if (hbh > 0.5 && lean) { const q = Secret.qL || (Secret.qL = new THREE.Quaternion()), ax = Secret.axZ || (Secret.axZ = new THREE.Vector3(0, 0, 1)); q.setFromAxisAngle(ax, lean);
+        for (const n of ['hull', 'hbR0', 'hbR1', 'hbB']) { const o = P[n]; if (!o || !o.visible) continue; const y = o.position.y, x = o.position.x; o.position.x = x * Math.cos(lean) - y * Math.sin(lean); o.position.y = x * Math.sin(lean) + y * Math.cos(lean); o.quaternion.premultiply(q); } } }
     if (A) A.attach(grp);
   };
 }
