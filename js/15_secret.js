@@ -3,10 +3,9 @@
    bubble for a cockpit, two long mandibles out front with lights at their tips, a swept spine fin and three glowing thrusters at the back.
    No wheels to be seen. Every number on it is double the best of any other car in the game, custom and prize cars included: power for its
    weight, grip, braking, off-road grip, downforce, top gearing, and a quarter of the least drag. Its stat bars run off the end.
-   It's hidden: in your garage (standing or driving in it, or with the garage open in the menu), type
-       Up  Up  Down  Down  5  5  6  6
-   and it unlocks, with a full-screen reveal and confetti. Saved; it's in your garage from then on. */
-const ANOM = { ID: 'anomaly', SEQ: ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'Digit5', 'Digit5', 'Digit6', 'Digit6'] };
+   It's hidden: open the menu, go to Settings, and at the bottom type 1865 into "Enter code" (or type 1 8 6 5 in your garage). It
+   unlocks with a full-screen reveal and confetti. Saved; it's in your garage from then on. */
+const ANOM = { ID: 'anomaly', CODE: '1865', SEQ: ['Digit1', 'Digit8', 'Digit6', 'Digit5'] };
 const Secret = { i: 0, el: null, conf: null };
 
 /* ---------- the car: every number doubled from the best of the rest ---------- */
@@ -55,7 +54,8 @@ CUSTOM_CARS.anomaly = anomalyRig;
 /* ---------- the code ---------- */
 Secret.where = () => (App.mode === 'play' && GAR.ok && GAR.inside) || (App.mode === 'pause' && App.tab === 'garage');
 Secret.feed = function (code) {
-  if (code === 'Numpad5') code = 'Digit5'; if (code === 'Numpad6') code = 'Digit6';
+  if (/^Numpad[0-9]$/.test(code)) code = 'Digit' + code.slice(6);
+  if (document.activeElement && document.activeElement.id === 'sCode') return;
   if (!Secret.where()) { Secret.i = 0; return; }
   if (code === ANOM.SEQ[Secret.i]) { Secret.i++; if (Snd.ok) Snd.beep(500 + Secret.i * 120, 0.05); if (Secret.i === ANOM.SEQ.length) { Secret.i = 0; Secret.unlock(); } }
   else Secret.i = code === ANOM.SEQ[0] ? 1 : 0;
@@ -64,6 +64,13 @@ Secret.unlock = function () {
   if (save.owned[ANOM.ID]) { UI.toast('The Anomaly is already yours', 'info'); return; }
   save.owned[ANOM.ID] = true; writeSave(); if (typeof GAR !== 'undefined') GAR.dirty = true; Secret.show();
 };
+/* the Settings menu's "Enter code" box */
+Secret.tryCode = function (txt) {
+  const c = String(txt || '').replace(/\s+/g, '');
+  if (c === ANOM.CODE) { Secret.unlock(); return true; }
+  if (Snd.ok) Snd.beep(220, 0.15); UI.toast(c ? 'That code doesn\'t do anything' : 'Type a code first', 'bad'); return false;
+};
+window.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'sCode' && e.key === 'Enter') { e.preventDefault(); Secret.tryCode(e.target.value); e.target.value = ''; } });
 /* ---------- the reveal: a full-screen card and confetti ---------- */
 Secret.show = function () {
   Secret.hide(); const d = CAR_BY_ID[ANOM.ID]; let img = ''; try { img = carThumb(d, 0); } catch (e) { img = ''; }
