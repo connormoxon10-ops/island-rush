@@ -1,5 +1,5 @@
-/* The Anomaly, the secret car: every number is double the best of the rest; it's hidden from the garage until the code (Up Up Down Down
-   5 5 6 6) is typed in your garage; typed anywhere else it does nothing; the reveal and confetti show; DRIVE IT puts you in it; it's
+/* The Anomaly, the secret car: every number is double the best of the rest; it's hidden until the code 1865 is entered (the Settings menu's "Enter code" box, or typed in your garage); typed out on the street it
+   does nothing; the reveal and confetti show; DRIVE IT puts you in it; it's
    saved; it goes fast. usage: node tests/secret.js ; env OUT=dir for pictures */
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const OUT = process.env.OUT || '';
@@ -12,7 +12,7 @@ const OUT = process.env.OUT || '';
   await page.goto('file://' + path.resolve(__dirname, '../dist/test.html'));
   await page.waitForFunction(() => window.__ready || window.__bootError, null, { timeout: 600000 });
   let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
-  const SEQ = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'Digit5', 'Digit5', 'Digit6', 'Digit6'];
+  const SEQ = ['Digit1', 'Digit8', 'Digit6', 'Digit5'];
   const st = await page.evaluate(() => { const g = window.__game, A = g.CAR_BY_ID.anomaly, oth = g.CARS.filter((d) => d.id !== 'anomaly');
     const mx = (f) => Math.max(...oth.map(f)); return { pw: A.t.Tmax / A.p.m / mx((d) => d.t.Tmax / d.p.m), mu: A.t.mu / mx((d) => d.t.mu), brk: A.t.brk / mx((d) => d.t.brk), spd: A.stats.spd / mx((d) => (d.stats ? d.stats.spd : 0)), hdl: A.stats.hdl / mx((d) => (d.stats ? d.stats.hdl : 0)), owned: !!g.save.owned.anomaly }; });
   console.log(JSON.stringify(st));
@@ -21,11 +21,16 @@ const OUT = process.env.OUT || '';
   const out = await page.evaluate((SEQ) => { const g = window.__game; g.App.start(); window.requestAnimationFrame = (f) => 0; window.__now = performance.now(); window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 33; g.frame(window.__now); } }; window.__run(5);
     for (const k of SEQ) { g.key(k, true); g.key(k, false); } window.__run(2); return { owned: !!g.save.owned.anomaly, shown: !!document.getElementById('secretUnlock') }; }, SEQ);
   ok(!out.owned && !out.shown, 'typed out on the street, the code does nothing');
-  const inG = await page.evaluate((SEQ) => { const g = window.__game, G = g.GAR; g.spawnAt(G.ox, G.oz - 12, Math.PI); window.__run(10); const inside = G.inside;
-    for (const k of SEQ) { g.key(k, true); window.__run(1); g.key(k, false); } window.__run(2); const el = document.getElementById('secretUnlock');
-    return { inside, owned: !!g.save.owned.anomaly, shown: !!el, text: el ? el.innerText.slice(0, 60) : '', conf: !!g.Secret.conf }; }, SEQ);
+  /* the Settings menu: an "Enter code" box at the bottom; a wrong code does nothing, 1865 unlocks it */
+  const inG = await page.evaluate(() => { const g = window.__game; g.UI.openMenu('settings'); const btn = document.querySelector('[data-act="code"]'), inp = document.getElementById('sCode');
+    const r = { btn: !!btn, inp: !!inp, last: false }; if (!btn || !inp) return r; const secs = [...document.querySelectorAll('.sect')]; r.last = secs.length && secs[secs.length - 1].textContent === 'Enter code';
+    inp.value = '1234'; btn.click(); r.wrong = !!g.save.owned.anomaly || !!document.getElementById('secretUnlock');
+    document.getElementById('sCode').value = '1865'; document.querySelector('[data-act="code"]').click(); const el = document.getElementById('secretUnlock');
+    r.owned = !!g.save.owned.anomaly; r.shown = !!el; r.text = el ? el.innerText.slice(0, 60) : ''; r.conf = !!g.Secret.conf; return r; });
   console.log(JSON.stringify(inG));
-  ok(inG.inside && inG.owned, 'typed in your garage, it unlocks (and is saved)');
+  ok(inG.btn && inG.inp && inG.last, 'Settings ends with an "Enter code" box and button');
+  ok(!inG.wrong, 'a wrong code does nothing');
+  ok(inG.owned, '1865 unlocks it (and it\'s saved)');
   ok(inG.shown && /SECRET UNLOCKED/.test(inG.text) && inG.conf, 'a full-screen reveal with confetti');
   if (OUT) { await page.evaluate(() => { const c = window.__game.Secret.conf; if (c) c.stop = true; }); await page.evaluate(() => { const c = document.querySelector('canvas[style*="9001"]'); }); await page.screenshot({ path: path.join(OUT, 'secret_unlock.jpg'), quality: 85 }); }
   const dr = await page.evaluate(() => { const g = window.__game; document.getElementById('secDrive').click(); window.__run(5); const cur = g.CUR.id, gone = !document.getElementById('secretUnlock');
