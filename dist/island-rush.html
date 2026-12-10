@@ -16295,7 +16295,8 @@ Heli.label = function () {
 /* ================= FORT BASTION'S TANK, AND THE ESCAPE BY BARGE =================
    The BULWARK MBT stands in the motor pool's tank yard. On foot, walk up and press F to climb in (the engine starting brings the guards). It
    drives like a very heavy, slow 4x4; its turret and gun are yours:
-     - drag the view (mouse or right stick) and the turret follows where you look; J and L turn it too
+     - drag the view (mouse or right stick) and the turret follows where you look; J and L turn it too, I and O raise and lower the gun;
+       it works wherever you drive the tank once it's yours
      - B (or a click) fires the main gun: a shell that flies on a real arc and bursts where it lands. Near a target the gun lays itself
        (a little aim assist), so you can hit patrol boats. Bursts knock guards down (nobody dies) and wreck boats and gun bunkers.
    The way off the island is the landing barge at the harbour quay: drive down the road from the gate, out across the apron and up its
@@ -16454,18 +16455,12 @@ Tank.collide = function (c, px, pz, R, P) {
 
 /* ---------- every frame ---------- */
 Tank.update = function (dt) {
+  /* the gun works wherever you drive your tank, not just near the base */
+  Tank.gun(dt); Tank.stepShells(dt);
   if (!Bastion.s) return; if (!Tank.built) { Tank.build(); if (!Tank.built) return; }
   Tank.t += dt; const B = Tank.barge;
   /* climbing in */
   const Y = Tank.yardPos(); Tank.near = Foot.on && Tank.yard && Tank.yard.visible && Math.hypot(Foot.x - Y.x, Foot.z - Y.z) < 5 && App.mode === 'play';
-  /* the gun: turret slews toward where you look; reload */
-  if (Tank.mine() && !Foot.on && !Fly.on) {
-    if (Cam.dragging) Tank.aimY = car.yaw + Cam.lookYaw;
-    if (Keys.KeyJ) Tank.aimY += dt * 1.0; if (Keys.KeyL) Tank.aimY -= dt * 1.0;
-    const want = angDiff(car.yaw, Tank.aimY); Tank.turY += clamp(angDiff(Tank.turY, want), -dt * 0.9, dt * 0.9);
-    Tank.gunP += (Tank.aimP - Tank.gunP) * Math.min(1, dt * 3); Tank.rel = Math.max(0, Tank.rel - dt);
-  }
-  Tank.stepShells(dt);
   /* the escape */
   if (Tank.mis === 'stolen' && Tank.mine() && !Foot.on) {
     const q = Tank.onBarge(car.x, car.z); if (q && q.al < TANK.BL / 2 - 2 && Math.abs(car.speed) < 1.5) { Tank.mis = 'aboard'; Tank.castT = 3; UI.banner('Hold on · the barge is casting off', 'ABOARD'); }
@@ -16486,6 +16481,17 @@ Tank.update = function (dt) {
   if (Tank.mis === 'home' && Tank.mine() && !Foot.on && GAR.ok && GAR.inside) Tank.deliver();
   if (Tank.mis !== 'idle' && Tank.mis !== 'done' && Tank.mine() && car.health <= 0) Tank.knocked();
   if (Tank.mis !== 'idle' && Tank.mis !== 'done' && !Tank.mine() && !Foot.on) Tank.giveBack();
+};
+/* the turret and the gun: drag the view and the turret follows where you look; J/L turn it, I/O raise and lower the gun; reload */
+Tank.gun = function (dt) {
+  if (!Tank.mine() || Foot.on || Fly.on) { Tank.was = false; return; }
+  if (!Tank.was) { Tank.was = true; Tank.aimY = car.yaw + Tank.turY; Tank.hintT = 12; }
+  if (Cam.dragging) Tank.aimY = car.yaw + Cam.lookYaw;
+  if (Keys.KeyJ) Tank.aimY += dt * 1.1; if (Keys.KeyL) Tank.aimY -= dt * 1.1;
+  if (Keys.KeyI) Tank.aimP = Math.min(0.35, Tank.aimP + dt * 0.35); if (Keys.KeyO) Tank.aimP = Math.max(-0.08, Tank.aimP - dt * 0.35);
+  const want = angDiff(car.yaw, Tank.aimY); Tank.turY += clamp(angDiff(Tank.turY, want), -dt * 1.1, dt * 1.1);
+  Tank.gunP += (Tank.aimP - Tank.gunP) * Math.min(1, dt * 3); Tank.rel = Math.max(0, Tank.rel - dt); Tank.hintT = Math.max(0, (Tank.hintT || 0) - dt);
+  if (Snd.ok && Math.abs(angDiff(Tank.turY, want)) > 0.02 && Math.random() < dt * 12) Snd.tone(Snd.ctx.currentTime, 140, 0.08, 'square', 0.015, 600, 0.01, Snd.sfx);   /* the traverse motor */
 };
 /* keep the tank on the moving deck */
 Tank.ride = function (B, v) {
@@ -16604,7 +16610,8 @@ Tank.key = function (code) {
 };
 Tank.prompt = function (pr) {
   let h = null;
-  if (Tank.near && Foot.on) h = (TouchIn.on ? '<em>TANK</em> ' : '<em>F</em> ') + 'Climb into the Bulwark MBT · the guards will hear it';
+  if (Tank.mine() && !Foot.on && (Tank.hintT || 0) > 0 && (Tank.mis === 'idle' || Tank.mis === 'done')) h = '<em>TANK</em> B or click fires the gun · J/L turn the turret · I/O raise or lower the gun · or drag the view to aim' + (Tank.rel > 0 ? ' · reloading' : '');
+  else if (Tank.near && Foot.on) h = (TouchIn.on ? '<em>TANK</em> ' : '<em>F</em> ') + 'Climb into the Bulwark MBT · the guards will hear it';
   else if (Tank.mis === 'stolen') h = '<em>TANK</em> Down to the harbour, up the barge\'s ramp and stop on the deck · B fires · J/L turret · health ' + Math.max(0, Math.round(car.health));
   else if (Tank.mis === 'home' && !Foot.on) h = '<em>TANK</em> Drive it home into your garage in ' + esc(GAR.town || 'town') + ' (the orange garage on the map) to register it · armour ' + Math.max(0, Math.round(car.health));
   else if (Tank.mis === 'sail' || Tank.mis === 'aboard') h = '<em>UNDER FIRE</em> B fires (the gun lays itself on a boat near your aim) · J/L or drag to turn the turret · armour ' + Math.max(0, Math.round(car.health)) + ' · boats left ' + Tank.boats.filter((b) => b.hp > 0).length;
