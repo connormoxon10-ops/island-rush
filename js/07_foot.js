@@ -177,15 +177,17 @@ Foot.step = function (dt) {
   }
   /* on the grappling hook's rope: a pendulum with a winch (07_grap.js) */
   if (Grap.on) { Grap.step(dt, I, frozen); Foot.sync(dt, F.speed); return; }
+  /* flying in the powered suit (08_suit.js) */
+  if (Suit.fly) { Suit.flyStep(dt, I, frozen); Foot.sync(dt, F.speed); P.jump = false; P.suitFly = 1; return; }
   /* walking */
   const s = Math.sin(F.yaw), c = Math.cos(F.yaw);
   let mx = s * I.f - c * I.r, mz = c * I.f + s * I.r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
-  const run = I.run && I.f > -0.2 && ml > 0.1 && !F.sneak, vmax = (run ? 5.6 * intRunK() : lerp(2.4, 1.35, F.ck || 0)) * (I.f < -0.3 && !I.r ? 0.6 : 1);
+  const run = I.run && I.f > -0.2 && ml > 0.1 && !F.sneak, vmax = (run ? 5.6 * intRunK() : lerp(2.4, 1.35, F.ck || 0)) * (I.f < -0.3 && !I.r ? 0.6 : 1) * Suit.vmaxK(run);
   /* velocity moves toward where you are steering at a steady rate (as in GDQuest's 3D platformer controller): quicker to brake and turn than to
      build speed, barely steerable in the air, and below a walking pace with nothing held you simply stop. A start, a stop or a cut takes a
      believable moment instead of snapping. The body faces where you are heading (Foot.sync) */
   { const tx = mx * vmax, tz = mz * vmax, dvx = tx - F.vx, dvz = tz - F.vz, dl = Math.hypot(dvx, dvz), up = Math.hypot(tx, tz) > Math.hypot(F.vx, F.vz) + 0.05 && tx * F.vx + tz * F.vz >= 0;
-    const acc = F.air ? 2.2 : up ? FOOT_ACC : FOOT_DEC, st = acc * dt;
+    const acc = (F.air ? 2.2 : up ? FOOT_ACC : FOOT_DEC) * (Suit.on ? 3.5 : 1), st = acc * dt;
     if (dl <= st) { F.vx = tx; F.vz = tz; } else { F.vx += dvx / dl * st; F.vz += dvz / dl * st; }
     if (!F.air && ml < 0.05 && Math.hypot(F.vx, F.vz) < 0.6) F.vx = F.vz = 0;
     F.mv = ml; if (ml > 0.2) F.dir = Math.atan2(mx, mz); }
@@ -199,18 +201,20 @@ Foot.step = function (dt) {
   /* vertical */
   groundAt(F.x, F.z, _fg); const gh = F.supp > _fg.h ? F.supp : _fg.h, onRoad = _fg.road;
   if (!F.air) {
-    if (I.jump && !frozen && !F.sneak && Vit.st >= VIT.jump) { Vit.st -= VIT.jump; F.vy = 4.7; F.air = true; Snd.foot(onRoad, 1.6, true); }
+    if (I.jump && !frozen && Suit.on) Suit.takeOff();
+    else if (I.jump && !frozen && !F.sneak && Vit.st >= VIT.jump) { Vit.st -= VIT.jump; F.vy = 4.7; F.air = true; Snd.foot(onRoad, 1.6, true); }
     else if (gh < F.y - 0.5) { F.air = true; F.vy = 0; }
     else { F.y += (gh - F.y) * Math.min(1, dt * 18); }
   }
   if (F.air) {
     F.vy -= 15 * dt; F.y += F.vy * dt;
     if (F.vy <= 0 && F.y <= gh && _fg.water) { const L = Para.shore(F.x, F.z); F.x = L.x; F.z = L.z; F.y = L.h; F.air = false; F.vy = F.vx = F.vz = 0; Snd.splash && Snd.splash(); UI.toast('Splash! You swim ashore', 'info'); }   /* a drop into the sea: you swim to the nearest shore */
-    else if (F.vy <= 0 && F.y <= gh) { F.y = gh; F.air = false; const imp = -F.vy; F.dip = Math.min(0.22, 0.04 + imp * 0.02); F.vy = 0; if (imp > 2.5) Snd.foot(onRoad, 1.5 + imp * 0.1, true); if (imp > 9) Vit.hurt((imp - 9) * 7, 'A bad fall'); }
+    else if (F.vy <= 0 && F.y <= gh) { F.y = gh; F.air = false; const imp = -F.vy; F.dip = Math.min(0.22, 0.04 + imp * 0.02); F.vy = 0; if (imp > 2.5) Snd.foot(onRoad, 1.5 + imp * 0.1, true); if (imp > 9 && !Suit.on) Vit.hurt((imp - 9) * 7, 'A bad fall'); }
   }
   F.dip *= Math.max(0, 1 - dt * 7);
   /* falling off something high: a base jump, with the parachute on your back (08_para.js) */
-  if (F.air && F.vy < -3 && F.y - gh > PARA.BASE && !frozen) { Para.fromFoot(); return; }
+  if (F.air && F.vy < -3 && F.y - gh > PARA.BASE && !frozen && !Suit.on) { Para.fromFoot(); return; }
+  if (Suit.on && F.air && I.jump && !frozen) Suit.takeOff();   /* in the air, Space lights the thrusters */
   F.speed = sp;
   /* knocked over by traffic */
   if (F.hitCool <= 0 && !Talk.on) for (const d of Dyn.list) {
@@ -232,7 +236,7 @@ Foot.sync = function (dt, sp) {
     else if (F.tp && Talk.on) F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 6);
     P.yaw = F.body; P.v += (sp - P.v) * Math.min(1, dt * 10);
     P.ph += TAU * P.v / pedCyc(P.v, P.app) * dt;
-    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.hook = Grap.on || Grap.fly ? Grap.armAim(P) : null; P.state = sp > 0.25 ? 'walk' : 'stand'; P.crouch = F.ck || 0; if (P.wave > 0) P.wave -= dt;
+    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.hook = Grap.on || Grap.fly ? Grap.armAim(P) : null; P.state = sp > 0.25 ? 'walk' : 'stand'; P.crouch = F.ck || 0; P.suitFly = 0; if (P.wave > 0) P.wave -= dt;
   } else { P.yaw = F.body; P.state = F.state; P.jump = false; P.crouch = 0; }
   if (P.state === 'stand' && !P.wave) P.phone = false;
 };

@@ -55,7 +55,7 @@ Bastion.shape = function (x, z, h) {
     if (u >= BS_HB.u0) h = lerp(h, BASTION.APRON, inA);
     else { const sea = (1 - sstep(0, 50, Math.max(BS_HB.v0 - v, v - BS_HB.v1))) * sstep(0, 8, BS_HB.u0 - u); h = lerp(h, Math.min(h, -7), sea); if (u > BS_HB.u0 - 4) h = Math.min(h, BASTION.APRON - (BS_HB.u0 - u) * 2.4); }
   }
-  return h;
+  return Suit.shape(u, v, h);   /* the TEMPEST vault's pit (08_suit.js) */
 };
 Bastion.on = function (x, z) { return Bastion.s && Bastion.edge(x - BASTION.X, z - BASTION.Z) < BASTION.R - 50; };
 Bastion.inside = function (x, z) { return Math.hypot(x - BASTION.X, z - BASTION.Z) < BASTION.FENCE; };
@@ -66,6 +66,7 @@ Bastion.ground = function (x, z, o) {
 /* concrete and tarmac: inside the fence's roads and pads, the road down, the apron */
 Bastion.paved = function (u, v) {
   if (u >= BS_HB.u0 && u <= BS_HB.u1 && v >= BS_HB.v0 && v <= BS_HB.v1) return true;
+  if (u >= SV.u0 - 1 && u <= SV.room[1] && v >= SV.v0 - 1 && v <= SV.v1 + 1) return true;   /* the vault's pit */
   if (u < -BASTION.FENCE + 12 && u > BS_HB.u1 - 4 && Math.abs(v) < 7) return true;
   const r = Math.hypot(u, v); if (r > BASTION.FENCE - 4) return false;
   if (Math.abs(v) < 7 || Math.abs(u - 20) < 6 || Math.abs(v + 60) < 6) return true;   /* the main roads */
@@ -111,6 +112,7 @@ Bastion.chunk = function (ch) {
 /* the solid layout: built once at planning, before any chunk */
 Bastion.layout = function () {
   const H = BASTION.H, L = BS_L, B = (u, v, w, d, h, yaw, y0) => Bastion.addBox(u, v, w, d, (y0 || H), (y0 || H) + h, yaw);
+  Suit.layout();
   B(L.hq[0], L.hq[1], L.hq[2], L.hq[3], L.hq[4]); B(L.mess[0], L.mess[1], L.mess[2], L.mess[3], L.mess[4]);
   for (const b of L.barracks) B(b[0], b[1], 34, 12, 5.2);
   /* the motor pool shed: back and side walls and the roof (open to the yard) */
@@ -130,6 +132,7 @@ Bastion.layout = function () {
   const oc = (u, v, w, d) => occ.push([u - w / 2 - 4, v - d / 2 - 4, u + w / 2 + 4, v + d / 2 + 4]);
   oc(L.hq[0], L.hq[1] + 8, L.hq[2], L.hq[3] + 30); oc(L.mess[0], L.mess[1], L.mess[2], L.mess[3]); oc(L.hangar[0], L.hangar[1] + 10, L.hangar[2] + 20, L.hangar[3] + 20); oc(L.shed[0], L.shed[1], L.shed[2], L.shed[3]); oc(L.tower[0], L.tower[1], 12, 12);
   for (const b of L.barracks) oc(b[0], b[1], 36, 14); for (const p of L.pads) oc(p[0], p[1], 30, 30); for (const f of L.fuel) oc(f[0], f[1], 16, 16); for (const b of L.bunkers) oc(b[0], b[1], 20, 18); for (const a of L.aa) oc(a[0], a[1], 12, 12);
+  oc(222, -120, 58, 26);   /* the TEMPEST vault (08_suit.js) */
   oc(L.yard[0], L.yard[1], L.yard[2], L.yard[3]); oc(L.parade[0], L.parade[1] - 6, L.parade[2], L.parade[3] + 16); for (const c of L.conts) oc(c[0], c[1], 13, 4); for (const t of L.tents) oc(t[0], t[1], 9, 6); for (const t of L.trucks) oc(t[0], t[1], 8, 8);
   const free = (u, v, w, d) => { if (Math.hypot(u, v) > F - 25 - Math.max(w, d) / 2) return false; if (Math.abs(v) < d / 2 + 12 || Math.abs(u - 20) < w / 2 + 12 || (Math.abs(v + 60) < d / 2 + 12 && u > -205 && u < 255)) return false;
     for (const o of occ) if (u + w / 2 > o[0] && u - w / 2 < o[2] && v + d / 2 > o[1] && v - d / 2 < o[3]) return false; return true; };
