@@ -243,7 +243,7 @@ function updatePeds(dt) {
     } else if (p.own) { Fight.pedUpdate(p, dt); }
     /* blocking: slide round vehicles instead of walking through them */
     if (p.state !== 'down' && p.state !== 'rise') {
-      if (dc2 < 36) {
+      if (dc2 < 36 && c.y < p.y + 1.8 && c.y + 1.6 > p.y) {   /* only a car at their height: one flying (or jumping) over them doesn't touch them */
         for (let k = 0; k < 3; k++) {
           const px = c.x + cs * CIRC[k][0], pz = c.z + cc * CIRC[k][0], ex = p.x - px, ez = p.z - pz, rr = CIRC[k][1] + 0.32, d2 = ex * ex + ez * ez;
           if (d2 < rr * rr) {

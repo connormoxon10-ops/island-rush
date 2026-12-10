@@ -102,7 +102,7 @@ Zom.step = function (z, dt) {
     else if (!Foot.on && !Fly.on && !Boat.on && !Para.on && Math.abs(car.speed) < 4) { car.health = Math.max(0, car.health - (z.kind === 'brute' ? 4 : 1.5)); Snd.crash(3 + (z.kind === 'brute' ? 4 : 0)); Cam.shake = Math.max(Cam.shake, 0.25); }
   }
   /* run down by your car: fast enough and they stay down */
-  if (!Foot.on && !Fly.on && !Boat.on) { const sp = Math.abs(car.speed); if (sp > 3.5) { const s = Math.sin(car.yaw), c = Math.cos(car.yaw); for (let k = 0; k < 3; k++) { const qx = car.x + s * CIRC[k][0], qz = car.z + c * CIRC[k][0], ex = z.x - qx, ez = z.z - qz, rr = CIRC[k][1] + 0.35; if (ex * ex + ez * ez < rr * rr) { Zom.hitBy(z, car.vx, car.vz, sp * 14); break; } } } }
+  if (!Foot.on && !Fly.on && !Boat.on && car.y < (z.gy || 0) + 1.9 && car.y + 1.6 > (z.gy || 0)) { const sp = Math.abs(car.speed); if (sp > 3.5) { const s = Math.sin(car.yaw), c = Math.cos(car.yaw); for (let k = 0; k < 3; k++) { const qx = car.x + s * CIRC[k][0], qz = car.z + c * CIRC[k][0], ex = z.x - qx, ez = z.z - qz, rr = CIRC[k][1] + 0.35; if (ex * ex + ez * ez < rr * rr) { Zom.hitBy(z, car.vx, car.vz, sp * 14); break; } } } }
 };
 Zom.hitBy = function (z, vx, vz, dmg) {
   z.hp -= dmg; Snd.crash(6 + Math.min(10, dmg / 30)); Cam.shake = Math.max(Cam.shake, 0.5);

@@ -69,7 +69,7 @@ function collideDyn(c) {
   const s = Math.sin(c.yaw), co = Math.cos(c.yaw);
   const all = Dyn.list.concat(Dyn.extra);
   for (let i = 0; i < all.length; i++) {
-    const d = all[i], dxm = d.x - c.x, dzm = d.z - c.z; if (dxm * dxm + dzm * dzm > 64 || d.kind === 'traffic') continue;   /* traffic is handled by Crash (07_racers.js) */
+    const d = all[i], dxm = d.x - c.x, dzm = d.z - c.z; if (dxm * dxm + dzm * dzm > 64 || d.kind === 'traffic' || (d.y != null && (c.y > d.y + 2.0 || c.y + 1.7 < d.y))) continue;   /* (no hitting a car you fly over) */   /* traffic is handled by Crash (07_racers.js) */
     const ds = Math.sin(d.yaw), dco = Math.cos(d.yaw);
     for (let k = 0; k < 3; k++) {
       const px = c.x + s * CIRC[k][0], pz = c.z + co * CIRC[k][0];
