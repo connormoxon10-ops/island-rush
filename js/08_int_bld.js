@@ -132,7 +132,7 @@ Bld.dress = function (ch, rec, gbP, R) {
 /* ---------- the door in reach ---------- */
 Bld.tick = function () {
   let best = null;
-  if (App.mode === 'play' && !Fly.on && !Boat.on && !Mi && !Talk.on && !GAR.edit && !Bust.on && !Tow.on && !Rally.on && !Derby.on && !Drag.on && !Surf.on && !Dunes.on && car.wrecked <= 0 && !devOn('free') && Fare.phase !== 'ride' && Heist.phase === 'idle' && (Foot.on || Math.abs(car.speed) < 2.5)) {
+  if (App.mode === 'play' && !Fly.on && !Boat.on && !Mi && !Talk.on && !GAR.edit && !Bust.on && !Tow.on && !Rally.on && !Derby.on && !Drag.on && !Surf.on && !Dunes.on && !Gorge.on && car.wrecked <= 0 && !devOn('free') && Fare.phase !== 'ride' && Heist.phase === 'idle' && (Foot.on || Math.abs(car.speed) < 2.5)) {
     const ccx = Math.floor(Pl.x / CHUNK), ccz = Math.floor(Pl.z / CHUNK), lim = Foot.on ? 2.2 : 7; let bd = lim * lim;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const ch = Chunks.get(ccx + dx, ccz + dz); if (!ch || !ch.doors) continue;

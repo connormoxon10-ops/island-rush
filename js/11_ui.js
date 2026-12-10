@@ -40,6 +40,7 @@ const DEV_PLACES = [
   ['wk', 'Workshop', () => (Wk.site ? [Wk.site.x, Wk.site.z + 14, Math.PI] : null)],
   ...HEIST_PRIZES.map((P, k) => ['gold' + k, heistName(k) + ' ramp', () => { const S = Heist.sites[k]; return S ? [S.sx + S.rx * 10, S.sz + S.rz * 10, S.yaw] : null; }]),
   ['dune', 'Dune Dash', () => { const S = Dunes.s; return S ? [S.ox, S.oz, Math.atan2(S.tx[S.start], S.tz[S.start])] : null; }],
+  ['gorge', 'Gorge Trail', () => { const S = Gorge.s; return S ? [S.ox, S.oz, Math.atan2(S.tx[S.start], S.tz[S.start])] : null; }],
   ['surf', 'Surf Club', () => { const B = Surf.beaches.find((b) => b.surf); return B && B.ox != null ? [B.ox - B.ix * 6, B.oz - B.iz * 6, Math.atan2(-B.ix, -B.iz)] : null; }]
 ];
 /* dev: straight into the nearest building of a kind (the specials, the terminal, the boathouse) */
@@ -199,6 +200,7 @@ UI.update = function (dt) {
   else if (Foot.on && Guards.prompt(pr)) { /* a takedown (08_basguard.js) */ }
   else if (!Fly.on && !Boat.on && Tank.prompt(pr)) { /* Fort Bastion's tank (08_bastank.js) */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Dunes.prompt(pr)) { /* Dune Dash */ }
+  else if (!Foot.on && !Fly.on && !Boat.on && Gorge.prompt(pr)) { /* Gorge Trail */ }
   else if (Fly.on) { Fly.prompt(pr); Fly.hud(dt); }
   else if (Boat.on) { Boat.prompt(pr); Boat.hud(dt); }
   else if (Foot.on) UI.footPrompt();
@@ -506,6 +508,7 @@ function onKey(code) {
   if (Tank.key(code)) return;
   if (Guards.key(code)) return;
   if (Dunes.key(code)) return;
+  if (Gorge.key(code)) return;
   if (Ruin.playKey(code)) return;
   if (Bridge.key(code)) return;
   if (Split.key(code)) return;   /* split-screen racing: R / Enter put a car back on the track (08_split.js) */   /* C skips the bridge cinematic */   /* E at a site you owe the city for */
