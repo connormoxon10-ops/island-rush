@@ -96,6 +96,7 @@ UI.devAct = function (id) {
   else if (id === 'tpair') { if (Air.s) { close(); devTeleport(Air.s.cx - 150, Air.s.cz + 60, Air.name); } }
   else if (id === 'tpdock') { if (Dock.s) { close(); Dock.toWorld(0, -22, _bsp); devTeleport(_bsp.x, _bsp.z, Dock.name); } }
   else if (id === 'unboats') { for (const k of BIDS) save.boat.own[k] = true; Boat.tags(); UI.toast('All boats unlocked', 'good'); }
+  else if (id === 'suit') { save.suit = true; writeSave(); if (Foot.on) Suit.wear(true); UI.toast('TEMPEST power suit unlocked · on foot, I puts it on · Space to fly', 'good'); }
   else if (id === 'unplanes') { for (const k in PSPEC) save.air.own[k] = true; Fly.tags(); UI.toast('All planes unlocked', 'good'); }
   else if (id.startsWith('pl:')) { const P = DEV_PLACES.find((q) => q[0] === id.slice(3)), p = P && P[2](); if (p) { close(); devPlace(p[0], p[1], p[2], P[1]); } }
   else if (id.startsWith('in:')) { close(); UI.devInside(id.slice(3)); }
@@ -197,6 +198,7 @@ UI.update = function (dt) {
   else if (!Fly.on && !Boat.on && Park.prompt(pr)) { /* the fun park's rides (08_park.js) */ }
   else if (!Fly.on && !Boat.on && Para.prompt(pr)) { /* skydiving (08_para.js) */ }
   else if (!Fly.on && !Boat.on && Surf.prompt(pr)) { /* Surf Club */ }
+  else if (Foot.on && Suit.prompt(pr)) { /* the TEMPEST suit (08_suit.js) */ }
   else if (Foot.on && Guards.prompt(pr)) { /* a takedown (08_basguard.js) */ }
   else if (!Fly.on && !Boat.on && Tank.prompt(pr)) { /* Fort Bastion's tank (08_bastank.js) */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Dunes.prompt(pr)) { /* Dune Dash */ }
@@ -346,7 +348,7 @@ UI.renderPane0 = function () {
     const grp = (...b) => '<div class="btnrow">' + b.join('') + '</div>';
     const sl = (id, k, mn, mx, st, v) => '<input id="' + id + '" type="range" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + v + '" data-slider="' + k + '">';
     h += '<div class="sect">Cheats</div>' + row('God mode', dseg('god', Dev.god)) + row('Infinite nitro', dseg('nit', Dev.nit)) +
-      row('Cash', grp(btn('cash1', '+$1k'), btn('cash10', '+$10k'), btn('cash100', '+$100k'))) + row('Garage', grp(btn('unlock', 'Unlock all cars'), btn('maxup', 'Max upgrades'), btn('repair', 'Repair'), btn('unplanes', 'Unlock planes'), btn('unboats', 'Unlock boats')));
+      row('Cash', grp(btn('cash1', '+$1k'), btn('cash10', '+$10k'), btn('cash100', '+$100k'))) + row('Garage', grp(btn('unlock', 'Unlock all cars'), btn('maxup', 'Max upgrades'), btn('repair', 'Repair'), btn('unplanes', 'Unlock planes'), btn('unboats', 'Unlock boats'), btn('suit', 'Power suit')));
     h += '<div class="sect">Vehicle &amp; time</div>' + row('Engine power', sl('dPow', 'dpower', 0.25, 4, 0.05, Dev.power), 'dpower') + row('Tyre grip', sl('dGrip', 'dgrip', 0.4, 2.5, 0.05, Dev.grip), 'dgrip') + row('Time scale', sl('dTs', 'dts', 0.1, 2, 0.05, Dev.ts), 'dts');
     h += '<div class="sect">World</div>' + row('Teleport: towns', grp(...towns.map((t, i) => btn('tp' + i, t.name)), btn('tpwp', 'Waypoint', !Waypoint.on))) + row('Teleport: places', grp(btn('tpair', 'Airport'), btn('tpdock', 'Marina'), ...DEV_PLACES.map((p) => btn('pl:' + p[0], p[1], !p[2]())))) + row('Go inside', grp(...[['bank', 'A bank'], ['reserve', 'Island Reserve'], ['apts', 'Apartments'], ['gym', 'Gym'], ['pool', 'Indoor pool'], ['resto', 'Restaurant'], ['clothes', 'Clothing'], ['dealer', 'Dealership'], ['kitlab', 'Car workshop'], ['jail', 'Jail'], ['terminal', 'Airport terminal'], ['boathouse', 'Boathouse']].map((q) => btn('in:' + q[0], q[1])), btn('bankjob', 'Bank job (nearest bank)'), btn('jail4', 'Do 4 hours'), btn('fit100', 'Fitness 100'))) + row('Teleport: beaches', grp(...Surf.beaches.map((b, i) => btn('bch' + i, b.name)))) + row('Teleport: trains', grp(...(Rail.trains || []).map((tr) => btn('hz:train' + tr.k, 'Behind the ' + tr.name)))) + row('Planets: orbit', grp(...WK.BODIES.map((B) => btn('wk:orbit:' + B.id, B.name)))) + row('Planets: surface', grp(...WK.BODIES.filter((B) => B !== WK.SUN && !B.crush && B !== WK.HOME).map((B) => btn('wk:land:' + B.id, B.name)))) + row('Time of day', grp(btn('tod6', 'Dawn'), btn('tod12', 'Noon'), btn('tod18.5', 'Dusk'), btn('tod23', 'Night'))) + row('Traffic', grp(btn('traf', 'Spawn 10 cars'))) + row('Lawsuit', grp(btn('lawsuit', 'Get sued now'))) + row('Mishaps', grp(btn('tow', 'Wreck car (tow truck)'), btn('cops', 'Call the police'))) + row('Wanted level', grp(btn('wl1', '1★'), btn('wl2', '2★'), btn('wl3', '3★'), btn('wl4', '4★'), btn('wl5', '5★'), btn('wl0', 'Clear'), btn('bustme', 'Get busted')));
     const HP = Heist.P(), HN = heistName(Heist.k);
@@ -505,6 +507,7 @@ function onKey(code) {
   if (Grap.key(code)) return;   /* the grappling hook (07_grap.js) */
   if (Para.key(code)) return;   /* skydiving, the drop zone (08_para.js) */
   if (Surf.key(code)) return;
+  if (Suit.key(code)) return;
   if (Tank.key(code)) return;
   if (Guards.key(code)) return;
   if (Dunes.key(code)) return;

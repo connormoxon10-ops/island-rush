@@ -11251,15 +11251,17 @@ Foot.step = function (dt) {
   }
   /* on the grappling hook's rope: a pendulum with a winch (07_grap.js) */
   if (Grap.on) { Grap.step(dt, I, frozen); Foot.sync(dt, F.speed); return; }
+  /* flying in the powered suit (08_suit.js) */
+  if (Suit.fly) { Suit.flyStep(dt, I, frozen); Foot.sync(dt, F.speed); P.jump = false; P.suitFly = 1; return; }
   /* walking */
   const s = Math.sin(F.yaw), c = Math.cos(F.yaw);
   let mx = s * I.f - c * I.r, mz = c * I.f + s * I.r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
-  const run = I.run && I.f > -0.2 && ml > 0.1 && !F.sneak, vmax = (run ? 5.6 * intRunK() : lerp(2.4, 1.35, F.ck || 0)) * (I.f < -0.3 && !I.r ? 0.6 : 1);
+  const run = I.run && I.f > -0.2 && ml > 0.1 && !F.sneak, vmax = (run ? 5.6 * intRunK() : lerp(2.4, 1.35, F.ck || 0)) * (I.f < -0.3 && !I.r ? 0.6 : 1) * Suit.vmaxK(run);
   /* velocity moves toward where you are steering at a steady rate (as in GDQuest's 3D platformer controller): quicker to brake and turn than to
      build speed, barely steerable in the air, and below a walking pace with nothing held you simply stop. A start, a stop or a cut takes a
      believable moment instead of snapping. The body faces where you are heading (Foot.sync) */
   { const tx = mx * vmax, tz = mz * vmax, dvx = tx - F.vx, dvz = tz - F.vz, dl = Math.hypot(dvx, dvz), up = Math.hypot(tx, tz) > Math.hypot(F.vx, F.vz) + 0.05 && tx * F.vx + tz * F.vz >= 0;
-    const acc = F.air ? 2.2 : up ? FOOT_ACC : FOOT_DEC, st = acc * dt;
+    const acc = (F.air ? 2.2 : up ? FOOT_ACC : FOOT_DEC) * (Suit.on ? 3.5 : 1), st = acc * dt;
     if (dl <= st) { F.vx = tx; F.vz = tz; } else { F.vx += dvx / dl * st; F.vz += dvz / dl * st; }
     if (!F.air && ml < 0.05 && Math.hypot(F.vx, F.vz) < 0.6) F.vx = F.vz = 0;
     F.mv = ml; if (ml > 0.2) F.dir = Math.atan2(mx, mz); }
@@ -11273,18 +11275,20 @@ Foot.step = function (dt) {
   /* vertical */
   groundAt(F.x, F.z, _fg); const gh = F.supp > _fg.h ? F.supp : _fg.h, onRoad = _fg.road;
   if (!F.air) {
-    if (I.jump && !frozen && !F.sneak && Vit.st >= VIT.jump) { Vit.st -= VIT.jump; F.vy = 4.7; F.air = true; Snd.foot(onRoad, 1.6, true); }
+    if (I.jump && !frozen && Suit.on) Suit.takeOff();
+    else if (I.jump && !frozen && !F.sneak && Vit.st >= VIT.jump) { Vit.st -= VIT.jump; F.vy = 4.7; F.air = true; Snd.foot(onRoad, 1.6, true); }
     else if (gh < F.y - 0.5) { F.air = true; F.vy = 0; }
     else { F.y += (gh - F.y) * Math.min(1, dt * 18); }
   }
   if (F.air) {
     F.vy -= 15 * dt; F.y += F.vy * dt;
     if (F.vy <= 0 && F.y <= gh && _fg.water) { const L = Para.shore(F.x, F.z); F.x = L.x; F.z = L.z; F.y = L.h; F.air = false; F.vy = F.vx = F.vz = 0; Snd.splash && Snd.splash(); UI.toast('Splash! You swim ashore', 'info'); }   /* a drop into the sea: you swim to the nearest shore */
-    else if (F.vy <= 0 && F.y <= gh) { F.y = gh; F.air = false; const imp = -F.vy; F.dip = Math.min(0.22, 0.04 + imp * 0.02); F.vy = 0; if (imp > 2.5) Snd.foot(onRoad, 1.5 + imp * 0.1, true); if (imp > 9) Vit.hurt((imp - 9) * 7, 'A bad fall'); }
+    else if (F.vy <= 0 && F.y <= gh) { F.y = gh; F.air = false; const imp = -F.vy; F.dip = Math.min(0.22, 0.04 + imp * 0.02); F.vy = 0; if (imp > 2.5) Snd.foot(onRoad, 1.5 + imp * 0.1, true); if (imp > 9 && !Suit.on) Vit.hurt((imp - 9) * 7, 'A bad fall'); }
   }
   F.dip *= Math.max(0, 1 - dt * 7);
   /* falling off something high: a base jump, with the parachute on your back (08_para.js) */
-  if (F.air && F.vy < -3 && F.y - gh > PARA.BASE && !frozen) { Para.fromFoot(); return; }
+  if (F.air && F.vy < -3 && F.y - gh > PARA.BASE && !frozen && !Suit.on) { Para.fromFoot(); return; }
+  if (Suit.on && F.air && I.jump && !frozen) Suit.takeOff();   /* in the air, Space lights the thrusters */
   F.speed = sp;
   /* knocked over by traffic */
   if (F.hitCool <= 0 && !Talk.on) for (const d of Dyn.list) {
@@ -11306,7 +11310,7 @@ Foot.sync = function (dt, sp) {
     else if (F.tp && Talk.on) F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 6);
     P.yaw = F.body; P.v += (sp - P.v) * Math.min(1, dt * 10);
     P.ph += TAU * P.v / pedCyc(P.v, P.app) * dt;
-    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.hook = Grap.on || Grap.fly ? Grap.armAim(P) : null; P.state = sp > 0.25 ? 'walk' : 'stand'; P.crouch = F.ck || 0; if (P.wave > 0) P.wave -= dt;
+    P.jump = F.air; P.vy = F.vy; P.land = F.air ? 0 : F.dip; P.hook = Grap.on || Grap.fly ? Grap.armAim(P) : null; P.state = sp > 0.25 ? 'walk' : 'stand'; P.crouch = F.ck || 0; P.suitFly = 0; if (P.wave > 0) P.wave -= dt;
   } else { P.yaw = F.body; P.state = F.state; P.jump = false; P.crouch = 0; }
   if (P.state === 'stand' && !P.wave) P.phone = false;
 };
@@ -12448,7 +12452,7 @@ function writePeds(time) {
   }
   if (av) pedPose(Foot.ped, time, dt, !Foot.tp, false);
   Beach.pose(time, dt);   /* the people on the beaches */
-  Zom.pose(time, dt); Guards.pose(time, dt);   /* and on a zombie night, the dead (14_zom.js) */
+  Zom.pose(time, dt); Guards.pose(time, dt); Suit.pose(time, dt);   /* and on a zombie night, the dead (14_zom.js) */
   for (const h of HU.live) if (h.seen !== HU.frame) { Human.dispose(h); h.dead = true; HU.live.delete(h); }   /* whoever was not drawn this frame has left */
 }
 /* one leg of the walk at phase f (0 = heel strike): the ankle is carried back along the ground through stance (so the foot is planted, not sliding), peels off heel first,
@@ -12585,6 +12589,8 @@ function pedPose(p, time, dt, hideHead, far) {
   /* crouched, sneaking: hips and knees deeply bent, the body low and leaning forward, arms drawn in, head up to look ahead (07_foot.js) */
   if (p.crouch > 0.01 && !p.jump) { const c = p.crouch; thL += c * 0.8; thR += c * 0.8; bnL += c * 1.45; bnR += c * 1.45; lean += c * 0.55; nod -= c * 0.4; toL -= c * 0.25; toR -= c * 0.25;
     aL = lerp(aL, 0.45 + aL * 0.4, c); aR = lerp(aR, 0.45 + aR * 0.4, c); eL = lerp(eL, 1.25, c); eR = lerp(eR, 1.25, c); spread = lerp(spread, 0.16, c); if (yHipG > 0) yHipG -= c * 0.34; }
+  /* flying in the powered suit: legs together and straight, arms back along the sides, palms down (08_suit.js) */
+  if (p.suitFly) { thL = thR = 0.06; bnL = bnR = 0.08; aL = aR = -0.32; eL = eR = 0.12; spread = 0.22; lean = 0; }
   if (p.wave > 0) { aR = 2.75; eR = 0.35 + 0.5 * Math.sin(time * 10); eyR = 0; spread = 0.2; }
   if (p.pn > 0) {
     /* punch: rest -> guard -> strike -> hold -> back; the other fist stays up, the torso twists into it */
@@ -15893,6 +15899,7 @@ Guards.plan = function () {
   const patrol = (pts, y) => G.push({ kind: 'patrol', pts, y: y == null ? H : y });
   post(-F + 6, 13, -Math.PI / 2); post(-F + 6, -13, -Math.PI / 2);                          /* the gate */
   post(L.hq[0] - 5, L.hq[1] + L.hq[3] / 2 + 3, 0); post(L.hq[0] + 5, L.hq[1] + L.hq[3] / 2 + 3, 0);   /* the HQ door */
+  post(SV.u0 - 5, SV.v0 - 4, -Math.PI / 2); post(SV.u0 - 5, SV.v1 + 4, -Math.PI / 2);   /* the TEMPEST vault's ramp (08_suit.js) */
   post(L.shed[0] - 25, L.shed[1] + 20, 0.3); post(L.yard[0] + 30, L.yard[1] + 10, -1.2);        /* the motor pool */
   for (const p of L.pads) post(p[0] + 14, p[1] - 8, -2.2);                                       /* the helipads */
   post(BS_HB.u0 + 12, -20, -Math.PI / 2, A); post(BS_HB.u0 + 30, 30, -1.3, A);                    /* the quay */
@@ -16041,6 +16048,7 @@ Guards.fire = function (g, T, dt) {
   if (hit) Guards.hitPlayer(T, BSG.DMG); else emit(Part.smoke, ex, Math.max(ey - 1, terrainHeight(ex, ez) + 0.1), ez, 0, 1, 0, 0.6, 0.3, 0.8, 0.5, 0.45, 0.38, 0.6, 0.2);
 };
 Guards.hitPlayer = function (T, dmg) {
+  if (T.k === 'foot' && Suit.on) dmg *= SUIT.ARMOUR;   /* the powered suit shrugs most of it off */
   if (T.k === 'foot') { Vit.hurt(dmg, 'Knocked out by Fort Bastion\'s guards'); Cam.shake = Math.max(Cam.shake, 0.4); }
   else if (T.k === 'car') { if (Tank.mine()) Tank.hit(dmg * 0.15, 'rifle'); else { car.health -= dmg * 0.5; if (car.health <= 0) { car.wrecked = 3; Vit.hurt(100, 'Knocked out by Fort Bastion\'s guards'); } } }
   else if (T.k === 'air' && Fly.p) { Fly.p.bdmg = (Fly.p.bdmg || 0) + dmg * 0.25; if (Fly.p.bdmg > 100) Fly.crash('Shot down by Fort Bastion\'s guards', false); }
@@ -16618,7 +16626,7 @@ Bastion.shape = function (x, z, h) {
     if (u >= BS_HB.u0) h = lerp(h, BASTION.APRON, inA);
     else { const sea = (1 - sstep(0, 50, Math.max(BS_HB.v0 - v, v - BS_HB.v1))) * sstep(0, 8, BS_HB.u0 - u); h = lerp(h, Math.min(h, -7), sea); if (u > BS_HB.u0 - 4) h = Math.min(h, BASTION.APRON - (BS_HB.u0 - u) * 2.4); }
   }
-  return h;
+  return Suit.shape(u, v, h);   /* the TEMPEST vault's pit (08_suit.js) */
 };
 Bastion.on = function (x, z) { return Bastion.s && Bastion.edge(x - BASTION.X, z - BASTION.Z) < BASTION.R - 50; };
 Bastion.inside = function (x, z) { return Math.hypot(x - BASTION.X, z - BASTION.Z) < BASTION.FENCE; };
@@ -16629,6 +16637,7 @@ Bastion.ground = function (x, z, o) {
 /* concrete and tarmac: inside the fence's roads and pads, the road down, the apron */
 Bastion.paved = function (u, v) {
   if (u >= BS_HB.u0 && u <= BS_HB.u1 && v >= BS_HB.v0 && v <= BS_HB.v1) return true;
+  if (u >= SV.u0 - 1 && u <= SV.room[1] && v >= SV.v0 - 1 && v <= SV.v1 + 1) return true;   /* the vault's pit */
   if (u < -BASTION.FENCE + 12 && u > BS_HB.u1 - 4 && Math.abs(v) < 7) return true;
   const r = Math.hypot(u, v); if (r > BASTION.FENCE - 4) return false;
   if (Math.abs(v) < 7 || Math.abs(u - 20) < 6 || Math.abs(v + 60) < 6) return true;   /* the main roads */
@@ -16674,6 +16683,7 @@ Bastion.chunk = function (ch) {
 /* the solid layout: built once at planning, before any chunk */
 Bastion.layout = function () {
   const H = BASTION.H, L = BS_L, B = (u, v, w, d, h, yaw, y0) => Bastion.addBox(u, v, w, d, (y0 || H), (y0 || H) + h, yaw);
+  Suit.layout();
   B(L.hq[0], L.hq[1], L.hq[2], L.hq[3], L.hq[4]); B(L.mess[0], L.mess[1], L.mess[2], L.mess[3], L.mess[4]);
   for (const b of L.barracks) B(b[0], b[1], 34, 12, 5.2);
   /* the motor pool shed: back and side walls and the roof (open to the yard) */
@@ -16693,6 +16703,7 @@ Bastion.layout = function () {
   const oc = (u, v, w, d) => occ.push([u - w / 2 - 4, v - d / 2 - 4, u + w / 2 + 4, v + d / 2 + 4]);
   oc(L.hq[0], L.hq[1] + 8, L.hq[2], L.hq[3] + 30); oc(L.mess[0], L.mess[1], L.mess[2], L.mess[3]); oc(L.hangar[0], L.hangar[1] + 10, L.hangar[2] + 20, L.hangar[3] + 20); oc(L.shed[0], L.shed[1], L.shed[2], L.shed[3]); oc(L.tower[0], L.tower[1], 12, 12);
   for (const b of L.barracks) oc(b[0], b[1], 36, 14); for (const p of L.pads) oc(p[0], p[1], 30, 30); for (const f of L.fuel) oc(f[0], f[1], 16, 16); for (const b of L.bunkers) oc(b[0], b[1], 20, 18); for (const a of L.aa) oc(a[0], a[1], 12, 12);
+  oc(222, -120, 58, 26);   /* the TEMPEST vault (08_suit.js) */
   oc(L.yard[0], L.yard[1], L.yard[2], L.yard[3]); oc(L.parade[0], L.parade[1] - 6, L.parade[2], L.parade[3] + 16); for (const c of L.conts) oc(c[0], c[1], 13, 4); for (const t of L.tents) oc(t[0], t[1], 9, 6); for (const t of L.trucks) oc(t[0], t[1], 8, 8);
   const free = (u, v, w, d) => { if (Math.hypot(u, v) > F - 25 - Math.max(w, d) / 2) return false; if (Math.abs(v) < d / 2 + 12 || Math.abs(u - 20) < w / 2 + 12 || (Math.abs(v + 60) < d / 2 + 12 && u > -205 && u < 255)) return false;
     for (const o of occ) if (u + w / 2 > o[0] && u - w / 2 < o[2] && v + d / 2 > o[1] && v - d / 2 < o[3]) return false; return true; };
@@ -26806,6 +26817,196 @@ Phone.topics = function (id) {
   return T;
 };
 
+/* ---- js/08_suit.js ---- */
+/* ================= THE TEMPEST SUIT: powered armour =================
+   Fort Bastion's secret: the TEMPEST powered exosuit, hidden deep in the base. In the east of the compound a ramp drops into a walled
+   concrete pit; at its bottom is a blast door with a keypad, and behind the door is a lit vault where the suit stands on its plinth.
+   Two guards watch the top of the ramp. Hold E at the keypad to crack it (about six noisy seconds), walk in and press F to put the suit on.
+   It's yours from then on: I puts it on or takes it off, anywhere you're on foot. (Dev mode: Garage → "Power suit".)
+   Wearing it:
+     - you run very fast (Shift to sprint flat out), and falls don't hurt
+     - Space takes off: hand and foot thrusters fire and you fly. W/S/A/D move you the way you're looking (look up or down to climb or
+       dive), Space climbs, X sinks, Shift boosts. Let go and you hover. Come down onto the ground slowly and you land.
+     - bullets mostly glance off: the guards' fire does a fraction of the damage
+   The armour is built onto your own body: an armoured helmet with a glowing visor, a chest plate with vents and a thruster pack on the
+   back, shoulder plates, gauntlets with palm thrusters, armoured thighs and shins, boots with thrusters under the heels. It's graphite
+   grey with teal lights; the thrusters burn blue-white. Original design. */
+const SUIT = { VAULT: [218, -120], RUN: 6.0, WALK: 3.4, FLY: 46, BOOST: 100, UP: 18, ACC: 3.0, CRACK: 6, ARMOUR: 0.25, NAME: 'TEMPEST suit' };
+const Suit = { on: false, fly: false, sp: 0, thr: 0, door: 0, doorOpen: false, crack: 0, near: null, kitFor: null, man: null, built: false, sndT: 0, vx: 0, vy: 0, vz: 0, lean: 0 };
+Suit.owned = () => !!save.suit;
+
+/* ---------- the vault: a pit with a ramp, walls, a blast door, the room behind it (shaped and solid via 08_bastion.js) ---------- */
+const SV = { u0: 196, u1: 238, v0: -128, v1: -112, ramp: 16, deep: 6, room: [238.6, 248, -126, -114], door: [-122.2, -117.8] };
+/* the pit, cut into the plateau (from Bastion.shape) */
+Suit.shape = function (u, v, h) {
+  if (u < SV.u0 - 3 || u > SV.room[1] + 3 || v < SV.v0 - 3 || v > SV.v1 + 3) return h;
+  const H = BASTION.H, inP = u >= SV.u0 && u <= SV.u1 + 0.5 && v >= SV.v0 && v <= SV.v1, inR = u >= SV.room[0] - 0.6 && u <= SV.room[1] && v >= SV.room[2] && v <= SV.room[3];
+  if (inP) return H - SV.deep * clamp((u - SV.u0) / SV.ramp, 0, 1);
+  if (inR) return H - SV.deep;
+  return h;
+};
+Suit.layout = function () {
+  const H = BASTION.H, F = H - SV.deep, B = (u0, v0, u1, v1, y0, y1) => { Bastion.addBox((u0 + u1) / 2, (v0 + v1) / 2, Math.abs(u1 - u0), Math.abs(v1 - v0), y0, y1); return Bastion.boxes[Bastion.boxes.length - 1]; };
+  B(SV.u0 - 0.5, SV.v0 - 0.8, SV.u1 + 0.5, SV.v0, F - 0.5, H + 1.0); B(SV.u0 - 0.5, SV.v1, SV.u1 + 0.5, SV.v1 + 0.8, F - 0.5, H + 1.0);   /* the pit's side walls */
+  B(SV.u1, SV.v0, SV.u1 + 0.6, SV.door[0], F - 0.5, H + 1.0); B(SV.u1, SV.door[1], SV.u1 + 0.6, SV.v1, F - 0.5, H + 1.0); B(SV.u1, SV.door[0], SV.u1 + 0.6, SV.door[1], F + 3.6, H + 1.0);   /* the end wall round the door */
+  Suit.doorBox = B(SV.u1, SV.door[0], SV.u1 + 0.6, SV.door[1], F - 0.5, F + 3.6);
+  const R = SV.room; B(R[0], R[2] - 0.6, R[1], R[2], F, H); B(R[0], R[3], R[1], R[3] + 0.6, F, H); B(R[1], R[2], R[1] + 0.6, R[3], F, H);   /* the vault's walls */
+  B(SV.room[1] - 3.2, -121.2, SV.room[1] - 1.0, -118.8, F, F + 0.5);   /* the plinth */
+  B(R[0] - 0.6, R[2] - 0.6, R[1] + 0.6, R[3] + 0.6, H - 0.35, H);   /* the roof */
+};
+/* what you see: concrete walls with hazard stripes, the blast door's two leaves, the keypad, lights, the vault room and its plinth */
+Suit.build = function () {
+  if (Suit.built || !Bastion.built) return; Suit.built = true;
+  const X = BASTION.X, Z = BASTION.Z, H = BASTION.H, F = H - SV.deep, gb = new GB(X, Z, false), BOX = ni(new THREE.BoxGeometry(1, 1, 1)), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3();
+  const box = (u0, y0, v0, u1, y1, v1, c) => { M.compose(V.set(X + (u0 + u1) / 2, (y0 + y1) / 2, Z + (v0 + v1) / 2), Q.identity(), S.set(Math.abs(u1 - u0), Math.abs(y1 - y0), Math.abs(v1 - v0))); gb.geo(BOX, M, c, 0); };
+  const CON = lc(0x9a958a), COND = lc(0x6c685f), STEEL = lc(0x5d646b), STD = lc(0x2b2f33), YEL = lc(0xe0b400), BLK = lc(0x141518), TEAL = lc(0x37e6ff), RED = lc(0xc0281e), WH = lc(0xe8e8e2);
+  for (const [a, b] of [[SV.v0 - 0.8, SV.v0], [SV.v1, SV.v1 + 0.8]]) { box(SV.u0 - 0.5, F - 0.5, a, SV.u1 + 0.5, H + 1.0, b, CON); box(SV.u0 - 0.7, H + 1.0, a - 0.1, SV.u1 + 0.7, H + 1.15, b + 0.1, COND);
+    for (let u = SV.u0; u < SV.u1; u += 1.6) box(u, H + 0.4, a - 0.02, u + 0.8, H + 0.85, b + 0.02, YEL); }
+  for (let u = SV.u0 + 2; u < SV.u1; u += 2) for (const vv of [SV.v0 + 0.3, SV.v1 - 0.3]) box(u, H + 1.15, vv - 0.04, u + 0.06, H + 2.1, vv + 0.04, STD);   /* railing posts */
+  for (const vv of [SV.v0 + 0.3, SV.v1 - 0.3]) box(SV.u0, H + 2.05, vv - 0.04, SV.u1, H + 2.12, vv + 0.04, YEL);
+  /* the end wall and the door frame */
+  box(SV.u1, F - 0.5, SV.v0, SV.u1 + 0.6, H + 1.0, SV.door[0], CON); box(SV.u1, F - 0.5, SV.door[1], SV.u1 + 0.6, H + 1.0, SV.v1, CON); box(SV.u1, F + 3.6, SV.door[0], SV.u1 + 0.6, H + 1.0, SV.door[1], CON);
+  box(SV.u1 - 0.15, F, SV.door[0] - 0.5, SV.u1, F + 4.1, SV.door[0], STEEL); box(SV.u1 - 0.15, F, SV.door[1], SV.u1, F + 4.1, SV.door[1] + 0.5, STEEL); box(SV.u1 - 0.15, F + 3.6, SV.door[0] - 0.5, SV.u1, F + 4.1, SV.door[1] + 0.5, STEEL);
+  for (let k = 0; k < 8; k++) { const vv = SV.door[0] - 0.5 + k * 0.7; box(SV.u1 - 0.17, F + 4.1, vv, SV.u1 - 0.12, F + 4.4, vv + 0.35, k % 2 ? YEL : BLK); }
+  box(SV.u1 - 0.12, F + 4.6, -121, SV.u1 - 0.08, F + 5.2, -119, BLK); Bastion.signBoard('PROJECT TEMPEST · AUTHORISED PERSONNEL ONLY', SV.u1 - 0.3, F + 5.6, -120, -Math.PI / 2, 9);
+  /* the keypad */
+  box(SV.u1 - 0.12, F + 1.2, SV.door[0] - 1.2, SV.u1 - 0.02, F + 1.75, SV.door[0] - 0.8, STD); box(SV.u1 - 0.14, F + 1.55, SV.door[0] - 1.15, SV.u1 - 0.12, F + 1.7, SV.door[0] - 0.85, RED);
+  /* the vault: walls, ceiling, a lit floor, light strips, the plinth */
+  const R = SV.room; box(R[0], F, R[2] - 0.6, R[1], H, R[2], COND); box(R[0], F, R[3], R[1], H, R[3] + 0.6, COND); box(R[1], F, R[2], R[1] + 0.6, H, R[3], COND); box(R[0] - 0.6, H - 0.35, R[2] - 0.6, R[1] + 0.6, H - 0.02, R[3] + 0.6, CON);   /* the roof, flush with the ground */
+  box(R[0], F + 0.01, R[2], R[1], F + 0.03, R[3], lc(0x3a3f44)); for (let u = R[0] + 1; u < R[1]; u += 2) box(u, F + 0.035, R[2] + 0.5, u + 0.08, F + 0.04, R[3] - 0.5, TEAL);
+  for (const vv of [R[2] + 0.02, R[3] - 0.08]) box(R[0] + 0.5, F + 3.3, vv, R[1] - 0.5, F + 3.4, vv + 0.06, TEAL);
+  box(R[1] - 3.2, F, -121.2, R[1] - 1.0, F + 0.5, -118.8, STEEL); box(R[1] - 3.3, F + 0.5, -121.3, R[1] - 0.9, F + 0.55, -118.7, TEAL); box(R[1] - 0.6, F + 0.6, -121.5, R[1] - 0.1, F + 3.2, -118.5, STD);
+  for (let k = 0; k < 4; k++) box(R[1] - 0.1, F + 1.0 + k * 0.5, -121.2, R[1], F + 1.25 + k * 0.5, -118.8, k % 2 ? TEAL : STD);
+  const m = gb.mesh(MAT.prop, true, true); m.position.set(X, 0, Z); Bastion.group.add(m);
+  /* the two leaves of the blast door (slide apart) */
+  const lg = new GB(0, 0, false), lbox = (x0, y0, z0, x1, y1, z1, c) => { M.compose(V.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Q.identity(), S.set(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0))); lg.geo(BOX, M, c, 0); };
+  const hw = (SV.door[1] - SV.door[0]) / 2; lbox(-0.25, 0, 0, 0.25, 3.6, hw, STEEL); for (let k = 0; k < 6; k++) lbox(-0.27, 0.3 + k * 0.55, 0.1, -0.25, 0.55 + k * 0.55, hw - 0.1, k % 2 ? YEL : BLK); lbox(-0.3, 1.6, hw - 0.3, -0.25, 2.0, hw - 0.1, STD);
+  const leafGeo = lg.mesh(MAT.prop, true, true).geometry; Suit.leaves = [-1, 1].map((s) => { const l = new THREE.Mesh(leafGeo, MAT.prop); l.scale.z = s; l.castShadow = true; Bastion.group.add(l); return { l, s }; });
+  Suit.placeDoor();
+  const lt = new THREE.PointLight(0x5ff0ff, 1.6, 14, 2); lt.position.set(X + R[0] + 4, F + 3, Z - 120); Bastion.group.add(lt);
+  /* the suit on its plinth: a standing figure wearing the armour */
+  Suit.man = { app: Object.assign(footBase(), { shirt: lc(0x202428), pants: lc(0x202428), shoe: PSHOE[0], hat: null, skin: PSKIN[2] }), x: X + R[1] - 2.1, z: Z - 120, y: F + 0.55, yaw: -Math.PI / 2, v: 0, ph: 0, state: 'stand', seed: 77.7, tilt: 0, t: 0, vx: 0, vz: 0, vy: 0, spin: 0, phone: false, air: false, lieT: 0, wave: 0, jump: false, suit: true };
+};
+Suit.placeDoor = function () {
+  const X = BASTION.X, Z = BASTION.Z, F = BASTION.H - SV.deep, mid = (SV.door[0] + SV.door[1]) / 2, hw = (SV.door[1] - SV.door[0]) / 2;
+  for (const L of Suit.leaves || []) { L.l.position.set(X + SV.u1 + 0.25, F, Z + mid + L.s * Suit.door * (hw + 0.1)); L.l.updateMatrix(); L.l.matrixAutoUpdate = false; }
+};
+
+/* ---------- every frame ---------- */
+Suit.update = function (dt) {
+  if (!Bastion.s) return; if (!Suit.built) { Suit.build(); if (!Suit.built) return; }
+  const X = BASTION.X, Z = BASTION.Z, F = BASTION.H - SV.deep;
+  /* the door slides */
+  const want = Suit.doorOpen ? 1 : 0; if (Suit.door !== want) { Suit.door += clamp(want - Suit.door, -dt * 0.6, dt * 0.6); Suit.placeDoor(); if (Suit.doorBox) Suit.doorBox[4] = Suit.door > 0.5 ? -100 : F + 3.6; }
+  Suit.near = null;
+  if (Foot.on && App.mode === 'play' && Math.abs(Foot.y - F) < 1.5) {
+    const kx = X + SV.u1 - 1.2, kz = Z + (SV.door[0] + SV.door[1]) / 2;
+    if (!Suit.doorOpen && Math.hypot(Foot.x - kx, Foot.z - kz) < 3.2) Suit.near = 'pad';
+    else if (Suit.man && !Suit.owned() && Math.hypot(Foot.x - Suit.man.x, Foot.z - Suit.man.z) < 2.6) Suit.near = 'suit';
+  }
+  /* cracking the keypad: noisy */
+  if (Suit.near === 'pad' && Keys.KeyE) {
+    Suit.crack += dt; Suit.sndT -= dt; if (Suit.sndT <= 0 && Snd.ok) { Suit.sndT = 0.25; Snd.tone(Snd.ctx.currentTime, 900 + Math.random() * 900, 0.08, 'square', 0.05, 4000, 0.002, Snd.sfx); }
+    for (const g of Guards.list) if (g.mode !== 'down' && g.mode !== 'alert' && Math.hypot(g.x - Foot.x, g.z - Foot.z) < 20) g.see = Math.min(1.2, g.see + dt * 0.1);
+    if (Suit.crack >= SUIT.CRACK) { Suit.doorOpen = true; Suit.crack = 0; UI.banner('The vault is open', 'ACCESS GRANTED'); if (Snd.ok) Snd.win(); }
+  } else Suit.crack = Math.max(0, Suit.crack - dt);
+  /* the thruster glow and sound */
+  if (Suit.on && Foot.on) Suit.fx(dt); else Suit.thr = 0;
+};
+Suit.key = function (code) {
+  if (code === 'KeyF' && Suit.near === 'suit' && Foot.on) { Suit.take(); return true; }
+  if (code === 'KeyI' && Foot.on && Suit.owned() && !Talk.on) { Suit.wear(!Suit.on); return true; }
+  return false;
+};
+Suit.take = function () {
+  save.suit = true; writeSave(); Suit.wear(true); UI.banner('I puts it on or takes it off · Space to fly · Shift to boost', 'TEMPEST SUIT');
+  const g = Guards.list.filter((q) => q.mode !== 'down').sort((a, b) => Math.hypot(a.x - Foot.x, a.z - Foot.z) - Math.hypot(b.x - Foot.x, b.z - Foot.z))[0]; if (g) Guards.raise(g, { x: Foot.x, z: Foot.z });
+};
+Suit.wear = function (on) {
+  Suit.on = !!on; Suit.fly = false; if (!on) Suit.unkit(); if (Snd.ok) Snd.tone(Snd.ctx.currentTime, on ? 300 : 500, 0.35, 'sawtooth', 0.05, 2000, 0.02, Snd.sfx);
+  UI.toast(on ? 'Suit on · Space to fly' : 'Suit off', 'info');
+};
+Suit.prompt = function (pr) {
+  let h = null;
+  if (Suit.near === 'pad') h = Suit.crack > 0 ? '<em>E</em> Cracking the keypad… ' + Math.round(Suit.crack / SUIT.CRACK * 100) + ' % · keep holding (it beeps)' : '<em>HOLD E</em> Crack the vault\'s keypad';
+  else if (Suit.near === 'suit') h = '<em>F</em> Put on the TEMPEST powered suit';
+  else if (Suit.on && Suit.fly) h = '<em>FLYING</em> W/A/S/D the way you look · Space up · X down · Shift boost · land gently to touch down · ' + Math.round(Suit.sp * 3.6) + ' km/h';
+  if (!h) return false; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
+};
+
+/* ---------- on foot in the suit (07_foot.js) ---------- */
+Suit.vmaxK = (run) => (Suit.on ? (run ? SUIT.RUN : SUIT.WALK) : 1);
+/* flight: returns after moving you */
+const _sug = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
+Suit.flyStep = function (dt, I, frozen) {
+  const F = Foot, s = Math.sin(F.yaw), c = Math.cos(F.yaw), cp = Math.cos(F.pitch), sp = Math.sin(F.pitch), f = frozen ? 0 : I.f, r = frozen ? 0 : I.r;
+  const top = I.run ? SUIT.BOOST : SUIT.FLY, up = (I.jump ? 1 : 0) - (Keys.KeyX ? 1 : 0);
+  /* where you want to go: along your look (pitch climbs or dives), strafing, plus straight up or down */
+  let tx = (s * cp * f - c * r) * top, ty = sp * f * top + up * SUIT.UP, tz = (c * cp * f + s * r) * top;
+  const k = 1 - Math.exp(-SUIT.ACC * dt); Suit.vx += (tx - Suit.vx) * k; Suit.vy += (ty - Suit.vy) * k; Suit.vz += (tz - Suit.vz) * k;
+  let nx = F.x + Suit.vx * dt, ny = F.y + Suit.vy * dt, nz = F.z + Suit.vz * dt;
+  if (solidHit(nx, ny + 0.9, nz) || solidHit(nx, ny + 0.2, nz)) { Suit.vx *= -0.2; Suit.vz *= -0.2; nx = F.x; nz = F.z; }
+  groundAt(nx, nz, _sug); const gh = Math.max(_sug.h, F.supp || -1e9, _sug.water ? 0 : -1e9);
+  if (ny < gh) { ny = gh; if (Suit.vy < 0) Suit.vy = 0; if (!_sug.water && up <= 0 && Math.hypot(Suit.vx, Suit.vz) < 14) { Suit.fly = false; F.air = false; F.vy = 0; F.vx = Suit.vx; F.vz = Suit.vz; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.3, 0.4, 60, 800, Snd.sfx); } }
+  ny = Math.min(ny, 2400);
+  F.x = nx; F.y = ny; F.z = nz; F.vx = Suit.vx; F.vz = Suit.vz; F.vy = Suit.vy; F.air = true;
+  Suit.sp = Math.hypot(Suit.vx, Suit.vy, Suit.vz); F.speed = Math.hypot(Suit.vx, Suit.vz); if (F.speed > 0.5) F.dir = Math.atan2(Suit.vx, Suit.vz);
+  Suit.thr = clamp(0.35 + Suit.sp / SUIT.BOOST + Math.max(0, up) * 0.3, 0, 1);
+  F.body += angDiff(F.body, F.speed > 2 ? F.dir : F.yaw) * Math.min(1, dt * 6);
+};
+Suit.takeOff = function () { const F = Foot; Suit.fly = true; Suit.vx = F.vx; Suit.vz = F.vz; Suit.vy = 9; F.air = true; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.7, 0.6, 80, 2500, Snd.sfx); };
+/* thrusters: flames from the palms and the heels, a roar that follows the thrust */
+Suit.fx = function (dt) {
+  const run = !Suit.fly && Foot.speed > 9; if (!Suit.fly && !run) { Suit.thr = Math.max(0, Suit.thr - dt * 3); } else if (run) Suit.thr = clamp(Foot.speed / 34, 0.2, 0.7);
+  Suit.sndT -= dt; if (Suit.thr > 0.05 && Suit.sndT <= 0 && Snd.ok) { Suit.sndT = 0.12; Snd.noiseHit(Snd.ctx.currentTime, 0.2, 0.08 + Suit.thr * 0.12, 200, 1200 + Suit.thr * 3000, Snd.sfx); }
+};
+
+/* ---------- the armour: built onto a body's bones ---------- */
+let _suKit = null;
+function suitKit() {
+  if (_suKit) return _suKit;
+  const BOX = (w, h, d) => ni(new THREE.BoxGeometry(w, h, d)), CY = (r0, r1, h, n) => ni(new THREE.CylinderGeometry(r0, r1, h, n || 12)), SP = (r) => ni(new THREE.SphereGeometry(r, 16, 12));
+  const metal = new THREE.MeshStandardMaterial({ color: 0x3b4148, metalness: 0.75, roughness: 0.32 }), trim = new THREE.MeshStandardMaterial({ color: 0x1b1e22, metalness: 0.6, roughness: 0.45 }), glow = new THREE.MeshBasicMaterial({ color: 0x37e6ff });
+  const flame = new THREE.MeshBasicMaterial({ color: 0xa8ecff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+  const P = (g, m, x, y, z, rx, ry, rz, sx, sy, sz) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); if (sx) o.scale.set(sx, sy, sz); o.castShadow = true; return o; };
+  const fl = CY(0.0, 0.06, 0.5, 10); fl.translate(0, -0.25, 0);
+  _suKit = {
+    head: () => [P(SP(0.14), metal, 0, 0.075, 0.005, 0, 0, 0, 1.0, 1.12, 1.08), P(BOX(0.2, 0.045, 0.06), glow, 0, 0.085, 0.125), P(BOX(0.16, 0.06, 0.08), trim, 0, 0.0, 0.1), P(BOX(0.03, 0.1, 0.24), trim, 0, 0.19, -0.01)],
+    chest: () => [P(BOX(0.4, 0.32, 0.27), metal, 0, 0.02, 0.01), P(BOX(0.04, 0.16, 0.02), glow, -0.07, 0.03, 0.15), P(BOX(0.04, 0.16, 0.02), glow, 0.07, 0.03, 0.15), P(BOX(0.18, 0.04, 0.03), trim, 0, 0.15, 0.15),
+      P(BOX(0.32, 0.34, 0.13), trim, 0, 0.0, -0.19), P(CY(0.05, 0.065, 0.12), metal, -0.09, -0.2, -0.2), P(CY(0.05, 0.065, 0.12), metal, 0.09, -0.2, -0.2), P(BOX(0.05, 0.22, 0.02), glow, 0, 0.02, -0.26)],
+    tor: () => [P(BOX(0.34, 0.18, 0.24), trim, 0, 0.0, 0.0), P(BOX(0.3, 0.05, 0.25), metal, 0, 0.05, 0.005)],
+    hips: () => [P(BOX(0.38, 0.12, 0.26), metal, 0, -0.02, 0), P(BOX(0.08, 0.05, 0.02), glow, 0, -0.02, 0.135)],
+    arm: () => [P(SP(0.11), metal, 0, 0.0, 0, 0, 0, 0, 1.1, 0.8, 1.05), P(CY(0.068, 0.06, 0.28), trim, 0, -0.16, 0), P(BOX(0.1, 0.12, 0.13), metal, 0, -0.08, 0)],
+    el: () => [P(CY(0.062, 0.055, 0.26), metal, 0, -0.14, 0), P(BOX(0.02, 0.14, 0.04), glow, 0, -0.15, 0.06), P(SP(0.055), trim, 0, 0, 0)],
+    hand: () => [P(BOX(0.1, 0.11, 0.06), metal, 0, -0.06, 0), P(CY(0.03, 0.03, 0.012), glow, 0, -0.08, -0.034, Math.PI / 2, 0, 0)],
+    leg: () => [P(CY(0.092, 0.08, 0.4), metal, 0, -0.2, 0), P(BOX(0.13, 0.16, 0.05), trim, 0, -0.2, 0.08)],
+    kn: () => [P(CY(0.078, 0.068, 0.38), metal, 0, -0.2, 0), P(SP(0.07), trim, 0, 0, 0.03), P(BOX(0.03, 0.18, 0.02), glow, 0, -0.2, 0.075)],
+    foot: () => [P(BOX(0.13, 0.1, 0.28), metal, 0, -0.035, 0.05), P(CY(0.045, 0.055, 0.06), trim, 0, -0.09, -0.04)],
+    flame: () => { const o = new THREE.Mesh(fl, flame); o.renderOrder = 3; return o; }, metal, glow
+  };
+  return _suKit;
+}
+/* put the armour on a body (hu) once; returns the flame meshes */
+Suit.dress = function (h) {
+  const K = suitKit(), b = h.b, parts = [], add = (bone, list) => { for (const o of list) { bone.add(o); parts.push(o); } };
+  add(b.head, K.head()); add(b.chest, K.chest()); add(b.tor, K.tor()); add(b.hips, K.hips());
+  for (const sd of ['L', 'R']) { add(b['arm' + sd], K.arm()); add(b['el' + sd], K.el()); add(b['hand' + sd], K.hand()); add(b['leg' + sd], K.leg()); add(b['kn' + sd], K.kn()); add(b['foot' + sd], K.foot()); }
+  const flames = []; for (const [bone, y, z] of [[b.handL, -0.1, -0.03], [b.handR, -0.1, -0.03], [b.footL, -0.12, -0.04], [b.footR, -0.12, -0.04]]) { const f = K.flame(); f.position.set(0, y, z); f.visible = false; bone.add(f); parts.push(f); flames.push(f); }
+  return { parts, flames, h };
+};
+Suit.unkit = function () { const k = Suit.kitFor; if (!k) return; for (const o of k.parts) if (o.parent) o.parent.remove(o); Suit.kitFor = null; };
+/* posing: the suit on its plinth, and you wearing it (called after the pedestrians are posed: 07_peds.js writePeds) */
+Suit.pose = function (time, dt) {
+  const M = Suit.man; if (M && !Suit.owned() && Math.hypot(M.x - camera.position.x, M.z - camera.position.z) < 120) { pedPose(M, time, dt, false, false); if (M.hu && M.kit !== M.hu) { Suit.dress(M.hu); M.kit = M.hu; } if (M.hu) M.hu.root.visible = true; }
+  else if (M && M.hu) M.hu.root.visible = false;
+  const P = Foot.ped, h = P && P.hu; if (!Suit.on || !Foot.on || !h) { if (Suit.kitFor && (!Suit.on || !Foot.on)) Suit.unkit(); return; }
+  if (!Suit.kitFor || Suit.kitFor.h !== h) { Suit.unkit(); Suit.kitFor = Suit.dress(h); }
+  /* flying: the body leans into the direction of travel, legs together, arms back, thrusters burning */
+  const flyK = Suit.fly ? 1 : 0, lean = Suit.fly ? clamp(Foot.speed / 60, 0, 1) * 1.15 : 0; Suit.lean += (lean - Suit.lean) * Math.min(1, dt * 4);
+  if (Suit.lean > 0.01 && !h.rag) { h.root.rotation.set(Suit.lean, P.yaw, 0, 'YXZ'); h.root.position.y += 0.9 * Math.sin(Suit.lean) * 0.6; }
+  const show = Suit.thr > 0.05; for (const [i, f] of Suit.kitFor.flames.entries()) { f.visible = show && (flyK || i >= 2); const s = 0.5 + Suit.thr * 1.3 + Math.random() * 0.25; f.scale.set(1, s, 1); }
+};
+
 /* ---- js/08_surf.js ---- */
 /* ================= NAMED BEACHES, BEACH ROADS AND THE SURF CLUB =================
    Four of the island's best beaches (wide, gentle sand, well away from towns and the sites) get a name, a road down to a small car park (a spur off the
@@ -33584,6 +33785,7 @@ UI.devAct = function (id) {
   else if (id === 'tpair') { if (Air.s) { close(); devTeleport(Air.s.cx - 150, Air.s.cz + 60, Air.name); } }
   else if (id === 'tpdock') { if (Dock.s) { close(); Dock.toWorld(0, -22, _bsp); devTeleport(_bsp.x, _bsp.z, Dock.name); } }
   else if (id === 'unboats') { for (const k of BIDS) save.boat.own[k] = true; Boat.tags(); UI.toast('All boats unlocked', 'good'); }
+  else if (id === 'suit') { save.suit = true; writeSave(); if (Foot.on) Suit.wear(true); UI.toast('TEMPEST power suit unlocked · on foot, I puts it on · Space to fly', 'good'); }
   else if (id === 'unplanes') { for (const k in PSPEC) save.air.own[k] = true; Fly.tags(); UI.toast('All planes unlocked', 'good'); }
   else if (id.startsWith('pl:')) { const P = DEV_PLACES.find((q) => q[0] === id.slice(3)), p = P && P[2](); if (p) { close(); devPlace(p[0], p[1], p[2], P[1]); } }
   else if (id.startsWith('in:')) { close(); UI.devInside(id.slice(3)); }
@@ -33685,6 +33887,7 @@ UI.update = function (dt) {
   else if (!Fly.on && !Boat.on && Park.prompt(pr)) { /* the fun park's rides (08_park.js) */ }
   else if (!Fly.on && !Boat.on && Para.prompt(pr)) { /* skydiving (08_para.js) */ }
   else if (!Fly.on && !Boat.on && Surf.prompt(pr)) { /* Surf Club */ }
+  else if (Foot.on && Suit.prompt(pr)) { /* the TEMPEST suit (08_suit.js) */ }
   else if (Foot.on && Guards.prompt(pr)) { /* a takedown (08_basguard.js) */ }
   else if (!Fly.on && !Boat.on && Tank.prompt(pr)) { /* Fort Bastion's tank (08_bastank.js) */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Dunes.prompt(pr)) { /* Dune Dash */ }
@@ -33834,7 +34037,7 @@ UI.renderPane0 = function () {
     const grp = (...b) => '<div class="btnrow">' + b.join('') + '</div>';
     const sl = (id, k, mn, mx, st, v) => '<input id="' + id + '" type="range" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + v + '" data-slider="' + k + '">';
     h += '<div class="sect">Cheats</div>' + row('God mode', dseg('god', Dev.god)) + row('Infinite nitro', dseg('nit', Dev.nit)) +
-      row('Cash', grp(btn('cash1', '+$1k'), btn('cash10', '+$10k'), btn('cash100', '+$100k'))) + row('Garage', grp(btn('unlock', 'Unlock all cars'), btn('maxup', 'Max upgrades'), btn('repair', 'Repair'), btn('unplanes', 'Unlock planes'), btn('unboats', 'Unlock boats')));
+      row('Cash', grp(btn('cash1', '+$1k'), btn('cash10', '+$10k'), btn('cash100', '+$100k'))) + row('Garage', grp(btn('unlock', 'Unlock all cars'), btn('maxup', 'Max upgrades'), btn('repair', 'Repair'), btn('unplanes', 'Unlock planes'), btn('unboats', 'Unlock boats'), btn('suit', 'Power suit')));
     h += '<div class="sect">Vehicle &amp; time</div>' + row('Engine power', sl('dPow', 'dpower', 0.25, 4, 0.05, Dev.power), 'dpower') + row('Tyre grip', sl('dGrip', 'dgrip', 0.4, 2.5, 0.05, Dev.grip), 'dgrip') + row('Time scale', sl('dTs', 'dts', 0.1, 2, 0.05, Dev.ts), 'dts');
     h += '<div class="sect">World</div>' + row('Teleport: towns', grp(...towns.map((t, i) => btn('tp' + i, t.name)), btn('tpwp', 'Waypoint', !Waypoint.on))) + row('Teleport: places', grp(btn('tpair', 'Airport'), btn('tpdock', 'Marina'), ...DEV_PLACES.map((p) => btn('pl:' + p[0], p[1], !p[2]())))) + row('Go inside', grp(...[['bank', 'A bank'], ['reserve', 'Island Reserve'], ['apts', 'Apartments'], ['gym', 'Gym'], ['pool', 'Indoor pool'], ['resto', 'Restaurant'], ['clothes', 'Clothing'], ['dealer', 'Dealership'], ['kitlab', 'Car workshop'], ['jail', 'Jail'], ['terminal', 'Airport terminal'], ['boathouse', 'Boathouse']].map((q) => btn('in:' + q[0], q[1])), btn('bankjob', 'Bank job (nearest bank)'), btn('jail4', 'Do 4 hours'), btn('fit100', 'Fitness 100'))) + row('Teleport: beaches', grp(...Surf.beaches.map((b, i) => btn('bch' + i, b.name)))) + row('Teleport: trains', grp(...(Rail.trains || []).map((tr) => btn('hz:train' + tr.k, 'Behind the ' + tr.name)))) + row('Planets: orbit', grp(...WK.BODIES.map((B) => btn('wk:orbit:' + B.id, B.name)))) + row('Planets: surface', grp(...WK.BODIES.filter((B) => B !== WK.SUN && !B.crush && B !== WK.HOME).map((B) => btn('wk:land:' + B.id, B.name)))) + row('Time of day', grp(btn('tod6', 'Dawn'), btn('tod12', 'Noon'), btn('tod18.5', 'Dusk'), btn('tod23', 'Night'))) + row('Traffic', grp(btn('traf', 'Spawn 10 cars'))) + row('Lawsuit', grp(btn('lawsuit', 'Get sued now'))) + row('Mishaps', grp(btn('tow', 'Wreck car (tow truck)'), btn('cops', 'Call the police'))) + row('Wanted level', grp(btn('wl1', '1★'), btn('wl2', '2★'), btn('wl3', '3★'), btn('wl4', '4★'), btn('wl5', '5★'), btn('wl0', 'Clear'), btn('bustme', 'Get busted')));
     const HP = Heist.P(), HN = heistName(Heist.k);
@@ -33993,6 +34196,7 @@ function onKey(code) {
   if (Grap.key(code)) return;   /* the grappling hook (07_grap.js) */
   if (Para.key(code)) return;   /* skydiving, the drop zone (08_para.js) */
   if (Surf.key(code)) return;
+  if (Suit.key(code)) return;
   if (Tank.key(code)) return;
   if (Guards.key(code)) return;
   if (Dunes.key(code)) return;
@@ -38499,7 +38703,7 @@ function step(dt) {
   if (Drag.on) { Drag.update(dt); carFx(dt); return; }
   if (Derby.on) { Derby.update(dt); carFx(dt); return; }   /* and the derby bowl */   /* so is the drag strip */   /* the stage is its own little world: no traffic, people, police or missions */
   /* world */
-  if (!(Fly.on && Fly.agl > 25) && !(Para.on && Para.p.agl > 40)) { updateTraffic(dt); updatePeds(dt); } Police.update(dt); if (Foot.on) Foot.scan(); Fly.scan(); Boat.scan(dt); if (!Rally.on && !Derby.on && !Drag.on) { Rail.update(dt); Heist.update(dt); Surf.update(dt); Surf.visual(dt, App.time); Para.update(); Para.visual(dt, App.time); Zom.update(dt); Timber.update(dt); Rumble.update(dt); Bastion.update(dt); Guards.update(dt); Heli.update(dt); Tank.update(dt); Rex.update(dt); Net.update(dt); Park.update(dt); Dunes.update(dt); Gorge.update(dt); Volc.update(dt); Wild.update(dt); } Talk.tick(dt); Rel.tick(dt); Home.tick(dt); Shop.tick(); Wk.tick(); Ven.tick(); Bld.tick(); Race.tick(); Race.update(dt); Split.update(dt); Jack.tick(dt); Fare.tick(dt); Court.tick(dt); updateMission(dt); Story.tick(dt); VM.update(dt); updateGPS(dt);
+  if (!(Fly.on && Fly.agl > 25) && !(Para.on && Para.p.agl > 40)) { updateTraffic(dt); updatePeds(dt); } Police.update(dt); if (Foot.on) Foot.scan(); Fly.scan(); Boat.scan(dt); if (!Rally.on && !Derby.on && !Drag.on) { Rail.update(dt); Heist.update(dt); Surf.update(dt); Surf.visual(dt, App.time); Para.update(); Para.visual(dt, App.time); Zom.update(dt); Timber.update(dt); Rumble.update(dt); Bastion.update(dt); Guards.update(dt); Heli.update(dt); Tank.update(dt); Suit.update(dt); Rex.update(dt); Net.update(dt); Park.update(dt); Dunes.update(dt); Gorge.update(dt); Volc.update(dt); Wild.update(dt); } Talk.tick(dt); Rel.tick(dt); Home.tick(dt); Shop.tick(); Wk.tick(); Ven.tick(); Bld.tick(); Race.tick(); Race.update(dt); Split.update(dt); Jack.tick(dt); Fare.tick(dt); Court.tick(dt); updateMission(dt); Story.tick(dt); VM.update(dt); updateGPS(dt);
   if (Waypoint.on && !Mi && Math.hypot(Waypoint.x - Pl.x, Waypoint.z - Pl.z) < 28) { Waypoint.on = false; GPS.t = 0; UI.toast('Destination reached', 'good'); }
   carFx(dt);
 }
@@ -38613,7 +38817,7 @@ async function boot() {
     console.error(err); E.loadmsg.textContent = 'Could not start the 3D view: ' + (err && err.message ? err.message : err); window.__bootError = String(err && err.stack || err);
   }
 }
-window.__game = { get scene() { return scene; }, Bastion, BASTION, BS_L, BS_HB, Guards, BSG, Heli, BSH, Tank, TANK, Gorge, GORGE, Rumble, RUMBLE, Timber, TIMB, Ravine, RAVINE, curColor, get CUR() { return CUR; }, Net, NET, Rex, REX, Waypoint, Split, SPLIT, Bridge, BRIDGE, Para, PARA, Park, PARK, Grap, GRAP, Dyn, Zom, ZOM, Fight, Air, GOpen, GOPEN, Gate, GATE, Daily, DAILY_POOL, News, NEWS, segs, NR, nearestRoad, computeRoute, roadPoint, links, ISLE2, FM, Far, bchSite, Quake, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
+window.__game = { get scene() { return scene; }, Bastion, BASTION, BS_L, BS_HB, Guards, BSG, Heli, BSH, Tank, TANK, Suit, SUIT, SV, Gorge, GORGE, Rumble, RUMBLE, Timber, TIMB, Ravine, RAVINE, curColor, get CUR() { return CUR; }, Net, NET, Rex, REX, Waypoint, Split, SPLIT, Bridge, BRIDGE, Para, PARA, Park, PARK, Grap, GRAP, Dyn, Zom, ZOM, Fight, Air, GOpen, GOPEN, Gate, GATE, Daily, DAILY_POOL, News, NEWS, segs, NR, nearestRoad, computeRoute, roadPoint, links, ISLE2, FM, Far, bchSite, Quake, Ruin, RUIN_JOBS, AutoQ, Photo, Replay, PH_LOOKS, Dive, Duty, DUTY, pedNodePos, Hosp, renderNow: () => { scene.updateMatrixWorld(); renderFrame(Fx, App.time); }, Birds, Deer, Dolph, townAt, WxEv, WXEV, Ghost, Season, SEASONS, BDmg, SolidLast, Biz, BIZ, Pad, PedV, Colo, COLO, CO_FOES, Cbt, CB_W, CB_MOVES, Contact, RoadU, Gym, GYM_M, Dates, SIDE, Vit, VIT, Moto, isBike, BV, bvStyle, Wild, WILD_KINDS, Casino, csVal, csSlotPay, csRouletteWin, Cockpit, ckThemeOf, Story, STORY, SIDE, Phone, Cut, PLAY_MODE, endMission, Volc, VOLC, VOL, volcLift, volcLakeY, DEV_PLACES, Int, Bld, INT_KINDS, Jail, intSave, BankJob, KIT, kitDef, kitParts, kitDefault, HEIST_PRIZES, Part, L, Surf, Dunes, Rail, Beach, Heist, Wanted, GAR, terrainHeight, NR, Derby, DD, applyCar, buildCarModel, CAR_BY_ID, Env, get renderer() { return renderer; }, writePeds, Cam, Human, HU, Peds, Foot, Setup, TU, TU_PRESETS, CARS, CARP, tune, Drag, DG, DG_TIERS, Rally, RR, RY, RY_STAGES, RYG, RW, RY_FEATS, WK, Wk, WkF, WKSim, WKG, WKS, WkE, qfromAxes3, Dmg, Mech, RACE_DIFF, Wreck, Jack, JACK_MODELS, Race, Bots, Crash, newCarState, Track, TRK, Col, COLK, Ven, VDEF, venSave, VM, VMD, VMK, towns, roads, Dock, MARINA, Boat, Boats, BSPEC, HB, solidHit, TREE, Air, AIR, Fly, Planes, PSPEC, Rel, REL_ROSTER, Shop, COS, Cosm, Biome, Weather, REG, Bust, CR, Fight, Police, Wanted, WANT, footBlockedAt, findNearestRoadPoint, Tow, GAR, Home, GP, Foot, Talk, Fare, Pl, pedHit, getMoney: () => save.money, get save() { return save; }, getLaw: () => save.law, Court, CR, Peds, pedSpawn, Dyn, abortMission, stepSim: step, frame, Env, Wheels, updateWheels, updateCamera, groundAt, buildCarModel, carSpec, TRAFFIC_DEFS, secAt, disposeCar, THREE_: THREE, TREE, GB, addTree, addGrass, terrainHeight, fbm, noise2, sstep, Dev, devReset, CARS, CAR_BY_ID, applyCar, stepCar, CARP, roads, loadAround, carThumb, car, App, UI, Chunks, Post, Cam, Keys, missions, towns, spawnAt, get Mi() { return Mi; }, startMission, applyQuality, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, Snd, WorldMap, MView, Mirror, MAT, Cockpit, Q: () => Q, hasPost: () => hasPost, key(code, down) { Keys[code] = down; if (down) onKey(code); }, tune };
 boot();
 
 })();

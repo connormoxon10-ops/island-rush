@@ -19,6 +19,7 @@ Guards.plan = function () {
   const patrol = (pts, y) => G.push({ kind: 'patrol', pts, y: y == null ? H : y });
   post(-F + 6, 13, -Math.PI / 2); post(-F + 6, -13, -Math.PI / 2);                          /* the gate */
   post(L.hq[0] - 5, L.hq[1] + L.hq[3] / 2 + 3, 0); post(L.hq[0] + 5, L.hq[1] + L.hq[3] / 2 + 3, 0);   /* the HQ door */
+  post(SV.u0 - 5, SV.v0 - 4, -Math.PI / 2); post(SV.u0 - 5, SV.v1 + 4, -Math.PI / 2);   /* the TEMPEST vault's ramp (08_suit.js) */
   post(L.shed[0] - 25, L.shed[1] + 20, 0.3); post(L.yard[0] + 30, L.yard[1] + 10, -1.2);        /* the motor pool */
   for (const p of L.pads) post(p[0] + 14, p[1] - 8, -2.2);                                       /* the helipads */
   post(BS_HB.u0 + 12, -20, -Math.PI / 2, A); post(BS_HB.u0 + 30, 30, -1.3, A);                    /* the quay */
@@ -167,6 +168,7 @@ Guards.fire = function (g, T, dt) {
   if (hit) Guards.hitPlayer(T, BSG.DMG); else emit(Part.smoke, ex, Math.max(ey - 1, terrainHeight(ex, ez) + 0.1), ez, 0, 1, 0, 0.6, 0.3, 0.8, 0.5, 0.45, 0.38, 0.6, 0.2);
 };
 Guards.hitPlayer = function (T, dmg) {
+  if (T.k === 'foot' && Suit.on) dmg *= SUIT.ARMOUR;   /* the powered suit shrugs most of it off */
   if (T.k === 'foot') { Vit.hurt(dmg, 'Knocked out by Fort Bastion\'s guards'); Cam.shake = Math.max(Cam.shake, 0.4); }
   else if (T.k === 'car') { if (Tank.mine()) Tank.hit(dmg * 0.15, 'rifle'); else { car.health -= dmg * 0.5; if (car.health <= 0) { car.wrecked = 3; Vit.hurt(100, 'Knocked out by Fort Bastion\'s guards'); } } }
   else if (T.k === 'air' && Fly.p) { Fly.p.bdmg = (Fly.p.bdmg || 0) + dmg * 0.25; if (Fly.p.bdmg > 100) Fly.crash('Shot down by Fort Bastion\'s guards', false); }

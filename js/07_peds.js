@@ -331,7 +331,7 @@ function writePeds(time) {
   }
   if (av) pedPose(Foot.ped, time, dt, !Foot.tp, false);
   Beach.pose(time, dt);   /* the people on the beaches */
-  Zom.pose(time, dt); Guards.pose(time, dt);   /* and on a zombie night, the dead (14_zom.js) */
+  Zom.pose(time, dt); Guards.pose(time, dt); Suit.pose(time, dt);   /* and on a zombie night, the dead (14_zom.js) */
   for (const h of HU.live) if (h.seen !== HU.frame) { Human.dispose(h); h.dead = true; HU.live.delete(h); }   /* whoever was not drawn this frame has left */
 }
 /* one leg of the walk at phase f (0 = heel strike): the ankle is carried back along the ground through stance (so the foot is planted, not sliding), peels off heel first,
@@ -468,6 +468,8 @@ function pedPose(p, time, dt, hideHead, far) {
   /* crouched, sneaking: hips and knees deeply bent, the body low and leaning forward, arms drawn in, head up to look ahead (07_foot.js) */
   if (p.crouch > 0.01 && !p.jump) { const c = p.crouch; thL += c * 0.8; thR += c * 0.8; bnL += c * 1.45; bnR += c * 1.45; lean += c * 0.55; nod -= c * 0.4; toL -= c * 0.25; toR -= c * 0.25;
     aL = lerp(aL, 0.45 + aL * 0.4, c); aR = lerp(aR, 0.45 + aR * 0.4, c); eL = lerp(eL, 1.25, c); eR = lerp(eR, 1.25, c); spread = lerp(spread, 0.16, c); if (yHipG > 0) yHipG -= c * 0.34; }
+  /* flying in the powered suit: legs together and straight, arms back along the sides, palms down (08_suit.js) */
+  if (p.suitFly) { thL = thR = 0.06; bnL = bnR = 0.08; aL = aR = -0.32; eL = eR = 0.12; spread = 0.22; lean = 0; }
   if (p.wave > 0) { aR = 2.75; eR = 0.35 + 0.5 * Math.sin(time * 10); eyR = 0; spread = 0.2; }
   if (p.pn > 0) {
     /* punch: rest -> guard -> strike -> hold -> back; the other fist stays up, the torso twists into it */
