@@ -200,6 +200,7 @@ UI.update = function (dt) {
   else if (!Fly.on && !Boat.on && Surf.prompt(pr)) { /* Surf Club */ }
   else if (Foot.on && Suit.prompt(pr)) { /* the TEMPEST suit (08_suit.js) */ }
   else if (Foot.on && Guards.prompt(pr)) { /* a takedown (08_basguard.js) */ }
+  else if (!Foot.on && !Fly.on && !Boat.on && AF.prompt(pr)) { /* The Anomaly's flight, shield and turret (15_anomfly.js) */ }
   else if (!Fly.on && !Boat.on && Tank.prompt(pr)) { /* Fort Bastion's tank (08_bastank.js) */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Dunes.prompt(pr)) { /* Dune Dash */ }
   else if (!Foot.on && !Fly.on && !Boat.on && Gorge.prompt(pr)) { /* Gorge Trail */ }
@@ -512,6 +513,7 @@ function onKey(code) {
   if (Surf.key(code)) return;
   if (Suit.key(code)) return;
   if (Tank.key(code)) return;
+  if (AF.key(code)) return;   /* The Anomaly: X transforms, B fires (15_anomfly.js) */
   if (Heli.key(code)) return;
   if (Guards.key(code)) return;
   if (Dunes.key(code)) return;
@@ -585,7 +587,7 @@ function approach(v, t, r) { return v < t ? Math.min(t, v + r) : Math.max(t, v -
 function readControls(dt) {
   const c = car, K = Keys, A = !Split.on;   /* split screen: the arrows and the right-hand keys belong to player 2 (08_split.js) */
   let st = ((K.KeyA || (A && K.ArrowLeft)) ? 1 : 0) - ((K.KeyD || (A && K.ArrowRight)) ? 1 : 0) + TouchIn.l - TouchIn.r;
-  let th = (K.KeyW || (A && K.ArrowUp)) ? 1 : 0, br = (K.KeyS || (A && K.ArrowDown)) ? 1 : 0, hand = K.Space ? 1 : 0, nit = !!(K.ShiftLeft || (A && K.ShiftRight)), back = !!K.KeyB, analog = false;
+  let th = (K.KeyW || (A && K.ArrowUp)) ? 1 : 0, br = (K.KeyS || (A && K.ArrowDown)) ? 1 : 0, hand = K.Space ? 1 : 0, nit = !!(K.ShiftLeft || (A && K.ShiftRight)), back = !!K.KeyB && !AF.mine() && !Tank.mine(), analog = false;
   th = Math.max(th, TouchIn.gas); br = Math.max(br, TouchIn.brk); hand = Math.max(hand, TouchIn.hand); nit = nit || !!TouchIn.nit;
   let pads = null; try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (er) { pads = null; } let gp = null; if (Split.on) gp = Split.pad(0); else if (pads) for (const p of pads) if (p && p.connected) { gp = p; break; }
   if (gp) {

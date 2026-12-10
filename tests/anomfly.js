@@ -1,0 +1,80 @@
+/* The Anomaly's jet mode, force field and nose turret: no wheels; X takes off (wings out, it rises), W thrust, A/D turn, Space climbs, Z dives, X sets down on land;
+   the turret follows the aim and fires bolts with B; crashes crack the shield (not the car), enough of them shatter it into shards, it rebuilds after 30 s;
+   gunfire is taken by the shield too; flown into the ground, the shield takes it.
+   usage: node tests/anomfly.js ; env OUT=dir for pictures */
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+const OUT = process.env.OUT || '';
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const page = await (await browser.newContext({ viewport: { width: 960, height: 540 } })).newPage(); const logs = [];
+  page.on('pageerror', (e) => logs.push('PAGEERROR: ' + String(e.stack || e).slice(0, 600)));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await page.addInitScript(() => { window.__noAdapt = true; try { localStorage.setItem('island-rush-v1', JSON.stringify({ money: 1000, owned: { anomaly: true }, set: { quality: 'low', traffic: 'off', peds: 'off', cycle: 0 } })); } catch (e) { /* ignore */ } });
+  await page.goto('file://' + path.resolve(__dirname, '../dist/test.html'));
+  await page.waitForFunction(() => window.__ready || window.__bootError, null, { timeout: 600000 });
+  let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
+  const shot = async (name, fn) => { if (!OUT) return; const u = await page.evaluate(fn); fs.writeFileSync(path.join(OUT, name), Buffer.from(u.split(',')[1], 'base64')); };
+  const chase = () => { const g = window.__game; window.__now += 33; g.frame(window.__now); g.renderNow(); return g.renderer.domElement.toDataURL('image/jpeg', 0.85); };
+  const side = () => { const g = window.__game, c = g.car, cam = g.camera; window.__now += 33; g.frame(window.__now); g.Cam.hold = true; cam.position.set(c.x + Math.sin(c.yaw + 0.9) * 9, c.y + 3.2, c.z + Math.cos(c.yaw + 0.9) * 9); cam.lookAt(c.x, c.y + 1.4, c.z); cam.updateMatrixWorld(); g.renderNow(); g.Cam.hold = false; return g.renderer.domElement.toDataURL('image/jpeg', 0.85); };
+
+  const a = await page.evaluate(() => { const g = window.__game; g.App.start(); window.requestAnimationFrame = () => 0; window.__now = performance.now(); window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 33; g.frame(window.__now); } }; g.App.tod = 13;
+    g.applyCar('anomaly', true); const x = g.Air.s.cx - 300, z = g.Air.s.cz - 30; g.loadAround(x, z, 40); g.spawnAt(x, z, Math.PI / 2); g.Cam.view = 2; window.__run(20);
+    let wheels = 0; for (const k in g.Wheels.sets) wheels += g.Wheels.sets[k].n; const sh = g.car.body ? null : null; void sh;
+    const P = g.AF.grp && g.AF.grp.userData.parts; return { cur: g.CUR.id, wheels, nw: !!g.CAR_BY_ID.anomaly.body.noWheels, parts: P ? ['tur', 'gun', 'wL', 'wR'].every((n) => P[n]) : false, shield: !!(g.AF.grp && g.AF.grp.userData.afShield), hud: !!document.getElementById('afHud') && !document.getElementById('afHud').hidden }; });
+  console.log(JSON.stringify(a));
+  ok(a.cur === 'anomaly' && a.nw && a.wheels === 0, 'The Anomaly has no wheels at all (0 drawn)');
+  ok(a.parts, 'it has a nose turret and folding wings');
+  ok(a.shield && a.hud, 'it wears a force field, with a bar on the HUD');
+  await shot('anom_car.jpg', side);
+
+  const f = await page.evaluate(() => { const g = window.__game, c = g.car, gh0 = g.terrainHeight(c.x, c.z); g.key('KeyX', true); g.key('KeyX', false); window.__run(45);
+    const r = { mode: g.AF.mode, k: +g.AF.k.toFixed(2), up: +(c.y - gh0).toFixed(1) }; g.key('KeyW', true); window.__run(150); r.spd = Math.round(g.AF.spd * 3.6); r.alt1 = +(c.y - Math.max(g.terrainHeight(c.x, c.z), 0)).toFixed(1);
+    const y0 = c.yaw; g.key('KeyA', true); window.__run(45); g.key('KeyA', false); r.turn = Math.round((c.yaw - y0) * 57.3); r.bank = +g.AF.bank.toFixed(2); window.__run(20);
+    const h0 = c.y; g.key('Space', true); window.__run(60); g.key('Space', false); r.climb = +(c.y - h0).toFixed(1); window.__run(30); const h1 = c.y; g.key('KeyZ', true); window.__run(30); g.key('KeyZ', false); r.dive = +(h1 - c.y).toFixed(1); window.__run(20);
+    return r; });
+  console.log(JSON.stringify(f));
+  ok(f.mode === 'fly' && f.k === 1 && f.up > 4, 'X: the wings slide out and it lifts off (' + f.up + ' m up)');
+  ok(f.spd > 380, 'W: thrust to ' + f.spd + ' km/h');
+  ok(f.turn > 40 && f.bank > 0.3, 'A: banks (' + f.bank + ') and turns ' + f.turn + '°');
+  ok(f.climb > 20 && f.dive > 15, 'Space climbs ' + f.climb + ' m, Z dives ' + f.dive + ' m');
+  await shot('anom_jet_chase.jpg', chase);
+  await shot('anom_jet_side.jpg', side);
+
+  const t = await page.evaluate(() => { const g = window.__game, A = g.AF; g.Cam.lookYaw = 0.9; g.Cam.dragging = true; window.__run(20); const tY = +A.tY.toFixed(2); g.Cam.dragging = false; g.Cam.lookYaw = 0; window.__run(20);
+    g.key('KeyB', true); window.__run(1); const n1 = A.bolts.length; window.__run(8); const n2 = A.bolts.length; g.key('KeyB', false); window.__run(70); return { tY, back: +A.tY.toFixed(2), n1, n2, after: A.bolts.length }; });
+  console.log(JSON.stringify(t));
+  ok(Math.abs(t.tY - 0.9) < 0.1 && Math.abs(t.back) < 0.1, 'the turret turns to where you aim (' + t.tY + ' rad) and back');
+  ok(t.n1 >= 1 && t.n2 > t.n1 && t.after === 0, 'B fires bolts while held (' + t.n2 + ' in flight), and they burst or fade');
+
+  /* flown into the ground: the shield takes it, the car doesn't */
+  const gnd = await page.evaluate(() => { const g = window.__game, A = g.AF, c = g.car; c.health = 100; g.key('KeyW', true); g.key('KeyZ', true); let n = 0; while (n < 400 && A.sh >= 100) { window.__run(1); n++; } g.key('KeyZ', false); g.key('KeyW', false); window.__run(5);
+    return { sh: Math.round(A.sh), hp: Math.round(c.health), fly: A.fly, n }; });
+  console.log(JSON.stringify(gnd));
+  ok(gnd.sh < 100 && gnd.hp === 100 && gnd.fly, 'dived into the ground: the force field takes it (' + gnd.sh + '%), the car is untouched, still flying');
+
+  const l = await page.evaluate(() => { const g = window.__game, A = g.AF, c = g.car; g.key('KeyS', true); window.__run(90); g.key('KeyS', false); g.key('KeyX', true); g.key('KeyX', false); const m = A.mode; let n = 0; while (A.fly && n < 600) { window.__run(1); n++; } window.__run(40);
+    return { m, mode: A.mode, air: c.air, k: +A.k.toFixed(2), s: +(n / 30).toFixed(1), gap: +(c.y - g.terrainHeight(c.x, c.z)).toFixed(2) }; });
+  console.log(JSON.stringify(l));
+  ok(l.m === 'down' && l.mode === 'car' && !l.air && l.k === 0 && Math.abs(l.gap) < 0.6, 'X sets it down (' + l.s + ' s) and it folds back into a car');
+
+  const s = await page.evaluate(() => { const g = window.__game, A = g.AF, c = g.car; g.AF.restore(''); window.__run(5); c.health = 100; const sh0 = A.sh;
+    c.cx = c.x + Math.sin(c.yaw) * 3; c.cz = c.z + Math.cos(c.yaw) * 3; const took = A.absorb(c, 22); window.__run(3);
+    const px = A.cv.getContext('2d').getImageData(0, 0, A.cv.width, A.cv.height).data; let lit = 0; for (let i = 0; i < px.length; i += 16) if (px[i] > 100) lit++;
+    const r = { took, d1: Math.round(sh0 - A.sh), hp: Math.round(c.health), lit, col: A.mat.uniforms.uCol.value.toArray().map((v) => +v.toFixed(2)) };
+    c.health -= 10; window.__run(2); r.gun = Math.round(c.health); r.d2 = Math.round(sh0 - A.sh); return r; });
+  console.log(JSON.stringify(s));
+  ok(s.took && s.d1 > 20 && s.hp === 100 && s.lit > 200, 'a crash cracks the force field where it hit (-' + s.d1 + '%), the car takes nothing');
+  ok(s.gun === 100 && s.d2 > s.d1, 'gunfire is taken by the force field too');
+  await shot('anom_cracked.jpg', side);
+  const sh = await page.evaluate(() => { const g = window.__game, A = g.AF, c = g.car; let hits = 0; while (A.shOn && hits < 20) { c.cx = c.x + (Math.random() - 0.5) * 4; c.cz = c.z + (Math.random() - 0.5) * 6; A.absorb(c, 18); hits++; window.__run(4); }
+    const r = { hits, on: A.shOn, shards: A.shards.reduce((n, q) => n + q.list.length, 0), vis: A.grp.userData.afShield.visible }; window.__run(8); r.taken = A.absorb(c, 20); r.hp = Math.round(c.health); return r; });
+  console.log(JSON.stringify(sh));
+  ok(!sh.on && sh.shards > 50 && !sh.vis, 'enough hits and it shatters into ' + sh.shards + ' shards (' + sh.hits + ' more hits)');
+  ok(!sh.taken, 'with it down, crashes hurt the car again');
+  await shot('anom_shatter.jpg', side);
+  const rg = await page.evaluate(() => { const g = window.__game, A = g.AF; g.car.health = 100; window.__run(960); return { on: A.shOn, sh: A.sh, vis: A.grp.userData.afShield.visible }; });
+  ok(rg.on && rg.sh === 100 && rg.vis, 'it rebuilds itself after 30 s');
+
+  console.log(logs.length ? logs.join('\n') : 'no page errors'); if (logs.length) fails++;
+  console.log(fails ? fails + ' FAILED' : 'ALL OK'); await browser.close(); process.exit(fails ? 1 : 0);
+})();

@@ -1,0 +1,325 @@
+/* ================= THE ANOMALY: jet mode, the force field and the nose turret =================
+   X turns The Anomaly into a jet: the wings slide out of the hull, the halo ring lies down flat and it lifts off. W is thrust, S slows you, A/D bank and turn,
+   Space climbs and Z dives (slow or stopped, they lift you and sink you straight up and down), Shift boosts. X again and it sets down and folds back into a car.
+   It wears a force field: a bubble of translucent blue hexagons that takes every hit for you. Each crash cracks the hexagons where you hit (the harder, the
+   bigger the cracks), the worst hit pop out and leave holes, and when it has taken enough the whole bubble shatters in a shower of glass hexagons. It rebuilds itself 30 seconds later, or at once in your garage.
+   A twin-barrelled turret on the nose follows your aim (drag the view) and locks on to a target close to it; hold B or the mouse button to fire plasma bolts. */
+const AFC = { VMAX: 125, BOOST: 215, ACC: 28, BRK: 42, CLIMB: 0.7, DIVE: -0.85, HOVER: 14, MORPH: 1.1, SH: 100, REGEN: 30, BOLT_V: 320, RATE: 0.13, LIFE: 1.6, AIM: 0.32, RANGE: 450 };
+const AF = { mode: 'car', fly: false, k: 0, spd: 0, fp: 0, bank: 0, vv: 0, sh: AFC.SH, shOn: true, regenT: 0, grow: 1, flash: 0, tY: 0, tP: 0, rel: 0, side: 1, bolts: [], shards: [], hintT: 0, hp0: 100, was: false, mouse: false, grp: null, wetT: 0, camP: null };
+const _afC = new THREE.Color(), _afV = new THREE.Vector3(), _afW = new THREE.Vector3(), _afG = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
+
+AF.mine = () => !!(typeof CUR !== 'undefined' && CUR && CUR.id === ANOM.ID);
+AF.free = () => !Race.on && !Rally.on && !Derby.on && !Drag.on && !Split.on;
+AF.ok = () => AF.mine() && !Foot.on && !Fly.on && !Boat.on && App.mode === 'play' && AF.free() && car.wrecked <= 0;
+AF.up = () => AF.mine() && AF.shOn && !Foot.on && !Rally.on && !Derby.on && !Drag.on;
+
+/* ---------- keys and the mouse ---------- */
+AF.key = function (code) {
+  if (!AF.mine() || Foot.on || Fly.on || Boat.on || App.mode !== 'play') return false;
+  if (code === 'KeyX') { if (!AF.ok()) return false; if (AF.mode === 'car') AF.takeOff(); else if (AF.mode === 'down') { AF.mode = 'fly'; UI.toast('Flying on', 'info'); } else AF.setDown(); return true; }
+  if (code === 'KeyB') { if (AF.free()) AF.fire(); return true; }
+  return false;
+};
+window.addEventListener('mousedown', (e) => { if (e.button === 0 && typeof App !== 'undefined' && App.mode === 'play' && AF.mine() && !Foot.on && !Fly.on && !Boat.on && e.target && e.target.tagName === 'CANVAS') { AF.mouse = true; if (AF.free()) AF.fire(); } });
+window.addEventListener('mouseup', (e) => { if (e.button === 0) AF.mouse = false; });
+
+/* ---------- take off, set down ---------- */
+AF.takeOff = function () {
+  const c = car; AF.mode = 'up'; AF.fly = true; AF.spd = Math.max(0, c.speed); AF.fp = 0.25; AF.bank = 0; AF.vv = 10; AF.hintT = 14; c.air = true; c.vyPrev = 0;
+  UI.toast('Jet mode · W thrust · A/D bank · Space climbs · Z dives · X sets down', 'good');
+  if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.9, 0.35, 300, 3000, Snd.sfx); [220, 330, 440, 660].forEach((f, i) => Snd.tone(t + i * 0.09, f, 0.3, 'sawtooth', 0.05, 2500, 0.01, Snd.sfx)); }
+};
+AF.setDown = function () { AF.mode = 'down'; UI.toast('Setting down · X to keep flying', 'info'); if (Snd.ok) Snd.whoosh(); };
+AF.touch = function (c) {
+  AF.mode = 'car'; AF.fly = false; c.air = false; c.vy = c.vyPrev = 0; c.pitch = c.roll = 0; c.w = 0; c.airT = 0;
+  const s = Math.sin(c.yaw), co = Math.cos(c.yaw); c.speed = c.vx * s + c.vz * co; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.4, 0.3, 0, 900, Snd.sfx);
+};
+AF.land = function () { AF.mode = 'car'; AF.fly = false; AF.k = 0; AF.spd = 0; AF.vv = 0; AF.bank = 0; AF.fp = 0; };
+AF.floor = function (x, z) { groundAt(x, z, _afG); return Math.max(_afG.h, 0.25); };
+AF.wet = (x, z) => terrainHeight(x, z) < 0.2 && _afG.h < 0.3;
+
+/* ---------- the flight model: one physics sub-step, in place of the car's ---------- */
+AF.sub = function (c, h) {
+  const K = Keys, sp0 = AF.spd, landing = AF.mode === 'down';
+  let th = (K.KeyW || K.ArrowUp) ? 1 : 0, br = (K.KeyS || K.ArrowDown) ? 1 : 0, up = K.Space ? 1 : 0, dn = (K.KeyZ || K.ControlLeft) ? 1 : 0;
+  let st = ((K.KeyA || K.ArrowLeft) ? 1 : 0) - ((K.KeyD || K.ArrowRight) ? 1 : 0) + TouchIn.l - TouchIn.r; st = clamp(st, -1, 1);
+  th = Math.max(th, TouchIn.gas); br = Math.max(br, TouchIn.brk); up = Math.max(up, TouchIn.hand); const boost = !!(K.ShiftLeft || K.ShiftRight || TouchIn.nit);
+  /* speed: thrust up to cruise (or boost), brakes, and a little drag so it glides */
+  const vmax = boost ? AFC.BOOST : AFC.VMAX;
+  if (landing) AF.spd = Math.max(0, AF.spd - Math.max(14, AF.spd * 0.5) * h);
+  else if (th) AF.spd = AF.spd < vmax ? Math.min(vmax, AF.spd + AFC.ACC * (boost ? 1.8 : 1) * h) : Math.max(vmax, AF.spd - 30 * h);
+  else if (br) AF.spd = Math.max(0, AF.spd - AFC.BRK * h);
+  else AF.spd = Math.max(0, AF.spd - (3 + AF.spd * 0.02) * h);
+  const sp = AF.spd, fast = clamp(sp / 45, 0, 1);
+  /* turning: it banks into the turn; slow or hovering, it turns on the spot */
+  AF.bank += (st * (0.25 + 0.65 * fast) - AF.bank) * Math.min(1, h * 4); c.yaw += st * lerp(1.7, 0.8, fast) * h;
+  /* climbing and diving: the nose follows Space / Z and levels itself when you let go */
+  const want = landing ? -0.22 : up ? AFC.CLIMB : dn ? AFC.DIVE : 0; AF.fp += (want * fast - AF.fp) * Math.min(1, h * 2.2);
+  /* the lift: it holds its height on its own; slow, Space and Z take it straight up or down */
+  const vvT = landing ? -6 - 4 * (1 - fast) : (up - dn) * AFC.HOVER * (1 - fast) + (AF.mode === 'up' ? 9 * (1 - AF.k) : 0); AF.vv += (vvT - AF.vv) * Math.min(1, h * 3);
+  const cp = Math.cos(AF.fp);
+  c.vx = Math.sin(c.yaw) * cp * sp; c.vz = Math.cos(c.yaw) * cp * sp; c.vy = Math.sin(AF.fp) * sp + AF.vv;
+  c.x += c.vx * h; c.z += c.vz * h; c.y = Math.min(2400, c.y + c.vy * h);
+  /* the ground: a gentle touch sets it down; flown into it, it bounces and the shield (or the car) takes it */
+  const gh = AF.floor(c.x, c.z);
+  if (c.y <= gh) {
+    const imp = -c.vy; c.y = gh;
+    if (landing) { if (!AF.wet(c.x, c.z)) { AF.touch(c); AF.post(c, th, br); return; } AF.vv = 2; if ((AF.wetT || 0) < App.time) { AF.wetT = App.time + 4; UI.toast('Not on the water · find land to set down', 'bad'); } }
+    else { if (imp > 6) c.landImpact = Math.max(c.landImpact || 0, imp); AF.fp = Math.max(-AF.fp * 0.3, 0.05); AF.vv = Math.max(AF.vv, 0); if (imp > 6) AF.spd *= 0.75; }
+  }
+  /* walls, trees and buildings: the car's own collisions push it out and slow it */
+  c.w = 0; const cf = c.crashFlag; collideStatic(c, CARP); c.w = 0;
+  if (c.crashFlag > cf) AF.spd = Math.min(AF.spd, Math.hypot(c.vx, c.vz) / Math.max(0.3, cp));
+  AF.post(c, th, br); void sp0;
+};
+AF.post = function (c, th, br) {
+  c.speed = AF.fly ? AF.spd : c.speed; c.pitch = AF.fly ? AF.fp * 0.85 : 0; c.roll = AF.fly ? -AF.bank : 0; c.air = AF.fly; c.airT = 0; c.axL = c.ayL = 0; c.thr = th; c.brk = br;
+  c.nitroUse = false; c.drifting = false; c.slip = 0; c.driftAng = 0; c.braking = false; c.gear = Math.min(6, 1 + Math.floor(c.speed / 20)); c.rpm = 2200 + (c.speed % 20) * 220; c.surf.water = false; c.vyPrev = c.vy; c.steer = c.delta = 0;
+};
+
+/* ---------- each frame ---------- */
+AF.update = function (dt) {
+  const mine = AF.mine() && !Foot.on && !Fly.on && !Boat.on;
+  if (AF.fly && (!mine || car.wrecked > 0 || !AF.free())) AF.land();
+  if (!AF.mine()) { AF.was = false; AF.k = 0; AF.stepBolts(dt); AF.stepShards(dt); AF.hud(false); return; }
+  /* the wings and halo: out while flying, in while setting down */
+  AF.k = approach(AF.k, AF.mode === 'up' || AF.mode === 'fly' ? 1 : 0, dt / AFC.MORPH); if (AF.mode === 'up' && AF.k >= 1) AF.mode = 'fly';
+  if (AF.fly) AF.jetFx(dt); else if (Snd.ok && AF.k > 0) Snd.loopSet('afjet', 60, 0, 'sawtooth', 600);
+  /* the shield: anything that got past it this frame (gunfire, shells) it takes instead */
+  if (AF.was && AF.up() && car.health < AF.hp0 - 0.01 && car.wrecked <= 0 && !devOn('god')) { const d = AF.hp0 - car.health; car.health = AF.hp0; AF.damage(d * 1.4, null); }
+  if (!AF.shOn) { AF.regenT -= dt; if (AF.regenT <= 0) AF.restore('Force field rebuilt'); }
+  if (GAR.ok && GAR.inside && (!AF.shOn || AF.sh < AFC.SH)) AF.restore('Force field repaired');
+  AF.flash = Math.max(0, AF.flash - dt * 1.6); AF.grow = Math.min(1, AF.grow + dt * 1.8); AF.hintT = Math.max(0, AF.hintT - dt);
+  if (!AF.was) { AF.was = true; AF.hintT = 10; }
+  AF.aim(dt); AF.rel = Math.max(0, AF.rel - dt); if ((Keys.KeyB || AF.mouse) && AF.rel <= 0 && !Foot.on && !Fly.on && !Boat.on && AF.free() && App.mode === 'play') AF.fire();
+  AF.stepBolts(dt); AF.stepShards(dt); AF.shieldLook(dt); AF.hud(!Foot.on && !Fly.on && !Boat.on);
+  AF.hp0 = car.health;
+};
+AF.jetFx = function (dt) {
+  const b = car.body; if (!b) return; const n = Math.min(3, 1 + Math.floor(AF.spd / 50));
+  for (const [x, y] of [[-0.55, 1.52], [0.55, 1.52], [0, 1.75]]) for (let i = 0; i < n; i++) {
+    _afV.set(x, y + 0.05, -2.6); b.localToWorld(_afV); const bx = -Math.sin(car.yaw) * (6 + AF.spd * 0.1), bz = -Math.cos(car.yaw) * (6 + AF.spd * 0.1);
+    emit(Part.fire, _afV.x, _afV.y, _afV.z, car.vx * 0.9 + bx + (Math.random() - 0.5), car.vy * 0.9 + (Math.random() - 0.5), car.vz * 0.9 + bz + (Math.random() - 0.5), 0.12 + Math.random() * 0.08, 0.5, 1.4, 1, 0.35, 0.95, 1, 0);
+  }
+  if (AF.vv > 3 || (AF.spd < 20 && AF.k > 0.5)) { _afV.set((Math.random() - 0.5) * 2, 1.0, (Math.random() - 0.5) * 3); b.localToWorld(_afV); emit(Part.fire, _afV.x, _afV.y, _afV.z, 0, -8, 0, 0.18, 0.6, 1.5, 0.45, 0.8, 1, 0.9, 0); }
+  if (Snd.ok) Snd.loopSet('afjet', 70 + AF.spd * 1.1 + AF.vv * 3, 0.05 + Math.min(0.06, AF.spd * 0.0005), 'sawtooth', 600 + AF.spd * 12);
+};
+
+/* ---------- the camera: in jet mode the chase camera follows the climb and the dive ---------- */
+AF.camera = function (dt) {
+  if (!AF.fly || Foot.on || Cam.view !== 2 || devOn('free') || Cam.hold) { AF.camP = null; return; }
+  const c = car, ly = Cam.lookYaw + (Cam.back ? Math.PI : 0), yaw = c.yaw + ly, pit = AF.fp * 0.7 + Cam.lookPitch * 0.5, d = 11 + AF.spd * 0.035 + AF.k * 2;
+  const tx = c.x - Math.sin(yaw) * Math.cos(pit) * d, ty = c.y + 3.2 - Math.sin(pit) * d, tz = c.z - Math.cos(yaw) * Math.cos(pit) * d;
+  if (!AF.camP) AF.camP = new THREE.Vector3(camera.position.x, camera.position.y, camera.position.z);
+  const kk = Math.min(1, dt * 5); AF.camP.x += (tx - AF.camP.x) * kk; AF.camP.y += (ty - AF.camP.y) * kk; AF.camP.z += (tz - AF.camP.z) * kk;
+  AF.camP.y = Math.max(AF.camP.y, Math.max(terrainHeight(AF.camP.x, AF.camP.z), 0) + 1.2);
+  const sh = save.set.shake ? Cam.shake : 0; camera.position.set(AF.camP.x + (Math.random() - 0.5) * sh * 0.05, AF.camP.y + (Math.random() - 0.5) * sh * 0.05, AF.camP.z);
+  camera.lookAt(c.x + Math.sin(c.yaw) * 6, c.y + 1.8 + Math.sin(AF.fp) * 6, c.z + Math.cos(c.yaw) * 6); camera.rotation.z += -AF.bank * 0.35 * (Math.abs(ly) < 1 ? 1 : 0);
+};
+
+/* ---------- the turret ---------- */
+AF.targets = function () { return typeof Tank !== 'undefined' && Tank.targets ? Tank.targets() : []; };
+AF.aim = function (dt) {
+  const c = car, look = Cam.dragging || Math.abs(Cam.lookYaw) > 0.05 ? Cam.lookYaw : 0, yaw = c.yaw + look; let ay = look, ap = 0; AF.lock = null;
+  const tg = AF.targets().map((t) => { const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); return { t, d, da: Math.abs(angDiff(yaw, Math.atan2(dx, dz))) }; }).filter((q) => q.da < AFC.AIM && q.d > 6 && q.d < AFC.RANGE).sort((a, b) => a.da - b.da)[0];
+  if (tg) { const T = tg.t, dy = (T.y || 1) - (c.y + 2); AF.lock = T; ay = clamp(angDiff(c.yaw, Math.atan2(T.x - c.x, T.z - c.z)), -2.2, 2.2); ap = Math.atan2(dy, tg.d) - (AF.fly ? AF.fp * 0.85 : 0); }
+  ay = clamp(ay, -2.2, 2.2); ap = clamp(ap, -0.35, 0.6);
+  AF.tY += clamp(angDiff(AF.tY, ay), -dt * 4, dt * 4); AF.tP += clamp(ap - AF.tP, -dt * 2.5, dt * 2.5);
+};
+let _afBoltGeo = null, _afBoltMat = null, _afCoreMat = null;
+AF.fire = function () {
+  if (AF.rel > 0 || !AF.grp || !AF.grp.userData.parts || !AF.grp.userData.parts.gun) return; AF.rel = AFC.RATE;
+  const g = AF.grp.userData.parts.gun.userData.inner; AF.grp.updateMatrixWorld(true); AF.side = -AF.side;
+  const m = g.localToWorld(_afV.set(AF.side * 0.09, 1.99, 2.86)).clone(), f = g.localToWorld(_afW.set(AF.side * 0.09, 1.99, 3.86)).sub(m).normalize();
+  if (AF.lock) { const T = AF.lock, d = Math.hypot(T.x - m.x, (T.y || 1) - m.y, T.z - m.z), tof = d / AFC.BOLT_V; f.set(T.x + (T.vx || 0) * tof - m.x, (T.y || 1) - m.y, T.z + (T.vz || 0) * tof - m.z).normalize(); }
+  if (!_afBoltGeo) { _afBoltGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1); _afBoltGeo.rotateX(Math.PI / 2);
+    _afBoltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.35, 1.0), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    _afCoreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.92, 1), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }); }
+  const glow = new THREE.Mesh(_afBoltGeo, _afBoltMat), core = new THREE.Mesh(_afBoltGeo, _afCoreMat); glow.scale.set(0.16, 0.16, 4.2); core.scale.set(0.05 / 0.16, 0.05 / 0.16, 1.05); glow.add(core); glow.frustumCulled = false; scene.add(glow);
+  const B = { x: m.x, y: m.y, z: m.z, vx: f.x * AFC.BOLT_V + car.vx, vy: f.y * AFC.BOLT_V + (car.vy || 0), vz: f.z * AFC.BOLT_V + car.vz, t: 0, mesh: glow }; AF.bolts.push(B); AF.placeBolt(B);
+  emit(Part.fire, m.x, m.y, m.z, f.x * 6 + car.vx, f.y * 6, f.z * 6 + car.vz, 0.07, 0.7, 2, 0.8, 0.5, 1, 1, 0);
+  if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.tone(t, 1250, 0.09, 'sawtooth', 0.05, 5000, 0.002, Snd.sfx); Snd.tone(t, 420, 0.14, 'square', 0.035, 2200, 0.002, Snd.sfx); }
+  if (typeof Guards !== 'undefined') for (const gd of Guards.list) if (gd.mode !== 'down' && gd.mode !== 'alert' && Math.hypot(gd.x - car.x, gd.z - car.z) < 220) { Guards.raise(gd, { x: car.x, z: car.z }); break; }
+};
+AF.placeBolt = function (B) { B.mesh.position.set(B.x, B.y, B.z); B.mesh.lookAt(B.x + B.vx, B.y + B.vy, B.z + B.vz); };
+AF.stepBolts = function (dt) {
+  for (const B of AF.bolts) {
+    const n = 5, h = dt / n;
+    for (let i = 0; i < n && !B.dead; i++) {
+      B.x += B.vx * h; B.y += B.vy * h; B.z += B.vz * h; B.t += h;
+      if (B.y < Math.max(terrainHeight(B.x, B.z), 0)) { AF.boom(B.x, Math.max(B.y, terrainHeight(B.x, B.z), 0.2), B.z, terrainHeight(B.x, B.z) < 0); B.dead = true; break; }
+      if (solidHit(B.x, B.y, B.z, 0.1)) { AF.boom(B.x, B.y, B.z); B.dead = true; break; }
+      for (const T of AF.targets()) { const r = T.k === 'boat' ? 6 : T.k === 'cg' ? 4 : 1.4; if (Math.hypot(T.x - B.x, T.z - B.z) < r && Math.abs((T.y || 1) - B.y) < (T.k === 'guard' ? 1.6 : 4)) { AF.boom(B.x, B.y, B.z); B.dead = true; break; } }
+      if (B.t > AFC.LIFE) B.dead = true;
+    }
+    if (B.dead) { scene.remove(B.mesh); continue; }
+    AF.placeBolt(B); if (Math.random() < 0.5) emit(Part.spark, B.x, B.y, B.z, 0, 0, 0, 0.15, 0.25, 0.4, 0.8, 0.5, 1, 1, 0);
+  }
+  AF.bolts = AF.bolts.filter((B) => !B.dead);
+};
+/* a bolt bursting: a violet flash and sparks; it knocks down guards, sinks a patrol boat and wears down a coastal gun */
+AF.boom = function (x, y, z, water) {
+  if (water) for (let i = 0; i < 10; i++) emit(Part.smoke, x, 0.3, z, (Math.random() - 0.5) * 3, 3 + Math.random() * 5, (Math.random() - 0.5) * 3, 0.9, 0.6, 1.6, 0.92, 0.95, 1, 0.8, 9);
+  else { for (let i = 0; i < 16; i++) emit(Part.fire, x, y, z, (Math.random() - 0.5) * 12, Math.random() * 8, (Math.random() - 0.5) * 12, 0.2 + Math.random() * 0.2, 0.9, 1.8, 0.75, 0.4, 1, 1, 2); for (let i = 0; i < 6; i++) emit(Part.smoke, x, y, z, (Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3, 1.2, 1, 2.5, 0.3, 0.25, 0.35, 0.5, -0.2); sparks(x, y, z, 8, 5); }
+  const d = Math.hypot(x - Pl.x, z - Pl.z); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.25, 0.35 * clamp(1.2 - d / 300, 0.05, 1), 200, 5000, Snd.sfx);
+  if (typeof Tank === 'undefined') return;
+  for (const b of Tank.boats) if (b.hp > 0 && Math.hypot(b.x - x, b.z - z) < 7) Tank.sink(b);
+  for (const g of Tank.cg) if (g.hp > 0 && Math.hypot(g.x - x, g.z - z) < 6) { g.hp--; if (g.hp <= 0) UI.toast('Coastal gun destroyed', 'good'); }
+  for (const g of Guards.list) if (g.mode !== 'down' && Math.hypot(g.x - x, g.z - z) < 3.5 && Math.abs(g.y + 1 - y) < 3) { g.mode = 'down'; g.downT = BSG.DOWN_T; g.state = 'down'; g.vx = (g.x - x) * 0.8; g.vz = (g.z - z) * 0.8; g.vy = 2; }
+};
+
+/* ---------- the force field ---------- */
+/* the bubble: a Goldberg sphere of hexagon tiles (the dual of a finely split icosahedron: one tile round each of its corners; twelve of them are pentagons), each tile
+   a translucent blue pane with a bright rim and a gap to its neighbours. Every tile has its own health: hits crack the tiles round where they land, and the worst
+   hit ones pop out, leaving holes. A crack canvas (laid over the sphere by direction) carries the crack lines across them. */
+AF.cv = null; AF.tex = null; AF.mat = null; AF.geo = null; AF.tiles = null;
+AF.makeShield = function () {
+  const cv = AF.cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 512);
+  AF.tex = new THREE.CanvasTexture(cv); AF.tex.generateMipmaps = false; AF.tex.minFilter = THREE.LinearFilter;
+  /* the corners of the split icosahedron, merged, and the faces round each */
+  const ico = new THREE.IcosahedronGeometry(1, 6), pa = ico.attributes.position.array, key = (x, y, z) => Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+  const vid = new Map(), V = [], F = [];
+  for (let i = 0; i < pa.length; i += 9) { const f = []; for (let j = 0; j < 3; j++) { const x = pa[i + j * 3], y = pa[i + j * 3 + 1], z = pa[i + j * 3 + 2], k = key(x, y, z); if (!vid.has(k)) { vid.set(k, V.length); V.push(new THREE.Vector3(x, y, z).normalize()); } f.push(vid.get(k)); } F.push(f); }
+  const around = V.map(() => []), cen = F.map((f) => new THREE.Vector3().add(V[f[0]]).add(V[f[1]]).add(V[f[2]]).normalize());
+  F.forEach((f, i) => { for (const v of f) around[v].push(i); });
+  const pos = [], edge = [], hp = [], tiles = [], t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), q = new THREE.Vector3();
+  V.forEach((c, vi) => {
+    t1.set(Math.abs(c.y) < 0.9 ? 0 : 1, Math.abs(c.y) < 0.9 ? 1 : 0, 0).cross(c).normalize(); t2.copy(c).cross(t1);
+    const ring = around[vi].map((fi) => cen[fi]).sort((A, B) => Math.atan2(q.copy(A).dot(t2), q.copy(A).dot(t1)) - Math.atan2(q.copy(B).dot(t2), q.copy(B).dot(t1)));
+    const pts = ring.map((r) => r.clone().sub(c).multiplyScalar(0.86).add(c).normalize()), start = pos.length / 3;
+    for (let i = 0; i < pts.length; i++) { const A = pts[i], B = pts[(i + 1) % pts.length]; pos.push(c.x, c.y, c.z, A.x, A.y, A.z, B.x, B.y, B.z); edge.push(0, 1, 1); hp.push(1, 1, 1); }
+    tiles.push({ c, start, n: pts.length * 3, hp: 1 });
+  });
+  const geo = AF.geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.slice(), 3));
+  geo.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1)); geo.setAttribute('aHp', new THREE.Float32BufferAttribute(hp, 1)); AF.tiles = tiles; ico.dispose();
+  AF.mat = new THREE.ShaderMaterial({
+    uniforms: { uCol: { value: new THREE.Color(0.22, 0.62, 1.0) }, uA: { value: 0.5 }, uFlash: { value: 0 }, uT: { value: 0 }, uHit: { value: new THREE.Vector3(0, 0, 1) }, uCrack: { value: AF.tex } },
+    vertexShader: 'attribute float aEdge; attribute float aHp; varying float vE; varying float vH; varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vE = aEdge; vH = aHp; vP = position; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform vec3 uCol; uniform float uA; uniform float uFlash; uniform float uT; uniform vec3 uHit; uniform sampler2D uCrack; varying float vE; varying float vH; varying vec3 vN; varying vec3 vV; varying vec3 vP;\n' +
+      'void main(){ if (vH <= 0.0) discard; vec3 n = normalize(vN), v = normalize(vV); float fr = pow(1.0 - abs(dot(n, v)), 2.0);\n' +
+      ' vec3 d = normalize(vP); float u = atan(d.z, -d.x) / 6.2831853; u = u < 0.0 ? u + 1.0 : u; float cr = texture2D(uCrack, vec2(u, 1.0 - acos(clamp(d.y, -1.0, 1.0)) / 3.1415927)).r;\n' +
+      ' float rim = smoothstep(0.72, 0.97, vE); float sweep = 0.5 + 0.5 * sin(vP.y * 5.0 + vP.x * 2.0 - uT * 2.2); float hd = distance(d, uHit);\n' +
+      ' float rip = uFlash * (smoothstep(0.85, 0.0, hd) * 0.7 + smoothstep(0.1, 0.0, abs(hd - (1.0 - uFlash) * 1.6)));\n' +
+      ' float hurt = 1.0 - vH; float a = uA * (0.07 + 0.16 * fr + rim * (0.38 + 0.45 * fr) * (0.7 + 0.3 * sweep)) + rip * (0.25 + rim * 0.6) + cr * 0.85 + hurt * (0.12 + 0.4 * rim);\n' +
+      ' vec3 col = mix(uCol, vec3(0.85, 0.95, 1.0), clamp(rim * 0.35 + cr * 0.8 + rip * 0.4 + hurt * 0.5, 0.0, 1.0)); gl_FragColor = vec4(col, clamp(a, 0.0, 0.95)); }',
+    transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide
+  });
+};
+AF.attach = function (grp) {
+  if (grp.userData.afShield) { AF.grp = grp; return; } if (!AF.mat) AF.makeShield();
+  const m = new THREE.Mesh(AF.geo, AF.mat); m.name = 'afShield'; m.renderOrder = 10; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; grp.add(m); grp.userData.afShield = m; AF.grp = grp; AF.shieldLook(0);
+};
+/* a point on the shield, as a direction from its middle in its own space, to the crack canvas (the sphere's own uv) */
+AF.dirOf = function (P) {
+  const m = AF.grp && AF.grp.userData.afShield; if (!m || !P) { const a = Math.random() * TAU; return new THREE.Vector3(Math.sin(a) * 0.6, 0.3 + Math.random() * 0.3, Math.cos(a)).normalize(); }
+  m.updateMatrixWorld(true); return m.worldToLocal(P.clone()).normalize();
+};
+AF.crack = function (dir, dmg) {
+  const g = AF.cv.getContext('2d'), W = AF.cv.width, H = AF.cv.height, u = ((Math.atan2(dir.z, -dir.x) / TAU) % 1 + 1) % 1, v = Math.acos(clamp(dir.y, -1, 1)) / Math.PI;
+  const x0 = u * W, y0 = v * H, n = Math.min(9, 3 + Math.round(dmg / 6)), len = 30 + dmg * 5;
+  g.strokeStyle = '#fff'; g.lineCap = 'round'; g.shadowColor = '#fff'; g.shadowBlur = 4;
+  /* the cracks are laid out first, then drawn three times (shifted a canvas-width either way) so one that crosses the seam carries on round the other side */
+  const segs = [];
+  const branch = (x, y, a, L, w, depth) => {
+    const pts = [[x, y]]; let px = x, py = y;
+    for (let s = 0; s < L; s += 9) { a += (Math.random() - 0.5) * 0.7; px += Math.cos(a) * 9; py = clamp(py + Math.sin(a) * 5, 2, H - 2); pts.push([px, py]);
+      if (depth < 2 && Math.random() < 0.12) branch(px, py, a + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6), L * 0.45, w * 0.6, depth + 1); }
+    segs.push({ pts, w });
+  };
+  for (let i = 0; i < n; i++) branch(x0, y0, (i / n) * TAU + Math.random() * 0.5, len * (0.6 + Math.random() * 0.6), 2.4 + dmg * 0.05, 0);
+  for (const ox of [-W, 0, W]) {
+    for (const sg of segs) { g.lineWidth = sg.w; g.beginPath(); g.moveTo(sg.pts[0][0] + ox, sg.pts[0][1]); for (let i = 1; i < sg.pts.length; i++) g.lineTo(sg.pts[i][0] + ox, sg.pts[i][1]); g.stroke(); }
+    g.lineWidth = 2; g.beginPath(); g.arc(x0 + ox, y0, 6 + dmg * 0.4, 0, TAU); g.stroke();   /* the dent where it struck */
+  }
+  AF.tex.needsUpdate = true;
+};
+AF.damage = function (dmg, P) {
+  if (!AF.shOn || dmg <= 0) return; if (!AF.mat) AF.makeShield();
+  const dir = AF.dirOf(P); AF.sh -= dmg; AF.flash = 1; AF.mat.uniforms.uHit.value.copy(dir); AF.crack(dir, dmg);
+  AF.hurtTiles(dir, dmg);
+  if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.tone(t, 180 + Math.random() * 40, 0.25, 'sine', 0.12, 1200, 0.002, Snd.sfx); Snd.noiseHit(t, 0.15, 0.2, 2500, 9000, Snd.sfx); }
+  if (AF.sh <= 0) AF.shatter();
+};
+/* the tiles round the hit lose health; the worst hit pop out of the bubble (a shard flies off where each was) */
+AF.hurtTiles = function (dir, dmg) {
+  if (!AF.tiles) return; const R = 0.3 + dmg * 0.006, at = AF.geo.attributes.aHp, m = AF.grp && AF.grp.userData.afShield; let popped = 0;
+  for (const T of AF.tiles) { if (T.hp <= 0) continue; const d = T.c.distanceTo(dir); if (d > R) continue;
+    T.hp -= dmg / 45 * (1 - d / R) * (0.7 + Math.random() * 0.6); if (T.hp <= 0) { T.hp = 0; popped++; if (m && popped < 12) AF.tileShard(m, T.c); }
+    for (let i = 0; i < T.n; i++) at.array[T.start + i] = T.hp > 0 ? Math.max(0.05, T.hp) : 0; }
+  at.needsUpdate = true;
+};
+/* a hit: the shield takes it (and the car none) */
+AF.absorb = function (c, v, land) {
+  if (c !== car || !AF.up()) return false;
+  const dmg = land ? Math.max(0, v - 9) * 2 : Math.max(0, v - 2) * 1.6; if (dmg <= 0) return true;
+  _afW.set(land ? c.x : (c.cx != null ? c.cx : c.x), c.y + (land ? 0.2 : 1.4), land ? c.z : (c.cz != null ? c.cz : c.z));
+  AF.damage(dmg, _afW); Cam.shake = Math.max(Cam.shake, Math.min(1.6, v * 0.07));
+  for (let i = 0; i < Math.min(30, 6 + v * 1.5); i++) emit(Part.spark, _afW.x, _afW.y, _afW.z, (Math.random() - 0.5) * 9, Math.random() * 6, (Math.random() - 0.5) * 9, 0.3, 0.3, 0.5, 0.8, 0.55, 1, 1, 6);
+  return true;
+};
+AF.shatter = function () {
+  AF.shOn = false; AF.sh = 0; AF.regenT = AFC.REGEN; AF.flash = 0;
+  const m = AF.grp && AF.grp.userData.afShield; if (m) { m.updateMatrixWorld(true); AF.burst(m); m.visible = false; }
+  UI.banner('FORCE FIELD SHATTERED', 'It rebuilds in ' + AFC.REGEN + ' s · or at once in your garage'); Cam.shake = Math.max(Cam.shake, 1.4);
+  if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 1.2, 0.7, 2000, 12000, Snd.sfx); Snd.noiseHit(t + 0.05, 0.5, 0.5, 400, 4000, Snd.sfx); [1900, 1500, 1100, 700, 400].forEach((f, i) => Snd.tone(t + i * 0.05, f, 0.5, 'triangle', 0.05, 8000, 0.002, Snd.sfx)); }
+};
+/* the shards: blue glass hexagons that fly out, tumble, fall and fade */
+let _afShardGeo = null;
+AF.shardMat = () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 0.78, 1), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+AF.shardOne = function (set, p, o, sp) {
+  if (!_afShardGeo) _afShardGeo = new THREE.CircleGeometry(0.5, 6);
+  const s = new THREE.Mesh(_afShardGeo, set.mat), sz = 0.35 + Math.random() * 0.45; s.scale.set(sz, sz, sz); s.position.copy(p); s.lookAt(p.x + o.x, p.y + o.y, p.z + o.z); s.frustumCulled = false; scene.add(s);
+  set.list.push({ s, vx: o.x * sp + car.vx, vy: o.y * sp + 3 + Math.random() * 4, vz: o.z * sp + car.vz, rx: (Math.random() - 0.5) * 14, ry: (Math.random() - 0.5) * 14 });
+};
+AF.tileShard = function (m, c) {
+  m.updateMatrixWorld(true); const p = m.localToWorld(c.clone()), o = p.clone().sub(m.getWorldPosition(new THREE.Vector3())).normalize();
+  let set = AF.shards.find((q) => q.t < 0.05 && q.small); if (!set) { set = { mat: AF.shardMat(), t: 0, list: [], small: true }; AF.shards.push(set); } AF.shardOne(set, p, o, 4 + Math.random() * 5);
+};
+AF.burst = function (m) {
+  const set = { mat: AF.shardMat(), t: 0, list: [] }; AF.shards.push(set); const c = m.getWorldPosition(new THREE.Vector3());
+  for (const T of AF.tiles || []) { if (T.hp <= 0 || Math.random() > 0.4) continue; const p = m.localToWorld(T.c.clone()); if (p.y < c.y - 1.4) continue; AF.shardOne(set, p, p.clone().sub(c).normalize(), 6 + Math.random() * 12); }
+  for (let i = 0; i < 60; i++) emit(Part.spark, car.x, car.y + 1.6, car.z, (Math.random() - 0.5) * 22, Math.random() * 12, (Math.random() - 0.5) * 22, 0.5, 0.35, 0.6, 0.5, 0.8, 1, 1, 8);
+};
+AF.stepShards = function (dt) {
+  for (const set of AF.shards) {
+    set.t += dt; set.mat.opacity = 0.9 * Math.max(0, 1 - set.t / 1.8);
+    for (const q of set.list) { q.vy -= G * dt; q.s.position.x += q.vx * dt; q.s.position.y += q.vy * dt; q.s.position.z += q.vz * dt; q.s.rotation.x += q.rx * dt; q.s.rotation.y += q.ry * dt;
+      const gh = Math.max(terrainHeight(q.s.position.x, q.s.position.z), 0); if (q.s.position.y < gh) { q.s.position.y = gh; q.vy *= -0.3; q.vx *= 0.6; q.vz *= 0.6; } }
+    if (set.t > 1.8) { for (const q of set.list) scene.remove(q.s); set.mat.dispose(); set.done = true; }
+  }
+  AF.shards = AF.shards.filter((s) => !s.done);
+};
+AF.restore = function (msg) {
+  const was = AF.shOn && AF.sh >= AFC.SH; AF.shOn = true; AF.sh = AFC.SH; AF.regenT = 0; AF.grow = 0;
+  if (AF.cv) { const g = AF.cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, AF.cv.width, AF.cv.height); AF.tex.needsUpdate = true; }
+  if (AF.tiles) { for (const T of AF.tiles) T.hp = 1; const at = AF.geo.attributes.aHp; at.array.fill(1); at.needsUpdate = true; }
+  const m = AF.grp && AF.grp.userData.afShield; if (m) m.visible = true;
+  if (!was && AF.mine()) { UI.toast(msg, 'good'); if (Snd.ok) { const t = Snd.ctx.currentTime; [330, 494, 659, 988].forEach((f, i) => Snd.tone(t + i * 0.08, f, 0.3, 'sine', 0.06, 6000, 0.01, Snd.sfx)); } }
+};
+/* its look: a blue bubble; it flickers when nearly gone, ripples where it's hit, grows back in when it rebuilds; wider and flatter in jet mode (to cover the wings) */
+AF.shieldLook = function (dt) {
+  const m = AF.grp && AF.grp.userData.afShield; if (!m || !AF.mat) return; m.visible = AF.shOn && !Foot.on;
+  const f = AF.sh / AFC.SH, U = AF.mat.uniforms, e = AF.k * AF.k * (3 - 2 * AF.k), gr = 0.35 + 0.65 * AF.grow;
+  U.uCol.value.setRGB(0.22, 0.62, 1.0).lerp(_afC.setRGB(0.15, 0.35, 0.95), 1 - f);
+  U.uA.value = (0.85 + (1 - f) * 0.2) * (f < 0.3 && Math.random() < 0.25 ? 0.35 : 1) * (0.5 + 0.5 * gr); U.uFlash.value = AF.flash; U.uT.value = App.time;
+  m.position.set(0, 1.55 + e * 0.1, 0.15); m.scale.set(lerp(2.95, 4.2, e) * gr, lerp(2.45, 1.7, e) * gr, 3.75 * gr); void dt;
+};
+
+/* ---------- the HUD: a force field bar, and the prompt ---------- */
+AF.hudEl = null;
+AF.hud = function (on) {
+  on = on && App.mode === 'play' && save.set.hud !== false;
+  if (!on) { if (AF.hudEl) AF.hudEl.hidden = true; return; }
+  if (!AF.hudEl) { const el = AF.hudEl = document.createElement('div'); el.id = 'afHud'; el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:40;pointer-events:none;font:700 13px Rajdhani,sans-serif;letter-spacing:2px;color:#fff;text-align:center;text-shadow:0 1px 3px #000;width:220px';
+    el.innerHTML = '<div id="afHudT"></div><div style="height:8px;border-radius:4px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.35);overflow:hidden;margin-top:3px"><b id="afHudB" style="display:block;height:100%;width:100%"></b></div>'; (E.hud || document.body).appendChild(el); }
+  AF.hudEl.hidden = false; const f = AF.sh / AFC.SH, t = AF.shOn ? 'FORCE FIELD ' + Math.round(f * 100) + '%' : 'FORCE FIELD DOWN · ' + Math.ceil(AF.regenT) + ' s', col = !AF.shOn ? '#666' : f > 0.6 ? 'linear-gradient(90deg,#8a5cff,#5fd8ff)' : f > 0.3 ? '#ffa630' : '#ff3d33';
+  const T = document.getElementById('afHudT'), B = document.getElementById('afHudB'); const tt = (AF.fly ? (AF.mode === 'down' ? 'SETTING DOWN · ' : 'JET · ') : '') + t; if (T.textContent !== tt) T.textContent = tt;
+  const w = (AF.shOn ? Math.max(0, f) * 100 : (1 - AF.regenT / AFC.REGEN) * 100).toFixed(1) + '%'; if (B.style.width !== w) B.style.width = w; if (B.style.background !== col) B.style.background = col;
+};
+AF.prompt = function (pr) {
+  if (!AF.mine() || !AF.free()) return false; let h = null; const T = TouchIn.on;
+  if (AF.fly) h = AF.mode === 'down' ? '<em>JET</em> Setting down · X to keep flying' : AF.hintT > 0 ? '<em>JET</em> W thrust · S slow · A/D bank · Space climb · Z dive · Shift boost · B fires · X sets down' : '<em>JET</em> ' + Math.round(toUnit(AF.spd * 3.6)) + ' ' + unitName().toLowerCase() + ' · ' + Math.round(car.y - Math.max(terrainHeight(car.x, car.z), 0)) + ' m up · X sets down';
+  else if (AF.hintT > 0) h = '<em>ANOMALY</em> ' + (T ? '' : 'X takes off · ') + 'B or click fires the nose turret (drag the view to aim; it locks on)';
+  else if (!AF.shOn) h = '<em>FORCE FIELD</em> Shattered · rebuilding in ' + Math.ceil(AF.regenT) + ' s, or drive into your garage';
+  if (!h) return false; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
+};
