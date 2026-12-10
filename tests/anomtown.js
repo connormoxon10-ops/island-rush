@@ -36,13 +36,13 @@ const OUT = process.env.OUT || '';
   /* the hypercar: H shapeshifts it; faster than The Anomaly's own car form; the wheels flip flat; a tight force field; Space jumps */
   const hy = await page.evaluate(() => { const g = window.__game, A = g.AF, c = g.car; g.Wanted.stars = 0; g.save.set.traffic = 'off'; g.save.set.peds = 'off';
     const x = g.Air.s.cx - 300, z = g.Air.s.cz - 30; g.loadAround(x, z, 40); const run = (n) => { g.spawnAt(x, z, Math.PI / 2); window.__run(10); g.key('KeyW', true); window.__run(n); g.key('KeyW', false); return c.speed; };
-    const v0 = run(150), r = {}; g.spawnAt(x, z, Math.PI / 2); window.__run(5); g.key('KeyH', true); g.key('KeyH', false); window.__run(50); r.hy = A.hy; r.hh = A.hh;
-    const P = A.grp.userData.parts; r.tilt = +Math.abs(P.wt0.rotation.z).toFixed(2); r.wheels = P.wt0.visible && P.wt3.visible; r.ring = P.hull.visible; r.body = P.hcar.visible; r.shield = A.grp.userData.afShield.visible; r.bar = document.getElementById('ffM').hidden;
+    const v0 = run(150), r = {}; g.spawnAt(x, z, Math.PI / 2); window.__run(5); g.key('KeyH', true); g.key('KeyH', false); window.__run(85); r.hy = A.hy; r.hh = A.hh;
+    const P = A.grp.userData.parts; r.tilt = +Math.abs(P.wt0.rotation.z).toFixed(2); r.wheels = P.wt0.visible && P.wt3.visible; r.ring = P.hull.visible; r.body = P.hcT.visible && P.hcW.visible && P.hcF3.visible; r.shield = A.grp.userData.afShield.visible; r.bar = document.getElementById('ffM').hidden;
     const sm = A.grp.userData.afShield; r.sx = +sm.scale.x.toFixed(2); r.sy = +sm.scale.y.toFixed(2); r.sz = +sm.scale.z.toFixed(2);
     g.spawnAt(x, z, Math.PI / 2); window.__run(10); const y0 = c.y; let top = 0, air = 0; g.key('Space', true); for (let i = 0; i < 60; i++) { window.__run(1); top = Math.max(top, c.y - y0); if (c.air) air++; if (i === 2) r.hand = c.hand; } g.key('Space', false); window.__run(20);
     r.jump = +top.toFixed(1); r.airT = +(air / 30).toFixed(1); r.landed = !c.air; r.hpJ = Math.round(c.health); window.__shotHy = true;
     r.v1 = run(150); r.v0 = v0; c.health = 100; r.abs = A.absorb(c, 20); r.hpA = Math.round(c.health); A.restore(''); r.Tk = +(g.tune.Tmax / A.hyB.Tmax).toFixed(2);
-    g.key('KeyH', true); g.key('KeyH', false); window.__run(50); r.back = !A.hy && A.hh === 0 && !A.hyB; r.shield2 = A.grp.userData.afShield.visible;
+    g.key('KeyH', true); g.key('KeyH', false); window.__run(85); r.back = !A.hy && A.hh === 0 && !A.hyB; r.shield2 = A.grp.userData.afShield.visible;
     return r; });
   console.log(JSON.stringify(hy));
   ok(hy.hy && hy.hh === 1 && hy.wheels && hy.tilt > 1.5 && !hy.ring && hy.body, 'H: it shapeshifts into the hypercar, its car body out, the anti-gravity wheels out and flipped flat');

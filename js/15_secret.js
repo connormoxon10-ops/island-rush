@@ -32,16 +32,21 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   /* the lens hull, a darker keel under it, the glass bubble */
   put(H.P, SPH, 0, 1.58, 0, 1.25, 0.36, 2.45, WH); put(H.D, SPH, 0, 1.42, -0.1, 1.05, 0.22, 2.1, DK); put(H.T, CYL, 0, 1.22, -0.1, 1.15, 0.05, 1.15, VIO);
   put(H.G, SPH, 0, 1.85, 0.55, 0.62, 0.48, 0.95, GL); put(H.T, TOR, 0, 1.78, 0.55, 0.64, 0.64, 0.64, PEARL, Math.PI / 2);
-  /* the mandibles, with lights at their tips */
-  for (const s of [-1, 1]) { const a = [s * 0.75, 1.52, 1.6], b = [s * 0.32, 1.38, 3.05], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz);
-    V.set(dx / l, dy / l, dz / l); Q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V); M.compose(new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), Q, Sc.set(0.12, l, 0.12)); H.P.geo(CYL, M, new THREE.Color(1, 1, 1), 0);
-    put(H.L || gLt, SPH, b[0], b[1], b[2], 0.13, 0.13, 0.13, CY); put(H.T, CONE, s * 0.55, 1.46, 2.2, 0.16, 0.5, 0.16, DK, Math.PI / 2); }
-  /* the spine fin, swept back; three thrusters at the tail, glowing */
-  put(H.P, BOX, 0, 2.05, -1.5, 0.08, 0.9, 1.4, WH, -0.5); put(H.T, BOX, 0, 2.42, -1.85, 0.1, 0.06, 0.9, VIO, -0.5);
+  /* the mandibles, with lights at their tips: each its own part, so it can fold in and retract into the nose */
+  for (const s of [-1, 1]) { const a = [s * 0.75, 1.52, 1.6], b = [s * 0.32, 1.38, 3.05], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz), MD = S.part(s > 0 ? 'md0' : 'md1', a, 'hull');
+    V.set(dx / l, dy / l, dz / l); Q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V); M.compose(new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), Q, Sc.set(0.12, l, 0.12)); MD.P.geo(CYL, M, new THREE.Color(1, 1, 1), 0);
+    put(MD.L || gLt, SPH, b[0], b[1], b[2], 0.13, 0.13, 0.13, CY); put(H.T, CONE, s * 0.55, 1.46, 2.2, 0.16, 0.5, 0.16, DK, Math.PI / 2); }
+  /* the spine fin, swept back (it folds flat); three thrusters at the tail, glowing */
+  const FN = S.part('fin', [0, 1.88, -1.0], 'hull'); put(FN.P, BOX, 0, 2.05, -1.5, 0.08, 0.9, 1.4, WH, -0.5); put(FN.T, BOX, 0, 2.42, -1.85, 0.1, 0.06, 0.9, VIO, -0.5);
   for (const [x, y] of [[-0.55, 0.72], [0.55, 0.72], [0, 0.95]]) { put(H.D, CYL, x, (y) + 0.8, -2.35, 0.2, 0.3, 0.2, DK, Math.PI / 2); put(H.TL, CYL, x, (y) + 0.8, -2.52, 0.15, 0.04, 0.15, [1, 0.25, 0.9], Math.PI / 2); }
   /* the halo ring, round the middle, spinning */
   const R = S.part('ring', [0, 1.6, -0.2], 'hull'); put(R.T, TOR, 0, 1.6, -0.2, 1.5, 1.5, 1.5, VIO); put(R.P, TOR, 0, 1.6, -0.2, 1.4, 1.4, 3.0, PEARL);
   for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; put(R.D, BOX, Math.cos(a) * 1.46, 1.6 + Math.sin(a) * 1.46, -0.2, 0.14, 0.14, 0.2, DK, 0, 0, a); }
+  /* the same ring in four quarter arcs (shown only while it transforms: it breaks apart, and each arc flies down and curls into a wheel) */
+  for (let k = 0; k < 4; k++) { const ac = Math.PI / 4 + k * Math.PI / 2, RS = S.part('rs' + k, [Math.cos(ac) * 1.5, 1.6 + Math.sin(ac) * 1.5, -0.2]);
+    const g1 = new THREE.TorusGeometry(1.5, 0.09, 8, 14, Math.PI / 2); g1.rotateZ(ac - Math.PI / 4); g1.translate(0, 1.6, -0.2); M.identity(); RS.T.geo(ni(g1), M, new THREE.Color(VIO[0], VIO[1], VIO[2]), 0);
+    const g2 = new THREE.TorusGeometry(1.4, 0.06, 6, 14, Math.PI / 2); g2.rotateZ(ac - Math.PI / 4); g2.scale(1, 1, 3); g2.translate(0, 1.6, -0.2); RS.P.geo(ni(g2), M, new THREE.Color(PEARL[0], PEARL[1], PEARL[2]), 0);
+    const g3 = new THREE.TorusGeometry(1.52, 0.03, 6, 14, Math.PI / 2); g3.rotateZ(ac - Math.PI / 4); g3.translate(0, 1.6, -0.2); (RS.L || gLt).geo(ni(g3), M, new THREE.Color(CY[0], CY[1], CY[2]), 0); }
   /* the nose turret: a dark dome on the hull's nose, a head that turns, twin barrels that lift, with glowing muzzles */
   const TU = S.part('tur', [0, 1.86, 1.85], 'hull'); put(TU.D, SPH, 0, 1.86, 1.85, 0.3, 0.14, 0.3, DK); put(TU.T, TOR, 0, 1.86, 1.85, 0.3, 0.3, 0.3, VIO, Math.PI / 2);
   const GU = S.part('gun', [0, 1.99, 1.85], 'tur'); put(GU.P, BOX, 0, 1.99, 1.92, 0.34, 0.15, 0.42, WH); put(GU.D, BOX, 0, 2.07, 1.88, 0.2, 0.05, 0.3, DK);
@@ -62,7 +67,7 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
      splitter, a falling hood, a teardrop glass canopy, a raised engine deck, a cut-off tail), four wheel-arch fenders standing proud of it, side intakes, a big
      rear wing on swan-neck pylons, a diffuser, light strips front and back. Under the arches, four anti-gravity wheels (each a part that tilts, holding a part
      that spins): upright they roll like wheels; flipped flat, their glowing faces turn to the road and the car hovers on them. */
-  const HC = S.part('hcar', [0, 0.5, 0]), TYR = [0.07, 0.08, 0.14], BLU = [0.35, 0.8, 1.0];
+  const TYR = [0.07, 0.08, 0.14], BLU = [0.35, 0.8, 1.0];
   const loft = (st, m) => {   /* stations [z, halfWidth, yBottom, yTop, yWidest]: a rounded (superellipse) section at each, skinned together (shared corners, so it shades smooth) and capped */
     const pos = [], idx = [], n = st.length;
     for (const [z, w, yb, yt, ym] of st) for (let k = 0; k < m; k++) { const a = k / m * TAU, c = Math.cos(a), sn = Math.sin(a), ex = Math.sign(c) * Math.pow(Math.abs(c), 0.45), ey = Math.sign(sn) * Math.pow(Math.abs(sn), 0.6);
@@ -73,23 +78,25 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
       for (let k = 0; k < m; k++) { const a = base + 1 + k, b = base + 1 + (k + 1) % m; if (f > 0) idx.push(base, a, b); else idx.push(base, b, a); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return ni(g);
   };
-  M.identity();
-  HC.P.geo(loft([[2.5, 0.3, 0.3, 0.38, 0.33], [2.3, 0.62, 0.24, 0.5, 0.34], [1.9, 0.8, 0.22, 0.62, 0.38], [1.3, 0.86, 0.22, 0.7, 0.42], [0.6, 0.88, 0.22, 0.74, 0.44],
+  /* the body comes in pieces, each its own part, so each can unfold on its own beat: the tub; the nose; the sides; four fenders hinged at their inner edge;
+     the canopy; the engine deck and tail; the rear wing, hinged at its pylons' feet */
+  const HT = S.part('hcT', [0, 0.5, 0]); M.identity();
+  HT.P.geo(loft([[2.5, 0.3, 0.3, 0.38, 0.33], [2.3, 0.62, 0.24, 0.5, 0.34], [1.9, 0.8, 0.22, 0.62, 0.38], [1.3, 0.86, 0.22, 0.7, 0.42], [0.6, 0.88, 0.22, 0.74, 0.44],
     [-0.2, 0.9, 0.22, 0.78, 0.45], [-1.0, 0.92, 0.22, 0.84, 0.46], [-1.8, 0.9, 0.22, 0.84, 0.46], [-2.3, 0.84, 0.24, 0.8, 0.46], [-2.48, 0.74, 0.3, 0.74, 0.48]], lod ? 16 : 28), M, new THREE.Color(1, 1, 1), 0);
-  put(HC.G, SPH, 0, 0.84, 0.05, 0.6, 0.38, 1.45, GL); put(HC.T, BOX, 0, 1.2, -0.05, 0.08, 0.03, 2.2, VIO);   /* the canopy, a violet spine over it */
-  put(HC.P, SPH, 0, 0.95, -1.6, 0.55, 0.22, 0.9, WH); for (let k = 0; k < 4; k++) put(HC.D, BOX, 0, 1.0 + k * 0.012, -1.25 - k * 0.22, 0.7, 0.02, 0.08, DK);   /* the engine deck and its louvres */
-  /* the splitter and the diffuser; the dark lower body */
-  put(HC.D, BOX, 0, 0.24, 2.3, 1.5, 0.04, 0.5, DK); put(HC.T, BOX, 0, 0.265, 2.53, 1.5, 0.02, 0.04, VIO); put(HC.D, BOX, 0, 0.26, 0, 1.6, 0.1, 4.2, DK);
-  for (let k = -3; k <= 3; k++) put(HC.D, BOX, k * 0.2, 0.3, -2.3, 0.03, 0.12, 0.45, DK);
-  /* the four fenders: half shells standing proud over the wheels, a violet lip round each; side intakes between */
+  put(HT.D, BOX, 0, 0.26, 0, 1.6, 0.1, 4.2, DK); put(HT.T, BOX, 0, 0.79, 0.6, 0.04, 0.02, 1.6, VIO);
+  const HN = S.part('hcN', [0, 0.35, 2.3]); put(HN.D, BOX, 0, 0.24, 2.3, 1.5, 0.04, 0.5, DK); put(HN.T, BOX, 0, 0.265, 2.53, 1.5, 0.02, 0.04, VIO);
+  for (const s of [-1, 1]) put(HN.L || gLt, BOX, s * 0.45, 0.46, 2.36, 0.4, 0.035, 0.06, [0.85, 0.95, 1.0], 0, s * -0.35);   /* headlight blades */
+  const HS = S.part('hcS', [0, 0.5, 0]);
+  for (const s of [-1, 1]) { put(HS.D, BOX, s * 0.9, 0.52, 0.0, 0.12, 0.22, 1.2, DK); put(HS.T, BOX, s * 0.91, 0.66, 0.0, 0.1, 0.03, 1.4, VIO); put(HS.L || gLt, BOX, s * 0.86, 0.3, 0, 0.03, 0.03, 2.4, BLU); }   /* side intakes; underglow */
   const HALF = ni(new THREE.SphereGeometry(1, seg, Math.round(seg / 2), 0, TAU, 0, Math.PI / 2));
-  for (const [s, z] of [[1, 1.55], [-1, 1.55], [1, -1.5], [-1, -1.5]]) { put(HC.P, HALF, s * 0.95, 0.4, z, 0.34, 0.5, 0.78, WH); put(HC.T, TOR, s * 0.95, 0.42, z, 0.34, 0.78, 1.0, VIO, Math.PI / 2); }
-  for (const s of [-1, 1]) { put(HC.D, BOX, s * 0.9, 0.52, 0.0, 0.12, 0.22, 1.2, DK); put(HC.T, BOX, s * 0.91, 0.66, 0.0, 0.1, 0.03, 1.4, VIO);
-    put(HC.L || gLt, BOX, s * 0.45, 0.46, 2.36, 0.4, 0.035, 0.06, [0.85, 0.95, 1.0], 0, s * -0.35); put(HC.L || gLt, BOX, s * 0.86, 0.3, 0, 0.03, 0.03, 2.4, BLU); }   /* headlight blades; underglow */
-  put(HC.L || gLt, BOX, 0, 0.66, -2.49, 1.4, 0.05, 0.03, [1.0, 0.25, 0.55]); for (const s of [-1, 1]) put(HC.L || gLt, TOR, s * 0.35, 0.5, -2.5, 0.12, 0.12, 0.12, [0.9, 0.35, 1.0]);   /* the tail light bar; two exhaust rings */
-  /* the rear wing on swan-neck pylons, with end plates */
-  for (const s of [-1, 1]) { put(HC.D, BOX, s * 0.45, 1.1, -2.25, 0.05, 0.5, 0.18, DK, 0.35); put(HC.P, BOX, s * 1.0, 1.3, -2.25, 0.04, 0.3, 0.6, WH); }
-  put(HC.P, BOX, 0, 1.36, -2.28, 2.0, 0.05, 0.5, WH, 0.1); put(HC.T, BOX, 0, 1.39, -2.5, 2.0, 0.03, 0.06, VIO, 0.1);
+  [[1, 1.55], [-1, 1.55], [1, -1.5], [-1, -1.5]].forEach(([s, z], i) => { const F = S.part('hcF' + i, [s * 0.62, 0.55, z]); put(F.P, HALF, s * 0.95, 0.4, z, 0.34, 0.5, 0.78, WH); put(F.T, TOR, s * 0.95, 0.42, z, 0.34, 0.78, 1.0, VIO, Math.PI / 2); put(F.D, BOX, s * 0.64, 0.62, z, 0.06, 0.08, 1.1, DK); });
+  const HCc = S.part('hcC', [0, 0.84, 0.05]); put(HCc.G, SPH, 0, 0.84, 0.05, 0.6, 0.38, 1.45, GL); put(HCc.T, BOX, 0, 1.2, -0.05, 0.08, 0.03, 2.2, VIO);   /* the canopy, a violet spine over it */
+  const HD = S.part('hcD', [0, 0.9, -1.6]); put(HD.P, SPH, 0, 0.95, -1.6, 0.55, 0.22, 0.9, WH); for (let k = 0; k < 4; k++) put(HD.D, BOX, 0, 1.0 + k * 0.012, -1.25 - k * 0.22, 0.7, 0.02, 0.08, DK);   /* the engine deck and its louvres */
+  for (let k = -3; k <= 3; k++) put(HD.D, BOX, k * 0.2, 0.3, -2.3, 0.03, 0.12, 0.45, DK);   /* the diffuser */
+  put(HD.L || gLt, BOX, 0, 0.66, -2.49, 1.4, 0.05, 0.03, [1.0, 0.25, 0.55]); for (const s of [-1, 1]) put(HD.L || gLt, TOR, s * 0.35, 0.5, -2.5, 0.12, 0.12, 0.12, [0.9, 0.35, 1.0]);   /* the tail light bar; two exhaust rings */
+  const HW = S.part('hcW', [0, 0.85, -2.25]);   /* the rear wing on swan-neck pylons, with end plates */
+  for (const s of [-1, 1]) { put(HW.D, BOX, s * 0.45, 1.1, -2.25, 0.05, 0.5, 0.18, DK, 0.35); put(HW.P, BOX, s * 1.0, 1.3, -2.25, 0.04, 0.3, 0.6, WH); }
+  put(HW.P, BOX, 0, 1.36, -2.28, 2.0, 0.05, 0.5, WH, 0.1); put(HW.T, BOX, 0, 1.39, -2.5, 2.0, 0.03, 0.06, VIO, 0.1);
   /* the anti-gravity wheels */
   const TIRE = ni(new THREE.TorusGeometry(1, 0.34, 12, seg + 6)), BAND = ni(new THREE.TorusGeometry(1, 0.05, 8, seg + 6));
   [[1, 1.55], [-1, 1.55], [1, -1.5], [-1, -1.5]].forEach(([s, z], i) => {
@@ -101,21 +108,52 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
     for (const o of [-1, 1]) put(R.L || gLt, TOR, x + o * s * 0.09, y, z, 0.26, 0.26, 0.26, BLU, 0, Math.PI / 2);
     put(R.L || gLt, CYL, x + s * 0.1, y, z, 0.21, 0.008, 0.21, BLU, 0, 0, Math.PI / 2);   /* the glowing face, turned to the road when it lies flat */
   });
+  /* the transformation, The Anomaly to the hypercar, as a function of one number (AF.hh, 0 to 1 over about 2.4 s; H back plays it in reverse):
+       0.00-0.12  it powers up: lifts a little, the halo spins faster
+       0.03-0.30  the turret sinks in, the mandibles swing in and retract, the spine fin folds flat
+       0.12       the halo breaks into four arcs; each flies down, tumbling, and curls into a wheel (they land one after another, 0.42-0.57)
+       0.14-0.50  the shell sinks and flattens into the body as it forms
+       0.30-0.62  the tub spreads out sideways        0.42-0.66  the nose slides forward      0.48-0.68  the side intakes push out
+       0.50-0.86  the fenders swing down over the wheels, one after another, like clamshells
+       0.60-0.80  the canopy rises    0.62-0.82  the engine deck slides back    0.70-0.92  the rear wing swings up on its pylons
+       0.84-0.98  the wheels flip flat, glowing
+     Each piece eases in with a little overshoot, so it locks into place. AF.update plays the sounds and sparks at the same beats (15_secretfly.js). */
+  const sg = (a, b, x) => clamp((x - a) / (b - a), 0, 1), eio = (x) => x * x * (3 - 2 * x), eo = (x) => 1 - (1 - x) * (1 - x) * (1 - x), bo = (x) => { const c = 1.9; return x <= 0 ? 0 : 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+  const WP = [[0.95, 0.38, 1.55], [-0.95, 0.38, 1.55], [0.95, 0.38, -1.5], [-0.95, 0.38, -1.5]], RSW = [0, 1, 3, 2], RS0 = [0, 1, 2, 3].map((k) => { const ac = Math.PI / 4 + k * Math.PI / 2; return [Math.cos(ac) * 1.5, 1.6 + Math.sin(ac) * 1.5, -0.2]; });
+  const vis = (o, v) => { if (o) o.visible = v; }, sc = (o, x, y, z) => { if (o) o.scale.set(Math.max(0.001, x), Math.max(0.001, y == null ? x : y), Math.max(0.001, z == null ? x : z)); };
   void gP; void gG; void gT; void gD; void tl;
   return function (grp, sus, cs, dt) {
     const P = grp.userData.parts; if (!P) return; const U = grp.userData, t = (U.t = (U.t || 0) + (dt || 0)), v = cs === car ? Math.abs(car.speed) : (U.v || 0);
     const A = cs === car && typeof AF !== 'undefined' ? AF : null, k = A ? A.k : 0, e = k * k * (3 - 2 * k);   /* flight: the wings slide out and the halo lies down flat */
-    const hh = A ? A.hh : 0, out = 1 - sstep(0, 0.5, hh), inn = sstep(0.3, 0.85, hh), grow = sstep(0.45, 0.8, hh), tilt = sstep(0.75, 1, hh);   /* hypercar: the shell folds away, the car body unfolds, the wheels drop out and flip flat */
-    P.hull.position.y = 1.3 + Math.sin(t * 2.2) * 0.07 * (1 - e) * out; P.hull.rotation.z = Math.sin(t * 1.3) * 0.015 * (1 - e);
-    P.hull.scale.set(Math.max(0.001, out), Math.max(0.001, out * out), Math.max(0.001, out)); P.hull.visible = out > 0.002;
-    P.ring.rotation.z += (dt || 0) * (1.2 + v * 0.12); P.ring.rotation.x = e * Math.PI / 2; P.ring.position.y = 1.6 + e * 0.36;
-    if (P.hcar) { P.hcar.visible = inn > 0.002; P.hcar.scale.set(Math.max(0.001, inn), Math.max(0.001, Math.pow(inn, 1.6)), Math.max(0.001, 0.6 + 0.4 * inn)); }
-    for (let i = 0; i < 4; i++) { const T = P['wt' + i], R = P['ws' + i]; if (!T) continue; const s = i % 2 === 0 ? 1 : -1; T.visible = grow > 0.002; T.scale.setScalar(Math.max(0.001, grow)); T.rotation.z = -s * tilt * Math.PI / 2;
-      R.rotation.x += (dt || 0) * (cs === car ? car.speed : 0) / 0.38 * (1 - 0.5 * tilt) + (dt || 0) * tilt * 6; }
-    const hs = hh;
-    if (A && hs > 0.9 && dt) A.wheelGlow(grp, dt);
+    const hh = A ? A.hh : 0;
+    /* the shell: powers up (lifts), then sinks and flattens into the forming body, and is gone once the body covers it */
+    const lift = sg(0, 0.1, hh) * (1 - sg(0.2, 0.45, hh)) * 0.28, sink = eio(sg(0.14, 0.5, hh));
+    P.hull.position.y = lerp(1.3 + Math.sin(t * 2.2) * 0.07 * (1 - e) * (1 - sg(0, 0.1, hh)), 0.74, sink) + lift; P.hull.rotation.z = Math.sin(t * 1.3) * 0.015 * (1 - e) * (1 - sink);
+    sc(P.hull, lerp(1, 0.7, sink), lerp(1, 0.36, sink), lerp(1, 0.92, sink)); vis(P.hull, hh < 0.66);
+    const tr = eio(sg(0.03, 0.2, hh)); if (P.tur) { P.tur.position.y = 1.86 - 0.3 * tr; sc(P.tur, 1 - 0.95 * tr); P.tur.rotation.y = A ? A.tY * (1 - tr) : 0; } if (P.gun) P.gun.rotation.x = A ? -A.tP * (1 - tr) : 0;
+    for (const s of [1, -1]) { const m = P[s > 0 ? 'md0' : 'md1'], f1 = eio(sg(0.05, 0.18, hh)), f2 = eio(sg(0.14, 0.28, hh)); if (m) { m.rotation.y = -s * 1.15 * f1; sc(m, 1 - 0.9 * f2); vis(m, f2 < 0.99); } }
+    if (P.fin) P.fin.rotation.x = -1.05 * eio(sg(0.08, 0.3, hh));
+    /* the halo: spins (faster as it powers up); breaks at 0.12 */
+    P.ring.rotation.z += (dt || 0) * (1.2 + v * 0.12 + 9 * sg(0, 0.12, hh)); P.ring.rotation.x = e * Math.PI / 2; P.ring.position.y = 1.6 + e * 0.36; vis(P.ring, hh < 0.12);
+    for (let q = 0; q < 4; q++) { const m = P['rs' + q]; if (!m) continue; const wi = RSW[q], a0 = 0.12 + q * 0.05, f = sg(a0, a0 + 0.3, hh), ff = eio(f), W = WP[wi], S0 = RS0[q];
+      vis(m, hh >= 0.12 && f < 1); if (!m.visible) continue;
+      m.position.set(lerp(S0[0], W[0], ff), lerp(S0[1] + lift, W[1], ff) + Math.sin(Math.PI * f) * 0.9, lerp(S0[2], W[2], ff));
+      m.rotation.set(f * Math.PI * 3, ff * Math.PI / 2, f * Math.PI * (q % 2 ? -2 : 2)); sc(m, lerp(1, 0.26, eo(f))); }
+    /* the body, piece by piece */
+    const fT = sg(0.3, 0.62, hh); vis(P.hcT, fT > 0); sc(P.hcT, lerp(0.12, 1, bo(fT)), lerp(0.3, 1, eo(fT)), lerp(0.7, 1, eo(fT)));
+    const fN = sg(0.42, 0.66, hh); vis(P.hcN, fN > 0); if (P.hcN) { P.hcN.position.z = 2.3 - 1.7 * (1 - bo(fN)); sc(P.hcN, lerp(0.3, 1, eo(fN)), 1, 1); }
+    const fS = sg(0.48, 0.68, hh); vis(P.hcS, fS > 0); sc(P.hcS, lerp(0.6, 1, bo(fS)), lerp(0.2, 1, eo(fS)), 1);
+    for (let i = 0; i < 4; i++) { const F = P['hcF' + i]; if (!F) continue; const s = i % 2 === 0 ? 1 : -1, a0 = 0.5 + i * 0.04, f = sg(a0, a0 + 0.22, hh); vis(F, f > 0); F.rotation.z = s * 2.4 * (1 - bo(f)); sc(F, lerp(0.5, 1, eo(Math.min(1, f * 2.5)))); }
+    const fC = sg(0.6, 0.8, hh); vis(P.hcC, fC > 0); if (P.hcC) { P.hcC.position.y = 0.84 - 0.5 * (1 - eo(fC)); sc(P.hcC, lerp(0.5, 1, bo(fC)), lerp(0.2, 1, eo(fC)), lerp(0.6, 1, eo(fC))); }
+    const fD = sg(0.62, 0.82, hh); vis(P.hcD, fD > 0); if (P.hcD) { P.hcD.position.z = -1.6 + 1.3 * (1 - bo(fD)); sc(P.hcD, lerp(0.4, 1, eo(fD))); }
+    const fW = sg(0.7, 0.92, hh); vis(P.hcW, fW > 0); if (P.hcW) { P.hcW.rotation.x = 1.5 * (1 - bo(fW)); sc(P.hcW, 1, lerp(0.2, 1, eo(Math.min(1, fW * 1.6))), 1); }
+    /* the wheels: each appears where its arc lands, with a pop; then all four flip flat */
+    const tilt = eio(sg(0.84, 0.98, hh));
+    for (let i = 0; i < 4; i++) { const T = P['wt' + i], R = P['ws' + i]; if (!T) continue; const s = i % 2 === 0 ? 1 : -1, q = RSW.indexOf(i), a1 = 0.42 + q * 0.05, g = sg(a1, a1 + 0.07, hh);
+      vis(T, g > 0); sc(T, bo(g)); T.rotation.z = -s * tilt * Math.PI / 2;
+      R.rotation.x += (dt || 0) * (cs === car ? car.speed : 0) / 0.38 * (1 - 0.5 * tilt) + (dt || 0) * (tilt * 6 + (g > 0 && g < 1 ? 30 : 0)); }
+    if (A && hh > 0.9 && dt) A.wheelGlow(grp, dt);
     for (const n of ['wL', 'wR']) { const w = P[n]; if (!w) continue; w.visible = e > 0.01; w.scale.set(Math.max(0.01, e), 1, Math.max(0.3, e)); }
-    if (P.tur) P.tur.rotation.y = A ? A.tY : 0; if (P.gun) P.gun.rotation.x = A ? -A.tP : 0;
     if (A) A.attach(grp);
   };
 }

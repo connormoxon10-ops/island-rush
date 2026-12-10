@@ -39,8 +39,6 @@ AF.takeOff = function () {
 AF.shift = function (on, quiet) {
   AF.hy = on; AF.hyPhys(); if (quiet) return;
   if (on) UI.toast('HYPERCAR · faster still · Space jumps · H to change back', 'good'); else UI.toast('Back to The Anomaly · force field ' + (AF.shOn ? 'up' : 'still rebuilding'), 'info');
-  if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.6, 0.3, 500, 6000, Snd.sfx); (on ? [392, 523, 784, 1046] : [784, 523, 392]).forEach((f, i) => Snd.tone(t + i * 0.07, f, 0.25, 'square', 0.04, 3000, 0.005, Snd.sfx)); }
-  for (let i = 0; i < 30; i++) emit(Part.spark, car.x, car.y + 0.8, car.z, (Math.random() - 0.5) * 8, Math.random() * 3, (Math.random() - 0.5) * 8, 0.4, 0.3, 0.5, 0.5, 0.8, 1, 1, 4);
 };
 /* the hover wheels' glow on the road under them, and a blue trail at speed */
 AF.wheelGlow = function (grp, dt) {
@@ -53,6 +51,37 @@ AF.jump = function () {
   c.air = true; c.vy = c.vyPrev = 9.2; c.y += 0.05; c.airT = 0; c.airCd = 0;
   for (let i = 0; i < 40; i++) emit(Part.fire, c.x + (Math.random() - 0.5) * 2.4, c.y + 0.2, c.z + (Math.random() - 0.5) * 4.4, (Math.random() - 0.5) * 6, -1 - Math.random() * 2, (Math.random() - 0.5) * 6, 0.35, 0.7, 2, 0.35, 0.8, 1, 1, 0);
   if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.35, 0.35, 300, 4000, Snd.sfx); Snd.tone(t, 260, 0.3, 'sine', 0.12, 3000, 0.005, Snd.sfx); Snd.tone(t + 0.05, 520, 0.25, 'triangle', 0.06, 5000, 0.005, Snd.sfx); }
+};
+/* ---------- the transformation's sound and light: the same beats as the rig's choreography (15_secret.js), forwards or backwards ---------- */
+AF.TF = 2.4;
+const AF_WP = [[0.95, 0.38, 1.55], [-0.95, 0.38, 1.55], [0.95, 0.38, -1.5], [-0.95, 0.38, -1.5]], AF_FW = [[0.95, 0.75, 1.55], [-0.95, 0.75, 1.55], [0.95, 0.75, -1.5], [-0.95, 0.75, -1.5]];
+AF.at = function (x, y, z) { const g = AF.grp; if (!g) return _afV.set(car.x, car.y + y, car.z); g.updateMatrixWorld(true); return g.localToWorld(_afV.set(x, y, z)); };
+AF.burstAt = function (x, y, z, n, sp, col, big) { const p = AF.at(x, y, z), px = p.x, py = p.y, pz = p.z; for (let i = 0; i < n; i++) emit(Part.spark, px, py, pz, car.vx * 0.9 + (Math.random() - 0.5) * sp, car.vy * 0.9 + Math.random() * sp * 0.6, car.vz * 0.9 + (Math.random() - 0.5) * sp, 0.25 + Math.random() * 0.25, 0.3, 0.5, col[0], col[1], col[2], 1, 5);
+  if (big) for (let i = 0; i < 3; i++) emit(Part.fire, px, py, pz, car.vx * 0.9, car.vy * 0.9, car.vz * 0.9, 0.08, 0.45, 1.2, col[0], col[1], col[2], 1, 0); };
+AF.clank = function (pitch, vol) { if (!Snd.ok) return; const t = Snd.ctx.currentTime; Snd.tone(t, 520 * pitch, 0.16, 'square', 0.07 * vol, 2600, 0.001, Snd.sfx); Snd.tone(t + 0.015, 300 * pitch, 0.22, 'triangle', 0.09 * vol, 1800, 0.001, Snd.sfx); Snd.noiseHit(t, 0.05, 0.18 * vol, 1500, 9000, Snd.sfx); };
+AF.servo = function (f0, f1, d) { if (!Snd.ok) return; const ctx = Snd.ctx, t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), fl = ctx.createBiquadFilter(); o.type = 'sawtooth'; fl.type = 'lowpass'; fl.frequency.value = 1400;
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.045, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(fl); fl.connect(g); g.connect(Snd.sfx); o.start(t); o.stop(t + d + 0.05); };
+AF.BEATS = [
+  [0.01, (f) => { if (f) { if (Snd.ok) { AF.servo(90, 600, 0.5); Snd.noiseHit(Snd.ctx.currentTime, 0.5, 0.15, 2000, 8000, Snd.sfx); } } else AF.servo(600, 90, 0.4); }],
+  [0.04, () => AF.servo(300, 120, 0.25)], [0.15, () => { AF.servo(500, 200, 0.2); AF.burstAt(0.5, 1.5, 2.3, 8, 3, [0.5, 0.8, 1]); AF.burstAt(-0.5, 1.5, 2.3, 8, 3, [0.5, 0.8, 1]); }],
+  [0.12, (f) => { for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2; AF.burstAt(Math.cos(a) * 1.5, 1.6 + Math.sin(a) * 1.5, -0.2, 14, 6, [0.8, 0.5, 1], true); } if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.35, 0.4, 2500, 12000, Snd.sfx); Snd.tone(t, f ? 1400 : 700, 0.4, 'sawtooth', 0.05, 6000, 0.002, Snd.sfx); } Cam.shake = Math.max(Cam.shake, 0.5); }],
+  [0.25, () => AF.servo(200, 70, 0.6)],
+  ...[0, 1, 2, 3].map((q) => [0.42 + q * 0.05 + 0.03, () => { const i = [0, 1, 3, 2][q], W = AF_WP[i]; AF.burstAt(W[0], W[1], W[2], 18, 7, [0.35, 0.8, 1], true); AF.clank(1.3 - q * 0.08, 0.9); }]),
+  [0.32, () => AF.servo(80, 240, 0.5)], [0.6, () => AF.clank(0.8, 1)],
+  [0.65, () => { AF.clank(1.1, 0.8); AF.burstAt(0, 0.3, 2.5, 10, 4, [1, 0.9, 0.7]); }], [0.68, () => { AF.clank(0.95, 0.7); AF.burstAt(0.9, 0.5, 0, 6, 3, [1, 0.8, 0.5]); AF.burstAt(-0.9, 0.5, 0, 6, 3, [1, 0.8, 0.5]); }],
+  ...[0, 1, 2, 3].map((i) => [0.5 + i * 0.04 + 0.2, () => { const W = AF_FW[i]; AF.clank(0.9 + i * 0.05, 1); AF.burstAt(W[0], W[1], W[2], 10, 4, [1, 0.85, 0.6]); }]),
+  [0.62, () => { if (Snd.ok) Snd.hiss(); }], [0.8, () => { AF.clank(1.4, 0.6); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.4, 0.12, 3000, 0, Snd.sfx); }],
+  [0.82, () => { AF.clank(0.75, 1); AF.burstAt(0, 0.6, -2.5, 8, 3, [1, 0.4, 0.6]); }], [0.72, () => AF.servo(150, 420, 0.4)], [0.91, () => { AF.clank(1.2, 1); AF.burstAt(0, 1.36, -2.3, 12, 4, [1, 0.9, 0.7]); }],
+  [0.86, () => AF.servo(220, 880, 0.35)],
+  [0.97, (f) => { for (const W of AF_WP) AF.burstAt(W[0], 0.2, W[2], 16, 6, [0.35, 0.8, 1], true); if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.noiseHit(t, 0.6, 0.3, 200, 3000, Snd.sfx); (f ? [523, 784, 1046, 1568] : [784, 523, 392]).forEach((fq, j) => Snd.tone(t + j * 0.06, fq, 0.3, 'triangle', 0.05, 7000, 0.005, Snd.sfx)); } Cam.shake = Math.max(Cam.shake, 0.6); }]
+];
+AF.tfx = function (a, b, dt) {
+  const fwd = b > a;
+  for (const [at, fn] of AF.BEATS) if ((fwd && a < at && b >= at) || (!fwd && b < at && a >= at)) fn(fwd);
+  /* energy arcs crackle over it while it changes */
+  if (b > 0.02 && b < 0.98 && Math.random() < dt * 40) { const x = (Math.random() - 0.5) * 2.2, z = (Math.random() - 0.5) * 4.6, y = 0.3 + Math.random() * 1.4, p = AF.at(x, y, z);
+    for (let i = 0; i < 4; i++) emit(Part.spark, p.x + (Math.random() - 0.5) * 0.4, p.y + (Math.random() - 0.5) * 0.4, p.z + (Math.random() - 0.5) * 0.4, car.vx * 0.9 + (Math.random() - 0.5) * 3, car.vy * 0.9 + (Math.random() - 0.5) * 3, car.vz * 0.9 + (Math.random() - 0.5) * 3, 0.12, 0.18, 0.2, 0.55, 0.8, 1, 1, 0); }
+  if (Snd.ok && Math.random() < dt * 12) Snd.noiseHit(Snd.ctx.currentTime, 0.03, 0.05, 4000, 0, Snd.sfx);
 };
 AF.HY = { Tmax: 1.7, mu: 1.2, cd: 0.5, cl: 1.5, fd: 0.7 };
 AF.hyPhys = function () {
@@ -122,7 +151,7 @@ AF.update = function (dt) {
   if (AF.fly && (!mine || car.wrecked > 0 || !AF.free())) AF.land();
   AF.stepBurning(dt);
   if (!AF.mine()) { AF.hy = false; AF.hh = 0; AF.hyB = null; AF.was = false; AF.k = 0; AF.stepBolts(dt); AF.stepShards(dt); AF.hud(false); return; }
-  AF.hh = approach(AF.hh, AF.hy ? 1 : 0, dt / 1.2); AF.hyPhys();
+  const hh0 = AF.hh; AF.hh = approach(AF.hh, AF.hy ? 1 : 0, dt / AF.TF); AF.hyPhys(); if (AF.hh !== hh0) AF.tfx(hh0, AF.hh, dt);
   /* the wings and halo: out while flying, in while setting down */
   AF.k = approach(AF.k, AF.mode === 'up' || AF.mode === 'fly' ? 1 : 0, dt / AFC.MORPH); if (AF.mode === 'up' && AF.k >= 1) AF.mode = 'fly';
   if (AF.fly) AF.jetFx(dt); else if (Snd.ok && AF.k > 0) Snd.loopSet('afjet', 60, 0, 'sawtooth', 600);
