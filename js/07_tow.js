@@ -72,6 +72,8 @@ Tow.setBed = function (slideK, tiltK) { Tow.slide.position.z = -1.15 * slideK; T
 /* ---------- begin / plan ---------- */
 Tow.begin = function () {
   if (Wreck.job) return false;
+  /* The Anomaly is fetched by an alien ship instead (07_towufo.js) */
+  Tow.ufo = Ufo.want() && Ufo.begin(); if (Tow.ufo) { Tow.on = true; Tow.phase = 'ufo'; Tow.t = 0; Tow.cp = null; Tow.cam2 = null; Tow.fading = false; return true; }
   try { Tow.build(); } catch (e) { console.error('tow truck build failed', e); return false; }
   Tow.on = true; Tow.phase = 'wait'; Tow.t = 0; Tow.cp = null; Tow.shot = ''; Tow.cam2 = null; Tow.g.visible = false; Tow.cable.visible = false; Tow.hook.visible = false; Tow.setBed(0, 0); Tow.sndT = 0; return true;
 };
@@ -112,6 +114,7 @@ Tow.pose = function (u) {
 
 /* ---------- per step ---------- */
 Tow.update = function (dt) {
+  if (Tow.ufo) return Ufo.update(dt);
   const c = car; Tow.t += dt; const ph = Tow.phase;
   if (ph === 'wait') {
     if ((Math.abs(c.speed) < 0.7 && !c.air && Tow.t > 0.8) || Tow.t > 5) Tow.plan(); return false;
@@ -173,6 +176,7 @@ Tow.lights = function (dt) {
   B.sA.material.opacity = a ? 0.9 : 0; B.sB.material.opacity = a ? 0 : 0.9; B.sC.material.opacity = a ? 0.8 : 0; B.sD.material.opacity = a ? 0 : 0.8;
 };
 Tow.cleanup = function () {
+  if (Tow.ufo) { Ufo.cleanup(); Tow.ufo = false; }
   Tow.skipping = false; Tow.on = false; Tow.phase = 'off'; Tow.fading = false; if (Tow.g) { Tow.g.visible = false; Tow.cable.visible = false; Tow.hook.visible = false; }
 };
 Tow.repair = function () {
@@ -201,6 +205,7 @@ Tow.pickCam = function (mx, mz) {
   return { dx: sd[0], dz: sd[1], d: 4, h: 5.5 };
 };
 Tow.camera = function (dt) {
+  if (Tow.ufo) { if (Tow.on) Ufo.camera(dt); return; }
   if (!Tow.on || Tow.phase === 'wait' || Tow.phase === 'off' || !Tow.g.visible) return;
   const c = car, ph = Tow.phase;
   if (ph === 'pull' || ph === 'level' || ph === 'depart') { car.body.position.set(c.x, c.y, c.z); car.body.rotation.set(-c.pitch, c.yaw, c.roll, 'YXZ'); car.body.updateMatrixWorld(true); }
