@@ -296,7 +296,10 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
         if (R3.visible) { R3.position.set(0, lerp(1.6 + lift, 0.62, fe) + Math.sin(Math.PI * f) * 0.6, lerp(-0.2, zT, fe)); R3.rotation.set(0, fe * Math.PI / 2, (1 - fe) * (i ? -4 : 4)); sc(R3, lerp(1, 0.4, eo(f))); }
         if (S3) S3.rotation.z -= (dt || 0) * (cs === car ? car.speed : 0) / 0.6 * (hbh > 0.9 ? 1 : 0) + (dt || 0) * 2; }
       const fB2 = sg(0.6, 0.8, hbh); vis(P.hbB, fB2 > 0); sc(P.hbB, bo(fB2)); vis(P.hbG, hbh > 0.9);
-      if (hbh > 0.5 && lean) { for (const n of ['hull', 'hbR0', 'hbR1', 'hbB']) { const o = P[n]; if (!o || !o.visible) continue; const y = o.position.y, x = o.position.x; o.position.x = x * Math.cos(lean) - y * Math.sin(lean); o.position.y = x * Math.sin(lean) + y * Math.cos(lean); o.rotation.z += lean; } } }
+      if (P.hbB) { const U = P.hbB.userData; if (!U.p0) U.p0 = P.hbB.position.clone(); P.hbB.position.copy(U.p0); P.hbB.rotation.set(0, 0, 0); }
+      if (hbh > 0) { P.hull.position.x = 0; P.hull.rotation.z = 0; }
+      if (hbh > 0.5 && lean) { const q = Secret.qL || (Secret.qL = new THREE.Quaternion()), ax = Secret.axZ || (Secret.axZ = new THREE.Vector3(0, 0, 1)); q.setFromAxisAngle(ax, lean);
+        for (const n of ['hull', 'hbR0', 'hbR1', 'hbB']) { const o = P[n]; if (!o || !o.visible) continue; const y = o.position.y, x = o.position.x; o.position.x = x * Math.cos(lean) - y * Math.sin(lean); o.position.y = x * Math.sin(lean) + y * Math.cos(lean); o.quaternion.premultiply(q); } } }
     if (A) A.attach(grp);
   };
 }
