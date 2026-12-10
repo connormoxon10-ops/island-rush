@@ -26,14 +26,19 @@ const OUT = process.env.OUT || '';
   if (OUT) await shot('suit_on.jpg', () => { const g = window.__game, F = g.Foot, c = g.camera; window.__now += 33; g.frame(window.__now); c.position.set(F.x - 2.4, F.y + 1.5, F.z + 1.2); c.lookAt(F.x, F.y + 1.0, F.z); c.updateMatrixWorld(); g.renderNow(); return g.renderer.domElement.toDataURL('image/jpeg', 0.85); });
   const t = await page.evaluate(() => { const g = window.__game, F = g.Foot; F.x = g.BASTION.X - 40; F.z = g.BASTION.Z + 3; F.y = g.terrainHeight(F.x, F.z); F.yaw = -Math.PI / 2; F.pitch = 0.15;   /* (west, out over the gate and the sea) */ window.__run(5);
     g.key('KeyW', true); g.key('ShiftLeft', true); window.__run(60); const run = F.speed; g.key('ShiftLeft', false);
-    g.key('Space', true); window.__run(40); g.key('Space', false); const fly = g.Suit.fly, h1 = F.y - g.terrainHeight(F.x, F.z); window.__run(60); const sp = F.speed; g.key('ShiftLeft', true); window.__run(90); const boost = F.speed; g.key('ShiftLeft', false); g.key('KeyW', false);
+    g.key('Space', true); window.__run(40); g.key('Space', false); const fly = g.Suit.fly, h1 = F.y - g.terrainHeight(F.x, F.z); window.__run(60); const sp = F.speed; g.key('ShiftLeft', true); window.__run(90); const boost = F.speed; g.key('ShiftLeft', false);
+    /* bank round: D for a second and a half */
+    const d0 = Math.atan2(g.Suit.vx, g.Suit.vz); g.key('KeyD', true); window.__run(45); g.key('KeyD', false); const turned = Math.abs(g.angDiff ? g.angDiff(d0, Math.atan2(g.Suit.vx, g.Suit.vz)) : Math.atan2(Math.sin(Math.atan2(g.Suit.vx, g.Suit.vz) - d0), Math.cos(Math.atan2(g.Suit.vx, g.Suit.vz) - d0)));
+    const y0 = F.y; g.key('KeyX', true); window.__run(30); g.key('KeyX', false); const dived = y0 - F.y; g.key('KeyW', false);
     /* come down */
     g.key('KeyX', true); let k = 0; for (; k < 600 && g.Suit.fly; k++) window.__run(1); g.key('KeyX', false); const landed = !g.Suit.fly, hp = g.Vit.hp;
-    return { run, fly, h1, sp, boost, landed, secs: k / 30, hp }; });
+    return { run, fly, h1, sp, boost, turned: +turned.toFixed(2), dived: +dived.toFixed(1), landed, secs: k / 30, hp }; });
   console.log(JSON.stringify(t));
   ok(t.run > 25, 'sprinting in the suit: ' + Math.round(t.run * 3.6) + ' km/h');
   ok(t.fly && t.h1 > 8, 'Space: the thrusters lift you (' + t.h1.toFixed(0) + ' m up)');
   ok(t.sp > 35 && t.boost > 70, 'flying ' + Math.round(t.sp * 3.6) + ' km/h, ' + Math.round(t.boost * 3.6) + ' km/h with Shift');
+  ok(t.turned > 1.2, 'A/D bank and turn you: ' + Math.round(t.turned * 57.3) + '° in 1.5 s');
+  ok(t.dived > 10, 'X dives: ' + t.dived + ' m down in a second');
   ok(t.landed && t.hp > 90, 'X brings you down and you land unhurt');
   const o = await page.evaluate(() => { const g = window.__game; g.key('KeyI', true); window.__run(1); g.key('KeyI', false); const off = !g.Suit.on; window.__run(3); g.key('KeyI', true); window.__run(1); g.key('KeyI', false); const on = g.Suit.on;
     g.Dev.god = false; const hp0 = g.Vit.hp; g.Guards.hitPlayer({ k: 'foot' }, 8); const armoured = hp0 - g.Vit.hp; g.Suit.wear(false); const hp1 = g.Vit.hp; g.Guards.hitPlayer({ k: 'foot' }, 8); const bare = hp1 - g.Vit.hp; return { off, on, armoured: +armoured.toFixed(1), bare: +bare.toFixed(1) }; });
