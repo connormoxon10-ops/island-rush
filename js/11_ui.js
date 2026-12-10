@@ -587,7 +587,7 @@ function approach(v, t, r) { return v < t ? Math.min(t, v + r) : Math.max(t, v -
 function readControls(dt) {
   const c = car, K = Keys, A = !Split.on;   /* split screen: the arrows and the right-hand keys belong to player 2 (08_split.js) */
   let st = ((K.KeyA || (A && K.ArrowLeft)) ? 1 : 0) - ((K.KeyD || (A && K.ArrowRight)) ? 1 : 0) + TouchIn.l - TouchIn.r;
-  let th = (K.KeyW || (A && K.ArrowUp)) ? 1 : 0, br = (K.KeyS || (A && K.ArrowDown)) ? 1 : 0, hand = K.Space ? 1 : 0, nit = !!(K.ShiftLeft || (A && K.ShiftRight)), back = !!K.KeyB && !AF.mine() && !Tank.mine(), analog = false;
+  let th = (K.KeyW || (A && K.ArrowUp)) ? 1 : 0, br = (K.KeyS || (A && K.ArrowDown)) ? 1 : 0, hand = K.Space && !(AF.mine() && AF.hy) ? 1 : 0, nit = !!(K.ShiftLeft || (A && K.ShiftRight)), back = !!K.KeyB && !AF.mine() && !Tank.mine(), analog = false;
   th = Math.max(th, TouchIn.gas); br = Math.max(br, TouchIn.brk); hand = Math.max(hand, TouchIn.hand); nit = nit || !!TouchIn.nit;
   let pads = null; try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (er) { pads = null; } let gp = null; if (Split.on) gp = Split.pad(0); else if (pads) for (const p of pads) if (p && p.connected) { gp = p; break; }
   if (gp) {
