@@ -5,14 +5,15 @@
    It's yours from then on: I puts it on or takes it off, anywhere you're on foot. (Dev mode: Garage → "Power suit".)
    Wearing it:
      - you run very fast (Shift to sprint flat out), and falls don't hurt
-     - Space takes off: hand and foot thrusters fire and you fly. W/S/A/D move you the way you're looking (look up or down to climb or
-       dive), Space climbs, X sinks, Shift boosts. Let go and you hover. Come down onto the ground slowly and you land.
+     - Space takes off: hand and foot thrusters fire and you fly, with momentum. W is thrust and S brakes, A/D bank and turn you (the camera
+       swings round behind), Space pulls up and X dives while you're moving (or rises and sinks straight up and down while you hover),
+       the mouse aims you too, Shift boosts. Let go and you slow to a hover. Come down onto the ground slowly and you land.
      - bullets mostly glance off: the guards' fire does a fraction of the damage
    The armour is built onto your own body: an armoured helmet with a glowing visor, a chest plate with vents and a thruster pack on the
    back, shoulder plates, gauntlets with palm thrusters, armoured thighs and shins, boots with thrusters under the heels. It's graphite
    grey with teal lights; the thrusters burn blue-white. Original design. */
 const SUIT = { VAULT: [218, -120], RUN: 6.0, WALK: 3.4, FLY: 46, BOOST: 100, UP: 18, ACC: 3.0, CRACK: 6, ARMOUR: 0.25, NAME: 'TEMPEST suit' };
-const Suit = { on: false, fly: false, sp: 0, thr: 0, door: 0, doorOpen: false, crack: 0, near: null, kitFor: null, man: null, built: false, sndT: 0, vx: 0, vy: 0, vz: 0, lean: 0 };
+const Suit = { on: false, fly: false, sp: 0, cs: 0, pt: 0, turn: 0, thr: 0, door: 0, doorOpen: false, crack: 0, near: null, kitFor: null, man: null, built: false, sndT: 0, vx: 0, vy: 0, vz: 0, lean: 0 };
 Suit.owned = () => !!save.suit;
 
 /* ---------- the vault: a pit with a ramp, walls, a blast door, the room behind it (shaped and solid via 08_bastion.js) ---------- */
@@ -110,7 +111,7 @@ Suit.prompt = function (pr) {
   let h = null;
   if (Suit.near === 'pad') h = Suit.crack > 0 ? '<em>E</em> Cracking the keypad… ' + Math.round(Suit.crack / SUIT.CRACK * 100) + ' % · keep holding (it beeps)' : '<em>HOLD E</em> Crack the vault\'s keypad';
   else if (Suit.near === 'suit') h = '<em>F</em> Put on the TEMPEST powered suit';
-  else if (Suit.on && Suit.fly) h = '<em>FLYING</em> W/A/S/D the way you look · Space up · X down · Shift boost · land gently to touch down · ' + Math.round(Suit.sp * 3.6) + ' km/h';
+  else if (Suit.on && Suit.fly) h = '<em>FLYING</em> W thrust · S brake · A/D turn · Space pull up / rise · X dive / sink · Shift boost · mouse aims · land gently to touch down · ' + Math.round(Suit.sp * 3.6) + ' km/h';
   if (!h) return false; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
 };
 
@@ -119,22 +120,27 @@ Suit.vmaxK = (run) => (Suit.on ? (run ? SUIT.RUN : SUIT.WALK) : 1);
 /* flight: returns after moving you */
 const _sug = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 Suit.flyStep = function (dt, I, frozen) {
-  const F = Foot, s = Math.sin(F.yaw), c = Math.cos(F.yaw), cp = Math.cos(F.pitch), sp = Math.sin(F.pitch), f = frozen ? 0 : I.f, r = frozen ? 0 : I.r;
-  const top = I.run ? SUIT.BOOST : SUIT.FLY, up = (I.jump ? 1 : 0) - (Keys.KeyX ? 1 : 0);
-  /* where you want to go: along your look (pitch climbs or dives), strafing, plus straight up or down */
-  let tx = (s * cp * f - c * r) * top, ty = sp * f * top + up * SUIT.UP, tz = (c * cp * f + s * r) * top;
-  const k = 1 - Math.exp(-SUIT.ACC * dt); Suit.vx += (tx - Suit.vx) * k; Suit.vy += (ty - Suit.vy) * k; Suit.vz += (tz - Suit.vz) * k;
+  /* dynamic flight: W is thrust (S brakes), A/D bank and turn you (the camera swings round behind), Space pulls up and X dives as you
+     fly (and rise or sink straight when you hover), the mouse aims you too; you carry momentum and swoop through turns */
+  const F = Foot, f = frozen ? 0 : clamp(I.f, -1, 1), turn = frozen ? 0 : clamp(I.r - (I.turn || 0), -1, 1), up = frozen ? 0 : (I.jump ? 1 : 0) - (Keys.KeyX ? 1 : 0), top = I.run ? SUIT.BOOST : SUIT.FLY;
+  const fast = clamp(Suit.cs / 12, 0, 1);
+  F.yaw -= turn * lerp(2.2, 1.5, clamp(Suit.cs / SUIT.BOOST, 0, 1)) * dt; Suit.turn += (turn - Suit.turn) * Math.min(1, dt * 5);
+  Suit.pt += ((clamp(F.pitch * 0.9, -1.2, 1.2) + up * 0.75) * fast - Suit.pt) * Math.min(1, dt * 3); Suit.pt = clamp(Suit.pt, -1.35, 1.35);
+  const tS = f > 0.05 ? top * f : f < -0.05 ? 0 : Suit.cs * Math.max(0, 1 - dt * 0.35); Suit.cs += clamp(tS - Suit.cs, -(f < -0.05 ? 40 : 14) * dt, (I.run ? 38 : 22) * dt);
+  const s = Math.sin(F.yaw), c = Math.cos(F.yaw), cp = Math.cos(Suit.pt), sp = Math.sin(Suit.pt), hov = up * SUIT.UP * (1 - fast * 0.8);
+  const tx = s * cp * Suit.cs, ty = sp * Suit.cs + hov, tz = c * cp * Suit.cs, k = 1 - Math.exp(-SUIT.ACC * dt);
+  Suit.vx += (tx - Suit.vx) * k; Suit.vy += (ty - Suit.vy) * k; Suit.vz += (tz - Suit.vz) * k;
   let nx = F.x + Suit.vx * dt, ny = F.y + Suit.vy * dt, nz = F.z + Suit.vz * dt;
-  if (solidHit(nx, ny + 0.9, nz) || solidHit(nx, ny + 0.2, nz)) { Suit.vx *= -0.2; Suit.vz *= -0.2; nx = F.x; nz = F.z; }
+  if (solidHit(nx, ny + 0.9, nz) || solidHit(nx, ny + 0.2, nz)) { Suit.vx *= -0.2; Suit.vz *= -0.2; Suit.cs *= 0.2; nx = F.x; nz = F.z; }
   groundAt(nx, nz, _sug); const gh = Math.max(_sug.h, F.supp || -1e9, _sug.water ? 0 : -1e9);
-  if (ny < gh) { ny = gh; if (Suit.vy < 0) Suit.vy = 0; if (!_sug.water && up <= 0 && Math.hypot(Suit.vx, Suit.vz) < 14) { Suit.fly = false; F.air = false; F.vy = 0; F.vx = Suit.vx; F.vz = Suit.vz; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.3, 0.4, 60, 800, Snd.sfx); } }
+  if (ny < gh) { ny = gh; if (Suit.vy < 0) Suit.vy = 0; if (!_sug.water && up <= 0 && Math.hypot(Suit.vx, Suit.vz) < 14) { Suit.fly = false; Suit.cs = 0; Suit.pt = 0; F.air = false; F.vy = 0; F.vx = Suit.vx; F.vz = Suit.vz; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.3, 0.4, 60, 800, Snd.sfx); } }
   ny = Math.min(ny, 2400);
   F.x = nx; F.y = ny; F.z = nz; F.vx = Suit.vx; F.vz = Suit.vz; F.vy = Suit.vy; F.air = true;
   Suit.sp = Math.hypot(Suit.vx, Suit.vy, Suit.vz); F.speed = Math.hypot(Suit.vx, Suit.vz); if (F.speed > 0.5) F.dir = Math.atan2(Suit.vx, Suit.vz);
   Suit.thr = clamp(0.35 + Suit.sp / SUIT.BOOST + Math.max(0, up) * 0.3, 0, 1);
-  F.body += angDiff(F.body, F.speed > 2 ? F.dir : F.yaw) * Math.min(1, dt * 6);
+  F.body += angDiff(F.body, F.yaw) * Math.min(1, dt * 8);
 };
-Suit.takeOff = function () { const F = Foot; Suit.fly = true; Suit.vx = F.vx; Suit.vz = F.vz; Suit.vy = 9; F.air = true; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.7, 0.6, 80, 2500, Snd.sfx); };
+Suit.takeOff = function () { const F = Foot; Suit.fly = true; Suit.vx = F.vx; Suit.vz = F.vz; Suit.vy = 9; Suit.cs = Math.hypot(F.vx, F.vz) * 0.8; Suit.pt = 0; Suit.turn = 0; F.air = true; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.7, 0.6, 80, 2500, Snd.sfx); };
 /* thrusters: flames from the palms and the heels, a roar that follows the thrust */
 Suit.fx = function (dt) {
   const run = !Suit.fly && Foot.speed > 9; if (!Suit.fly && !run) { Suit.thr = Math.max(0, Suit.thr - dt * 3); } else if (run) Suit.thr = clamp(Foot.speed / 34, 0.2, 0.7);
@@ -182,7 +188,7 @@ Suit.pose = function (time, dt) {
   const P = Foot.ped, h = P && P.hu; if (!Suit.on || !Foot.on || !h) { if (Suit.kitFor && (!Suit.on || !Foot.on)) Suit.unkit(); return; }
   if (!Suit.kitFor || Suit.kitFor.h !== h) { Suit.unkit(); Suit.kitFor = Suit.dress(h); }
   /* flying: the body leans into the direction of travel, legs together, arms back, thrusters burning */
-  const flyK = Suit.fly ? 1 : 0, lean = Suit.fly ? clamp(Foot.speed / 60, 0, 1) * 1.15 : 0; Suit.lean += (lean - Suit.lean) * Math.min(1, dt * 4);
-  if (Suit.lean > 0.01 && !h.rag) { h.root.rotation.set(Suit.lean, P.yaw, 0, 'YXZ'); h.root.position.y += 0.9 * Math.sin(Suit.lean) * 0.6; }
+  const flyK = Suit.fly ? 1 : 0, lean = Suit.fly ? clamp(Suit.cs / 40, 0, 1) * (1.45 - Suit.pt * 0.9) : 0, bank = Suit.fly ? -Suit.turn * 0.7 * clamp(Suit.cs / 20, 0.3, 1) : 0; Suit.lean += (lean - Suit.lean) * Math.min(1, dt * 4); Suit.bank = (Suit.bank || 0) + (bank - (Suit.bank || 0)) * Math.min(1, dt * 5);
+  if ((Math.abs(Suit.lean) > 0.01 || Math.abs(Suit.bank) > 0.01) && !h.rag) { h.root.rotation.set(clamp(Suit.lean, -0.6, 1.9), P.yaw, Suit.bank, 'YXZ'); h.root.position.y += 0.9 * Math.sin(Math.max(0, Suit.lean)) * 0.6; }
   const show = Suit.thr > 0.05; for (const [i, f] of Suit.kitFor.flames.entries()) { f.visible = show && (flyK || i >= 2); const s = 0.5 + Suit.thr * 1.3 + Math.random() * 0.25; f.scale.set(1, s, 1); }
 };
