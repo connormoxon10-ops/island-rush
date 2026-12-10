@@ -106,7 +106,7 @@ function step(dt) {
   c.crashFlag = 0; c.landImpact = 0; c.hitB = null; Police.ram = false;
   if (Bots.on) Bots.update(dt, Race.refProg());
   if (Heist.ride) Heist.rideStep(dt);   /* in the heist wagon: the train carries the car */
-  else for (let i = 0; i < n; i++) { if (AF.fly || AF.su) AF.sub(c, h); else if (AF.bt) AF.boatSub(c, h); else stepCar(h); if (Rally.on) { Rally.sub(c, h); continue; } if (Drag.on) { Drag.sub(c, h); continue; } if (Derby.on) { Derby.sub(c, h); continue; } if (Bots.on) Bots.step(h); if (Dunes.on) Dunes.step(h); if (Gorge.on) Gorge.step(h); Crash.run(c); collideDyn(c); if (Rail.built && !Rally.on && !Drag.on && !Derby.on) Rail.collide(c); }
+  else for (let i = 0; i < n; i++) { if (AF.fly || AF.su) AF.sub(c, h); else if (AF.sb) AF.subSub(c, h); else if (AF.bt) AF.boatSub(c, h); else stepCar(h); if (Rally.on) { Rally.sub(c, h); continue; } if (Drag.on) { Drag.sub(c, h); continue; } if (Derby.on) { Derby.sub(c, h); continue; } if (Bots.on) Bots.step(h); if (Dunes.on) Dunes.step(h); if (Gorge.on) Gorge.step(h); Crash.run(c); collideDyn(c); if (Rail.built && !Rally.on && !Drag.on && !Derby.on) Rail.collide(c); }
   c.kmh = Math.abs(c.speed) * 3.6;
   Vit.update(dt);   /* health, stamina, food, water, intoxication (07_vit.js) */
   /* impacts */
@@ -143,7 +143,7 @@ function step(dt) {
     else { c.wrecked -= dt; if (c.wrecked <= 0) Tow.mechanic(); }
   } else if (Tow.on) Tow.abort();
   /* water */
-  if (c.surf.water && !Rumble.fly && !AF.bt) {   /* (not while the mega jump carries you over the sea) */
+  if (c.surf.water && !Rumble.fly && !AF.bt && !AF.sb) {   /* (not while the mega jump carries you over the sea) */
     c.waterT = (c.waterT || 0) + dt; c.vx *= 1 - 1.8 * dt; c.vz *= 1 - 1.8 * dt;
     if (c.waterT > 0.4 && !c.splashed) { c.splashed = true; Snd.splash(); Cam.shake = 1.2; App.dmg = Math.min(1, App.dmg + 0.2); }
     if (c.waterT > 2.2) { c.splashed = false; c.waterT = 0; App.respawn(false); UI.toast('Fished out of the water', 'bad'); }
@@ -205,7 +205,7 @@ function frame(now) {
   } else { updateTraffic(dt); updatePeds(dt); Rail.update(dt); if (App.mode === 'cut') Cut.frame(dt); else titleCamera(dt); }
   updateMarkerVis(dt, App.time); Story.visual(dt); Phone.tick(); Shop.visual(dt, App.time); Wk.visual(dt, App.time); Ven.visual(dt, App.time); Col.update(dt, App.time); Dunes.visual(dt); Gorge.visual(dt); Bots.visual(dt); updateParticles(dt); if (Rally.on) Rally.visual(dt); if (Drag.on) Drag.visual(dt); if (Derby.on) Derby.visual(dt); Home.visual(dt); Fly.visual(dt); Boat.visual(dt); VM.visual(dt);
   c.lights = env.lampOn > 0.4;
-  updateEnvironment(App.tod, Fly.on ? Fly.focus : Para.on ? Para.p : Boat.on ? Boat.focus : c, App.time); Fly.fog(); Para.fog(); Zom.fog(); Env.update(dt); updateWheels(dt);
+  updateEnvironment(App.tod, Fly.on ? Fly.focus : Para.on ? Para.p : Boat.on ? Boat.focus : c, App.time); Fly.fog(); Para.fog(); Zom.fog(); AF.fog(); Env.update(dt); updateWheels(dt);
   const k = 0.45 + 0.85 * env.lampOn;   /* lens glow: warm and bright, but kept under white so it doesn't bloom into a blob */
   MAT.carHead.color.setRGB(0.62 * k, 0.57 * k, 0.48 * k); if (Cockpit.screen) Cockpit.screen.color.setRGB(0.05 + 0.12 * env.lampOn, 0.12 + 0.3 * env.lampOn, 0.2 + 0.5 * env.lampOn);   /* the cabin's centre screen glows at night */ MAT.carTail.color.setRGB(0.5 + 1.6 * env.lampOn, 0.025, 0.025); Cosm.tick();
   L.head.intensity += ((c.lights && App.mode === 'play' && !Foot.on && !Fly.on && !Boat.on ? (GAR.inside ? 0.25 : GAR.ok && GAR.dist < 80 ? 7 - 5.2 * Math.min(1, (80 - GAR.dist) / 34) : 7) : 0) - L.head.intensity) * Math.min(1, dt * 6);

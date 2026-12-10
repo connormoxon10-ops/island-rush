@@ -130,6 +130,20 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   const BH = S.part('bhP', [0, 1.6, -0.2]); put(BH.T, TOR, 0, 1.6, -0.2, 1.5, 1.5, 1.5, VIO); put(BH.P, TOR, 0, 1.6, -0.2, 1.4, 1.4, 3.0, PEARL); for (let q = 0; q < 6; q++) { const a = q / 6 * TAU; put(BH.D, BOX, Math.cos(a) * 1.46, 1.6 + Math.sin(a) * 1.46, -0.2, 0.14, 0.14, 0.2, DK, 0, 0, a); }
   [[0.85, 1.5, 0.9], [-0.85, 1.5, 0.9], [0, -2.1, 1.4]].forEach(([x, z, w], i) => { const F = S.part('bfS' + i, [x, 0.1, z]); put(F.D, BOX, x, -0.4, z, 0.05, 1, 0.22, DK); put(F.T, BOX, x, -0.4, z + 0.12, 0.06, 1, 0.03, VIO);
     const B2 = S.part('bfB' + i, [x, -0.9, z]); put(B2.P, BOX, x, -0.9, z, w, 0.045, 0.32, WH); put(B2.L || gLt, BOX, x, -0.9, z + 0.17, w, 0.03, 0.03, CY); put(B2.D, SPH, x, -0.9, z, 0.07, 0.07, 0.22, DK); });
+  /* ---------- the submarine form ----------
+     A pearl teardrop hull with a violet stripe, a low sail on top and a domed glass bow; the boat's foil blades become dive planes, a cross-shaped tail;
+     the halo becomes the glowing shroud round a spinning propeller; two searchlights under the bow. The hull's middle sits 0.55 m above the car's y, so
+     at the surface (y -0.55) it floats half under. */
+  { const prof = []; for (let i = 0; i <= 24; i++) { const t = i / 24, z = -3 + t * 6, r = 0.95 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.02)), 0.6) * (t > 0.85 ? 1 - (t - 0.85) * 2.5 : 1); prof.push(new THREE.Vector2(Math.max(0.02, r), z)); }
+    const lg = new THREE.LatheGeometry(prof, lod ? 18 : 36); lg.rotateX(Math.PI / 2); lg.translate(0, 0.55, 0); const SBH = S.part('sbH', [0, 0.55, 0]); M.identity(); SBH.P.geo(ni(lg), M, new THREE.Color(1, 1, 1), 0);
+    for (const s of [-1, 1]) put(SBH.T, BOX, s * 0.95, 0.55, 0, 0.03, 0.08, 4.4, VIO);
+    put(SBH.P, BOX, 0, 1.45, -0.4, 0.1, 0.75, 1.3, WH, 0.2); put(SBH.T, BOX, 0, 1.82, -0.5, 0.11, 0.04, 1.0, VIO, 0.2);
+    for (const s of [-1, 1]) put(SBH.L || gLt, SPH, s * 0.45, 0.2, 2.55, 0.1, 0.1, 0.06, [0.85, 0.97, 1]);
+    const SBD = S.part('sbD', [0, 0.67, 2.35]); put(SBD.G, SPH, 0, 0.67, 2.35, 0.62, 0.55, 0.75, GL); put(SBD.T, TOR, 0, 0.67, 2.0, 0.6, 0.55, 0.6, VIO);
+    for (const s of [-1, 1]) { const DP = S.part(s > 0 ? 'sbP0' : 'sbP1', [s * 0.82, 0.5, 1.2]); put(DP.P, BOX, s * 1.25, 0.5, 1.2, 0.85, 0.05, 0.45, WH); put(DP.L || gLt, BOX, s * 1.25, 0.5, 1.43, 0.85, 0.03, 0.03, CY); }
+    const ST2 = S.part('sbT', [0, 0.55, -2.55]); for (const s of [-1, 1]) { put(ST2.P, BOX, s * 0.75, 0.55, -2.6, 0.9, 0.05, 0.4, WH); put(ST2.P, BOX, 0, 0.55 + s * 0.7, -2.6, 0.05, 0.9, 0.4, WH); put(ST2.T, BOX, s * 0.75, 0.55, -2.42, 0.9, 0.03, 0.03, VIO); }
+    const SR = S.part('sbR', [0, 1.6, -0.2]); put(SR.T, TOR, 0, 1.6, -0.2, 1.5, 1.5, 1.5, VIO); put(SR.P, TOR, 0, 1.6, -0.2, 1.4, 1.4, 3.0, PEARL); put(SR.L || gLt, TOR, 0, 1.6, -0.2, 1.56, 1.56, 0.4, CY);
+    const SPp = S.part('sbB', [0, 0.55, -3.15]); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; put(SPp.T, BOX, Math.sin(a) * 0.35, 0.55 + Math.cos(a) * 0.35, -3.15, 0.12, 0.65, 0.03, VIO, 0, 0.5, -a); } put(SPp.D, SPH, 0, 0.55, -3.15, 0.14, 0.14, 0.2, DK); }
   /* ---------- the super suit form ----------
      White and human-shaped, about 2.4 m: a smooth helmet with a glowing cyan visor band, a chest plate with a glowing violet core, a dark midriff, a tapered
      waist ending in a point; shoulder plates, arms with gauntlets and hands; twin blaster barrels on the right forearm. No legs: five rings float under it, each
@@ -171,11 +185,11 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   return function (grp, sus, cs, dt) {
     const P = grp.userData.parts; if (!P) return; const U = grp.userData, t = (U.t = (U.t || 0) + (dt || 0)), v = cs === car ? Math.abs(car.speed) : (U.v || 0);
     const A = cs === car && typeof AF !== 'undefined' ? AF : null, k = A ? A.k : 0, e = k * k * (3 - 2 * k);   /* flight: the wings slide out and the halo lies down flat */
-    const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, mx = Math.max(hh, bh, ss);   /* one form changes at a time: hypercar, boat or suit */
+    const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, sbh = A ? A.sbh || 0 : 0, mx = Math.max(hh, bh, ss, sbh);   /* one form changes at a time: hypercar, boat or suit */
     /* the shell: powers up (lifts); for the hypercar and the boat it sinks and flattens into the body forming round it; for the suit it stands up on end
        and shrinks into the chest */
-    const sk = Math.max(hh, bh), lift = sg(0, 0.1, mx) * (1 - sg(0.2, 0.45, mx)) * 0.28, sink = eio(sg(0.14, 0.5, sk)), up = eio(sg(0.1, 0.42, ss));
-    P.hull.position.y = lerp(lerp(1.3 + Math.sin(t * 2.2) * 0.07 * (1 - e) * (1 - sg(0, 0.1, mx)), bh > 0 ? 0.5 : 0.74, sink), 1.95, up) + lift; P.hull.position.z = lerp(0, 0.1, up);
+    const sk = Math.max(hh, bh, sbh), lift = sg(0, 0.1, mx) * (1 - sg(0.2, 0.45, mx)) * 0.28, sink = eio(sg(0.14, 0.5, sk)), up = eio(sg(0.1, 0.42, ss));
+    P.hull.position.y = lerp(lerp(1.3 + Math.sin(t * 2.2) * 0.07 * (1 - e) * (1 - sg(0, 0.1, mx)), bh > 0 || sbh > 0 ? 0.5 : 0.74, sink), 1.95, up) + lift; P.hull.position.z = lerp(0, 0.1, up);
     P.hull.rotation.z = Math.sin(t * 1.3) * 0.015 * (1 - e) * (1 - sink) * (1 - up); P.hull.rotation.x = -up * Math.PI / 2;
     sc(P.hull, lerp(lerp(1, 0.7, sink), 0.3, up), lerp(lerp(1, 0.36, sink), 0.3, up), lerp(lerp(1, 0.92, sink), 0.3, up)); vis(P.hull, sk < 0.66 && ss < 0.46);
     const tr = eio(sg(0.03, 0.2, mx)); if (P.tur) { P.tur.position.y = 1.86 - 0.3 * tr; sc(P.tur, 1 - 0.95 * tr); P.tur.rotation.y = A ? A.tY * (1 - tr) : 0; } if (P.gun) P.gun.rotation.x = A ? -A.tP * (1 - tr) : 0;
@@ -232,6 +246,15 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
           R2.position.set(0, lerp(1.6 + lift - 0.1 * i, yT, ge), lerp(-0.2, zT, ge)); R2.rotation.set(-Math.PI / 2 * (1 - eio(g)) + Math.sin(t + i) * 0.04 * done, (R2.rotation.y + (dt || 0) * (0.6 + i * 0.25) * (i % 2 ? -1 : 1) * done) % TAU, 0);
           sc(R2, lerp(r0, 1, ge)); }
         if (A && done > 0.9 && dt) A.suitGlow(grp, dt, ry); } }
+    /* ---------- the submarine: the halo glides back to the stern and shrinks into the propeller shroud; the hull grows out lengthwise; the bow dome slides
+       forward; the dive planes fold down, the tail fins grow out, the propeller appears and spins; the searchlights come on ---------- */
+    { const fR = eio(sg(0.12, 0.55, sbh)); vis(P.sbR, sbh >= 0.12); if (P.sbR && P.sbR.visible) { P.sbR.position.set(0, lerp(1.6 + lift, 0.55, fR), lerp(-0.2, -3.15, fR)); sc(P.sbR, lerp(1, 0.5, fR)); P.sbR.rotation.z = (1 - fR) * 6; }
+      const fH = sg(0.3, 0.62, sbh); vis(P.sbH, fH > 0); sc(P.sbH, lerp(0.5, 1, eo(fH)), lerp(0.5, 1, eo(fH)), lerp(0.15, 1, bo(fH)));
+      const fD = sg(0.55, 0.75, sbh); vis(P.sbD, fD > 0); if (P.sbD) { P.sbD.position.z = 2.35 - 1.4 * (1 - bo(fD)); sc(P.sbD, lerp(0.4, 1, eo(fD))); }
+      for (let i = 0; i < 2; i++) { const D2 = P['sbP' + i]; if (!D2) continue; const f = sg(0.6 + i * 0.04, 0.84 + i * 0.04, sbh); vis(D2, f > 0); D2.rotation.z = (i === 0 ? 1 : -1) * (Math.PI / 2) * (1 - bo(f)); sc(D2, lerp(0.4, 1, eo(Math.min(1, f * 2)))); }
+      const fT4 = sg(0.66, 0.9, sbh); vis(P.sbT, fT4 > 0); sc(P.sbT, bo(fT4));
+      const fB = sg(0.7, 0.9, sbh); vis(P.sbB, fB > 0); if (P.sbB) { sc(P.sbB, bo(fB)); P.sbB.rotation.z += (dt || 0) * (2 + (cs === car && A && A.sb ? Math.abs(A.sv || 0) * 1.2 : 0)) * fB; }
+      if (A && P.sbH) A.subLights(grp, sg(0.9, 1, sbh)); }
     if (A) A.attach(grp);
   };
 }
