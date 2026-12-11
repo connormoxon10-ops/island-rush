@@ -346,30 +346,35 @@ Secret.unlock = function () {
   if (save.owned[ANOM.ID]) { UI.toast('The Anomaly is already yours', 'info'); return; }
   save.owned[ANOM.ID] = true; writeSave(); if (typeof GAR !== 'undefined') GAR.dirty = true; Secret.show();
 };
+Secret.unlockBrood = function () {
+  if (save.owned[ANOM.BROOD]) { UI.toast('The Brood is already yours', 'info'); return; }
+  save.owned[ANOM.BROOD] = true; writeSave(); if (typeof GAR !== 'undefined') GAR.dirty = true; Secret.show(ANOM.BROOD);
+};
 /* the Settings menu's "Enter code" box */
 Secret.tryCode = function (txt) {
   const c = String(txt || '').replace(/\s+/g, '');
   if (c === ANOM.CODE) { Secret.unlock(); return true; }
+  if (c.toLowerCase() === 'brood') { Secret.unlockBrood(); return true; }   /* the Brood: also won by clearing the derelict station */
   if (Snd.ok) Snd.beep(220, 0.15); UI.toast(c ? 'That code doesn\'t do anything' : 'Type a code first', 'bad'); return false;
 };
 window.addEventListener('keydown', (e) => { if (e.target && e.target.id === 'sCode' && e.key === 'Enter') { e.preventDefault(); Secret.tryCode(e.target.value); e.target.value = ''; } });
 /* ---------- the reveal: a full-screen card and confetti ---------- */
-Secret.show = function () {
-  Secret.hide(); const d = CAR_BY_ID[ANOM.ID]; let img = ''; try { img = carThumb(d, 0); } catch (e) { img = ''; }
+Secret.show = function (id) {
+  id = id || ANOM.ID; const BRD = id === ANOM.BROOD; Secret.hide(); const d = CAR_BY_ID[id]; let img = ''; try { img = carThumb(d, 0); } catch (e) { img = ''; }
   const el = Secret.el = document.createElement('div'); el.id = 'secretUnlock';
   el.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(70,20,110,.92),rgba(6,4,14,.97));font-family:Rajdhani,sans-serif;color:#fff;text-align:center;animation:secIn .5s ease-out';
   const bars = [['SPEED', d.stats.spd], ['ACCEL', d.stats.acc], ['HANDLING', d.stats.hdl], ['OFF-ROAD', d.stats.off]].map(([l, v]) => '<div style="display:flex;align-items:center;gap:10px;margin:4px 0"><span style="width:90px;text-align:right;font-weight:700;letter-spacing:2px;opacity:.8">' + l + '</span><i style="flex:1;height:12px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden"><b style="display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff5ee6,#a35cff,#41e3ff,#5effa8,#ffe35e);background-size:200% 100%;animation:secBar 1.4s linear infinite"></b></i><span style="width:44px;font-weight:800;color:#ffe35e">2×</span></div>').join('');
   el.innerHTML = '<style>@keyframes secIn{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}@keyframes secPulse{0%,100%{text-shadow:0 0 18px #c06bff,0 0 40px #7a2cff}50%{text-shadow:0 0 30px #ff7ef0,0 0 70px #a35cff}}@keyframes secBar{to{background-position:-200% 0}}@keyframes secSpin{to{transform:rotate(360deg)}}</style>' +
     '<div style="max-width:760px;width:92%;padding:28px 24px">' +
     '<div style="font-size:20px;letter-spacing:8px;opacity:.85">★ SECRET UNLOCKED ★</div>' +
-    '<div style="font-size:min(15vw,96px);font-weight:800;line-height:1;margin:8px 0 2px;background:linear-gradient(90deg,#ff7ef0,#b56bff,#5fe0ff);-webkit-background-clip:text;background-clip:text;color:transparent;animation:secPulse 2s ease-in-out infinite">THE ANOMALY</div>' +
-    '<div style="font-size:18px;opacity:.8;margin-bottom:10px">Nobody knows who built it. Every stat is double the best car in the game.</div>' +
+    '<div style="font-size:min(15vw,96px);font-weight:800;line-height:1;margin:8px 0 2px;background:linear-gradient(90deg,#ff7ef0,#b56bff,#5fe0ff);-webkit-background-clip:text;background-clip:text;color:transparent;animation:secPulse 2s ease-in-out infinite">' + (BRD ? 'THE BROOD' : 'THE ANOMALY') + '</div>' +
+    '<div style="font-size:18px;opacity:.8;margin-bottom:10px">' + (BRD ? 'The Anomaly grown alive. It reshapes into an eel, a manta, an anglerfish, a jellyfish, a crab, a squid, an octopus and a pufferfish.' : 'Nobody knows who built it. Every stat is double the best car in the game.') + '</div>' +
     (img ? '<div style="position:relative;margin:4px auto 10px;width:min(80vw,440px)"><div style="position:absolute;inset:-30px;border-radius:50%;background:conic-gradient(from 0deg,#ff5ee6,#a35cff,#41e3ff,#5effa8,#ffe35e,#ff5ee6);filter:blur(40px);opacity:.45;animation:secSpin 6s linear infinite"></div><img src="' + img + '" style="position:relative;width:100%;border-radius:14px"></div>' : '') +
     '<div style="max-width:520px;margin:0 auto 16px">' + bars + '</div>' +
     '<button id="secDrive" style="font:800 22px Rajdhani,sans-serif;letter-spacing:3px;padding:12px 34px;border:0;border-radius:999px;background:linear-gradient(90deg,#ff5ee6,#a35cff,#41e3ff);color:#fff;cursor:pointer;box-shadow:0 0 24px #a35cff;margin:4px">DRIVE IT</button>' +
     '<button id="secClose" style="font:700 18px Rajdhani,sans-serif;padding:12px 24px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:transparent;color:#fff;cursor:pointer;margin:4px">Later</button></div>';
   document.body.appendChild(el);
-  el.querySelector('#secDrive').onclick = () => { Secret.hide(); if (App.mode === 'pause') UI.closeMenu(); applyCar(ANOM.ID, true); car.health = 100; UI.toast('The Anomaly · every stat doubled', 'good'); };
+  el.querySelector('#secDrive').onclick = () => { Secret.hide(); if (App.mode === 'pause') UI.closeMenu(); applyCar(id, true); car.health = 100; UI.toast(BRD ? 'The Brood · a living ship · number keys change its shape' : 'The Anomaly · every stat doubled', 'good'); };
   el.querySelector('#secClose').onclick = () => Secret.hide();
   Secret.confetti(); if (Snd.ok) { Snd.win(); const t = Snd.ctx.currentTime; [523, 659, 784, 1047, 1319].forEach((f, i) => Snd.tone(t + 0.12 * i, f, 0.35, 'triangle', 0.08, 6000, 0.01, Snd.sfx)); }
 };
