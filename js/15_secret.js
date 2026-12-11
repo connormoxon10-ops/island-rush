@@ -5,7 +5,8 @@
    weight, grip, braking, off-road grip, downforce, top gearing, and a quarter of the least drag. Its stat bars run off the end.
    It's hidden: open the menu, go to Settings, and at the bottom type 1865 into "Enter code" (or type 1 8 6 5 in your garage). It
    unlocks with a full-screen reveal and confetti. Saved; it's in your garage from then on. */
-const ANOM = { ID: 'anomaly', CODE: '1865', SEQ: ['Digit1', 'Digit8', 'Digit6', 'Digit5'] };
+const ANOM = { ID: 'anomaly', BROOD: 'brood', CODE: '1865', SEQ: ['Digit1', 'Digit8', 'Digit6', 'Digit5'] };
+ANOM.is = (id) => id === ANOM.ID || id === ANOM.BROOD;   /* the Anomaly and its living twin, the Brood, share every form */
 const Secret = { i: 0, el: null, conf: null };
 
 /* ---------- the car: every number doubled from the best of the rest ---------- */
@@ -22,12 +23,17 @@ const Secret = { i: 0, el: null, conf: null };
     blurb: 'Nobody knows who built it or how it floats. Every stat is double the best car in the game. Unlocked with a code typed in your garage.',
     p, t, stats: st, body: { susp: 0.06, L: 4.8, W: 2.5, H: 0.5, C: 0.5, wr: 0.05, y0: 0.4, tw: 0.04, rim: [0.9, 0.9, 0.95], rimStyle: 'steel', tire: 'slick', custom: 'anomaly', noWheels: true } };
   CARS.push(d); CAR_BY_ID[d.id] = d; const b = d.body; d.top = b.y0 + b.H + 0.1 + b.C + 1.3; d.hl = b.L / 2;
+  /* the Brood: the Anomaly grown alive from the queen's brood (won by clearing the derelict station). A deep-sea creature: dark skin, cyan glowing
+     spots, a fin along its back and a swaying tail ending in a crescent fin. A bit quicker than the Anomaly, and every form grows living. */
+  const bt = Object.assign({}, t, { Tmax: t.Tmax * 1.12, cd: t.cd * 0.85, mu: t.mu * 1.05 }), bst = { spd: st.spd * 1.1, acc: st.acc * 1.1, hdl: st.hdl * 1.05, off: st.off };
+  const B = Object.assign({}, d, { id: ANOM.BROOD, name: 'The Brood', cls: 'Secret · living', olive: 0x0b1722, snd: { f: 1.3, lp: 0.15, whine: false }, blurb: 'Grown from the queen\'s brood in the derelict station. A living ship: a bit faster than the Anomaly, with every one of its forms, and it sings like a whale.',
+    t: bt, stats: bst, body: Object.assign({}, b, { custom: 'brood' }) }); CARS.push(B); CAR_BY_ID[B.id] = B;
 })();
 function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   const seg = lod ? 18 : 36, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
   const put = (gb, geo, x, y, z, sx, sy, sz, c, rx, ry, rz) => { M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx || 0, ry || 0, rz || 0)), Sc.set(sx, sy, sz)); gb.geo(geo, M, new THREE.Color(c[0], c[1], c[2]), 0); };
   const SPH = ni(new THREE.SphereGeometry(1, seg, Math.round(seg * 0.6))), CYL = ni(new THREE.CylinderGeometry(1, 1, 1, seg)), BOX = ni(new THREE.BoxGeometry(1, 1, 1)), CONE = ni(new THREE.ConeGeometry(1, 1, seg));
-  const TOR = ni(new THREE.TorusGeometry(1, 0.06, 10, seg * 2)), WH = [1, 1, 1], PEARL = [0.86, 0.84, 0.9], DK = [0.03, 0.02, 0.05], VIO = [0.75, 0.3, 1.0], CY = [0.4, 0.9, 1.0], GL = [1, 1, 1];
+  const LIV = S.skin === 'brood', TOR = ni(new THREE.TorusGeometry(1, 0.06, 10, seg * 2)), WH = [1, 1, 1], PEARL = LIV ? [0.08, 0.13, 0.19] : [0.86, 0.84, 0.9], DK = [0.03, 0.02, 0.05], VIO = LIV ? [0.25, 0.85, 1.0] : [0.75, 0.3, 1.0], CY = LIV ? [0.45, 1.0, 0.95] : [0.4, 0.9, 1.0], GL = LIV ? [0.55, 0.75, 0.85] : [1, 1, 1];
   const H = S.part('hull', [0, 1.3, 0]);
   /* the lens hull, a darker keel under it, the glass bubble */
   put(H.P, SPH, 0, 1.58, 0, 1.25, 0.36, 2.45, WH); put(H.D, SPH, 0, 1.42, -0.1, 1.05, 0.22, 2.1, DK); put(H.T, CYL, 0, 1.22, -0.1, 1.15, 0.05, 1.15, VIO);
@@ -208,6 +214,8 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   return function (grp, sus, cs, dt) {
     const P = grp.userData.parts; if (!P) return; const U = grp.userData, t = (U.t = (U.t || 0) + (dt || 0)), v = cs === car ? Math.abs(car.speed) : (U.v || 0);
     const A = cs === car && typeof AF !== 'undefined' ? AF : null, k = A ? A.k : 0, e = k * k * (3 - 2 * k);   /* flight: the wings slide out and the halo lies down flat */
+    /* the Brood: the Anomaly's model is only its skeleton (hidden); the living body (15_secretbrood.js) is drawn over it, shaped by the same form blends */
+    if (LIV) { if (!U.br) U.br = BR.build(grp); const st = BR.draw(U.br, A, t, v, dt || 0); for (const o of grp.children) if (o !== U.br.root && o.name !== 'afShield') o.visible = false; if (A) A.brSt = st; if (A) A.attach(grp); return; }
     const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, sbh = A ? A.sbh || 0 : 0, mkh = A ? A.mkh || 0 : 0, hbh = A ? A.hbh || 0 : 0, sph = A ? A.sph || 0 : 0, blh = A ? A.blh || 0 : 0, mx = Math.max(hh, bh, ss, sbh, mkh, hbh, sph, blh);   /* one form changes at a time: hypercar, boat or suit */
     /* the shell: powers up (lifts); for the hypercar and the boat it sinks and flattens into the body forming round it; for the suit it stands up on end
        and shrinks into the chest */
@@ -302,10 +310,11 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
       if (hbh > 0) { P.hull.position.x = 0; P.hull.rotation.z = 0; }
       if (hbh > 0.5 && lean) { const q = Secret.qL || (Secret.qL = new THREE.Quaternion()), ax = Secret.axZ || (Secret.axZ = new THREE.Vector3(0, 0, 1)); q.setFromAxisAngle(ax, lean);
         for (const n of ['hull', 'hbR0', 'hbR1', 'hbB']) { const o = P[n]; if (!o || !o.visible) continue; const y = o.position.y, x = o.position.x; o.position.x = x * Math.cos(lean) - y * Math.sin(lean); o.position.y = x * Math.sin(lean) + y * Math.cos(lean); o.quaternion.premultiply(q); } } }
-    if (A) A.attach(grp); Secret.livery(grp);
+    if (A) A.attach(grp); if (!LIV) Secret.livery(grp);
   };
 }
 CUSTOM_CARS.anomaly = anomalyRig;
+CUSTOM_CARS.brood = (S, gP, gG, gT, gD, gLt, tl, lod) => { S.skin = 'brood'; return anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod); };
 
 /* ---------- the Bio-shell livery (won by beating the queen in the derelict station, 15_secretsta.js): the pearl paint becomes a dark glossy
    carapace with glowing green veins that pulse. The veins are drawn in the shader from the model's own coordinates, so no texture or UVs. ---------- */

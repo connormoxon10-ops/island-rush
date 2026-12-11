@@ -6,7 +6,7 @@
    Tow.camera hand over to it. Nothing here adds a light to the scene: the glow is all unlit materials. */
 const Ufo = { g: null, beam: null, rimN: 28, t: 0, phase: 'off', nodes: null };
 const _uv = new THREE.Vector3(), _uw = new THREE.Vector3(), _uc = new THREE.Color();
-Ufo.want = () => typeof CUR !== 'undefined' && CUR && CUR.id === 'anomaly';
+Ufo.want = () => typeof CUR !== 'undefined' && CUR && ANOM.is(CUR.id);
 
 /* ---------- the ship ---------- */
 Ufo.build = function () {

@@ -372,9 +372,9 @@ Sta.pullSwitch = function () {
   if (Math.hypot(Sta.p.x - vx, Sta.p.z - vz) < 4.6 && !Sta.dead) Sta.caught('vent');
 };
 Sta.win = function () {
-  const sv = Sta.SV(); if (sv.won) return; sv.won = true; sv.cp = 0; const O = Orbit.S(); O.bio = true; O.liv = 'bio'; save.money += 25000; writeSave(); if (car.ext) Secret.livery(car.ext);
+  const sv = Sta.SV(); if (sv.won) return; sv.won = true; sv.cp = 0; const O = Orbit.S(); O.bio = true; O.liv = 'bio'; save.money += 25000; save.owned[ANOM.BROOD] = true; if (typeof GAR !== 'undefined') GAR.dirty = true; writeSave(); if (car.ext && !AF.brood()) Secret.livery(car.ext);
   for (const a of Sta.aliens) if (!a.dead) Sta.kill(a); Sta.blackout = 0; for (const d of Sta.doors) { d.lock = 0; d.forced = false; }
-  if (Snd.ok) Snd.win(); UI.toast('👽 THE QUEEN IS GONE · BIO-SHELL LIVERY UNLOCKED for the Anomaly · +$25,000', 'good'); Sta.say('You did it. The Anomaly wears the Bio-shell livery now (switch it in Settings). Head back to the airlock (E).'); Sta.objective();
+  if (Snd.ok) Snd.win(); UI.toast('👽 THE QUEEN IS GONE · THE BROOD, a living ship, joins your garage · Bio-shell livery for the Anomaly · +$25,000', 'good'); Sta.say('You did it. Something grew from her brood: THE BROOD is waiting in your garage. Head back to the airlock (E).'); Sta.objective();
 };
 
 /* ---------- you getting hurt, and being dragged off into the dark ---------- */
