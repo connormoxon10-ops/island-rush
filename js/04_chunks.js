@@ -111,6 +111,7 @@ function genTownLots(ch, T, gbB, gbP) {
     if (bx0 > x1 + 8 || bx0 + bs < x0 - 8 || bz0 > z1 + 8 || bz0 + bs < z0 - 8) continue;
     const dn = Math.max(Math.abs(i + 0.5 - T.N / 2), Math.abs(j + 0.5 - T.N / 2));
     if (Home.isBlock(T, i, j)) { Home.trees(ch, gbP); continue; }
+    if (Fount.isBlock(T, i, j)) { Fount.cols(ch); continue; }   /* the park with the fountain over the biolab (15_secretlab.js) */
     for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
       const ls = bs / 2 - 3, lx0 = bx0 + a * bs / 2 + 1.5, lz0 = bz0 + b * bs / 2 + 1.5, lcx = lx0 + ls / 2, lcz = lz0 + ls / 2;
       if (lcx < x0 || lcx >= x1 || lcz < z0 || lcz >= z1) continue;

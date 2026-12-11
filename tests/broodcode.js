@@ -1,4 +1,4 @@
-/* Settings > Enter code: typing "brood" (any case, spaces ignored) gives you the Brood with its own reveal card; "1865" still gives the Anomaly.
+/* Settings > Enter code: typing "brood" (any case, spaces ignored) gives you the Brood with its own reveal card; "1865" only hints at the biolab now.
    usage: node tests/broodcode.js ; env OUT=dir for a still */
 const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
 const OUT = process.env.OUT || '';
@@ -26,8 +26,8 @@ const OUT = process.env.OUT || '';
   const d = await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 10; i++) { window.__now += 33; g.frame(window.__now); } return { car: g.CUR && g.CUR.id, saved: JSON.parse(localStorage.getItem('island-rush-v1') || '{}').owned || {} }; });
   ok(d.car === 'brood' && d.saved.brood, '"Drive it" puts you in the Brood, and it\'s saved');
   /* again: already yours; and the Anomaly's code still works */
-  const again = await page.evaluate(() => { const g = window.__game; g.Secret.tryCode('BROOD'); const a = !!document.getElementById('secretUnlock'); g.Secret.tryCode('1865'); const el = document.getElementById('secretUnlock'); return { again: a, anomaly: !!g.save.owned.anomaly && !!el && /THE ANOMALY/.test(el.textContent) }; });
-  ok(!again.again && again.anomaly, 'typing it again just says it\'s yours; 1865 still unlocks the Anomaly');
+  const again = await page.evaluate(() => { const g = window.__game; g.Secret.tryCode('BROOD'); const a = !!document.getElementById('secretUnlock'); g.Secret.tryCode('1865'); const el = document.getElementById('secretUnlock'); return { again: a, anomaly: !g.save.owned.anomaly && !el }; });
+  ok(!again.again && again.anomaly, 'typing it again just says it\'s yours; 1865 only hints at the lab now (the Anomaly is grown there)');
   console.log(logs.length ? logs.join('\n') : 'no page errors'); if (logs.length) fails++;
   console.log(fails ? fails + ' FAILED' : 'ALL OK'); await browser.close(); process.exit(fails ? 1 : 0);
 })();
