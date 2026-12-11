@@ -57,10 +57,11 @@ const OUT = process.env.OUT || '';
     S.p.set(S.cx(16), 0, S.cz(21)); for (let i = 0; i < 3; i++) { window.__now += 33; g.frame(window.__now); } const cp = S.cp; S.p.set(S.cx(10), 0, S.cz(21)); for (let i = 0; i < 3; i++) { window.__now += 33; g.frame(window.__now); }
     const Q = S.queen; if (!Q) return { cp, queen: false }; const sealed = S.doors.find((d) => d.i === 13).lock > 900; S.hp = 999; let shots = 0;
     for (const s of Q.sacs) { let k = 0; while (s.hp > 0 && k < 30) { Q.m.updateMatrixWorld(true); const w = s.m.getWorldPosition(new THREE.Vector3()), dx = w.x - S.p.x, dz = w.z - S.p.z; S.yaw = Math.atan2(-dx, -dz); S.pitch = Math.atan2(w.y - 1.6, Math.hypot(dx, dz)); g.camera.position.set(S.p.x, 1.6, S.p.z); g.camera.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); S.shoot(50, 0, 0xffffff); shots++; k++; window.__now += 33; g.frame(window.__now); S.hp = 999; } }
-    const phase = Q.phase, armed = S.ventArmed; Q.x = S.cx(S.VENT.i); Q.z = S.cz(S.VENT.j); Q.stagger = 5; S.p.set(S.cx(S.CONSOLE.i) + 0.4, 0, S.cz(S.CONSOLE.j)); S.ventT = 0; S.use(); const vented = Q.vented;
-    for (let i = 0; i < 80; i++) { window.__now += 33; g.frame(window.__now); S.hp = 999; } const sv = g.save.orbit; return { cp, queen: true, sealed, shots, phase, armed, vented, won: sv.sta.won, bio: sv.bio, liv: sv.liv, money: g.save.money }; });
+    const phase = Q.phase, armed = S.ventArmed; let w = 0; while (!Q.onVent && w < 600) { window.__now += 33; g.frame(window.__now); S.hp = 999; w++; } const onVent = !!Q.onVent, wt = +(w / 30).toFixed(1); for (let i = 0; i < 60; i++) { window.__now += 33; g.frame(window.__now); S.hp = 999; } const stays = Math.hypot(Q.x - S.cx(S.VENT.i), Q.z - S.cz(S.VENT.j)) < 0.5; S.p.set(S.cx(S.CONSOLE.i) + 0.4, 0, S.cz(S.CONSOLE.j)); S.ventT = 0; S.use(); const vented = Q.vented;
+    for (let i = 0; i < 80; i++) { window.__now += 33; g.frame(window.__now); S.hp = 999; } const sv = g.save.orbit; return { cp, queen: true, sealed, shots, phase, armed, onVent, wt, stays, vented, won: sv.sta.won, bio: sv.bio, liv: sv.liv, money: g.save.money }; });
   console.log(JSON.stringify(q)); ok(q.cp === 3 && q.queen && q.sealed, 'checkpoint 3, then the core: the queen wakes and the door seals');
   ok(q.phase === 2 && q.armed, 'shooting her five sacs enrages her and arms the reactor vent (' + q.shots + ' shots)');
+  ok(q.onVent && q.stays, 'with her sacs gone she crawls onto the reactor vent by herself and stays there (' + q.wt + ' s)');
   ok(q.vented && q.won && q.bio && q.liv === 'bio', 'on the vent, the switch blows her out: station cleared, Bio-shell livery unlocked');
   await shot('st_win');
   /* out through the airlock: the Anomaly wears it */
