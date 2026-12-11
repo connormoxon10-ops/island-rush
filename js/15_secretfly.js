@@ -11,7 +11,8 @@ const AFC = { VMAX: 125, BOOST: 215, ACC: 28, BRK: 42, CLIMB: 0.7, DIVE: -0.85, 
 const AF = { mode: 'car', fly: false, k: 0, hy: false, hh: 0, hyB: null, bt: false, bh: 0, blift: 0, bv: 0, sb: false, sbh: 0, sv: 0, sp: 0, sbUp: false, hb: false, hbh: 0, hbLean: 0, bl: false, blh: 0, blVy: 0, blQ: null, spi: false, sph: 0, spMode: 'ground', spV: 0, spVy: 0, spPh: 0, spW: null, mk: false, mkh: 0, mv: 0, mkPh: 0, mkBob: 0, stompT: 0, stompK: 0, su: false, ss: 0, suDown: false, armUp: 0, armT: 0, heat: 0, spd: 0, fp: 0, bank: 0, vv: 0, sh: AFC.SH, shOn: true, regenT: 0, grow: 1, flash: 0, tY: 0, tP: 0, rel: 0, side: 1, bolts: [], shards: [], hintT: 0, hp0: 100, was: false, mouse: false, grp: null, wetT: 0, camP: null };
 const _afC = new THREE.Color(), _afV = new THREE.Vector3(), _afW = new THREE.Vector3(), _afG = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 
-AF.mine = () => !!(typeof CUR !== 'undefined' && CUR && CUR.id === ANOM.ID);
+AF.mine = () => !!(typeof CUR !== 'undefined' && CUR && ANOM.is(CUR.id));
+AF.brood = () => !!(typeof CUR !== 'undefined' && CUR && CUR.id === ANOM.BROOD);
 AF.free = () => !Race.on && !Rally.on && !Derby.on && !Drag.on && !Split.on;
 AF.ok = () => AF.mine() && !Foot.on && !Fly.on && !Boat.on && App.mode === 'play' && AF.free() && car.wrecked <= 0;
 AF.up = () => AF.mine() && AF.shOn && !Foot.on && !Rally.on && !Derby.on && !Drag.on;
@@ -200,7 +201,7 @@ AF.post = function (c, th, br) {
 
 /* ---------- each frame ---------- */
 AF.update = function (dt) {
-  Orbit.tick(dt);   /* the climb to space and the re-entry glow (15_secretorb.js) */
+  Orbit.tick(dt); AF.song(dt);   /* the climb to space and the re-entry glow (15_secretorb.js) */
   const mine = AF.mine() && !Foot.on && !Fly.on && !Boat.on;
   if ((AF.fly || AF.su || AF.bt || AF.sb || AF.mk || AF.spi || AF.bl) && (!mine || car.wrecked > 0 || !AF.free())) AF.land();
   AF.stepBurning(dt);
@@ -419,6 +420,15 @@ AF.bikeFx = function (dt) {
   const c = car, yr = dt > 0 ? angDiff(AF.hbYaw == null ? c.yaw : AF.hbYaw, c.yaw) / dt : 0; AF.hbYaw = c.yaw;
   const want = AF.hbh > 0.9 && !c.air ? clamp(-yr * Math.abs(c.speed) / 9.8 * 0.9, -0.8, 0.8) : 0; AF.hbLean += (want - AF.hbLean) * Math.min(1, dt * 6);
   const P = AF.grp && AF.grp.userData.parts; if (P && P.hbG && AF.hbh > 0.9 && Math.random() < dt * 30) { for (const z of [1.25, -1.25]) { _afV.set(0, 0.05, z); AF.grp.localToWorld(_afV); emit(Part.fire, _afV.x + (Math.random() - 0.5) * 0.4, _afV.y, _afV.z + (Math.random() - 0.5) * 0.4, -c.vx * 0.05, 0.2, -c.vz * 0.05, 0.12, 0.5, 1.2, 0.35, 0.8, 1, 0.8, 0); } }
+};
+/* ---------- the Brood's song: a low breathing hum, whale calls now and then, and a call when it changes form ---------- */
+AF.whale = function (v, lo) { if (!Snd.ok) return; const t = Snd.ctx.currentTime, f0 = (lo ? 120 : 210) + Math.random() * 60, n = 9; v = v || 1;
+  for (let k = 0; k < n; k++) { const a = k / (n - 1), f = f0 * (1 + 0.35 * Math.sin(a * Math.PI)) * (1 - a * 0.25); Snd.tone(t + k * 0.13, f, 0.32, 'sine', 0.05 * v * Math.sin(Math.PI * (0.15 + a * 0.7)), 1400, 0.09, Snd.sfx); Snd.tone(t + k * 0.13, f * 2.01, 0.28, 'sine', 0.012 * v, 2400, 0.09, Snd.sfx); }
+  if (Math.random() < 0.5) for (let k = 0; k < 5; k++) Snd.noiseHit(t + 1.3 + k * 0.07, 0.02, 0.05 * v, 2500, 7000, Snd.sfx); AF.calls = (AF.calls || 0) + 1; };
+AF.song = function (dt) {
+  const on = AF.brood() && App.mode === 'play' && !Foot.on && !Fly.on && !Boat.on; if (!Snd.ok) return; Snd.loopSet('brHum', 46 + Math.min(60, Math.abs(car.speed)) * 0.4, on ? 0.018 + 0.008 * Math.sin(App.time * 1.3) : 0, 'sine', 320);
+  if (!on) return; AF.songT = (AF.songT == null ? 4 : AF.songT) - dt; if (AF.songT <= 0) { AF.songT = 9 + Math.random() * 9; AF.whale(0.8); }
+  const f = AF.hh + AF.bh + AF.ss + AF.sbh + AF.mkh + AF.hbh + AF.sph + AF.blh + AF.k; if (AF.lastF != null && Math.abs(f - AF.lastF) > 0.02 && !AF.formCall) { AF.formCall = true; AF.whale(1, true); } if (AF.lastF != null && Math.abs(f - AF.lastF) < 0.001) AF.formCall = false; AF.lastF = f;
 };
 /* ---------- the spider climber: 9 on land. The shell lifts on six jointed legs. W/S walk, A/D turn; walk into a wall and it climbs it (W up, S down,
    A/D sideways), over the top onto the roof; cliffs and slopes it just walks up. Space jumps off a wall. 9 or 1 turns it back (on a wall, it drops). ---------- */
@@ -680,10 +690,12 @@ AF.shoot = function (m, f) {
   if (!_afBoltGeo) { _afBoltGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1); _afBoltGeo.rotateX(Math.PI / 2);
     _afBoltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.35, 1.0), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
     _afCoreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.92, 1), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }); }
-  const glow = new THREE.Mesh(_afBoltGeo, _afBoltMat), core = new THREE.Mesh(_afBoltGeo, _afCoreMat); glow.scale.set(0.16, 0.16, 4.2); core.scale.set(0.05 / 0.16, 0.05 / 0.16, 1.05); glow.add(core); glow.frustumCulled = false; scene.add(glow);
+  let glow; if (AF.brood()) { if (!AF.gooGeo) { AF.gooGeo = new THREE.SphereGeometry(1, 10, 8); AF.gooMat = new THREE.MeshStandardMaterial({ color: lc(0x48f0c0), emissive: lc(0x0c7a60), emissiveIntensity: 1, roughness: 0.15 }); }
+    glow = new THREE.Mesh(AF.gooGeo, AF.gooMat); glow.scale.set(0.24, 0.24, 0.55); }   /* the Brood spits goo instead of bolts */
+  else { glow = new THREE.Mesh(_afBoltGeo, _afBoltMat); const core = new THREE.Mesh(_afBoltGeo, _afCoreMat); glow.scale.set(0.16, 0.16, 4.2); core.scale.set(0.05 / 0.16, 0.05 / 0.16, 1.05); glow.add(core); } glow.frustumCulled = false; scene.add(glow);
   const B = { x: m.x, y: m.y, z: m.z, vx: f.x * AFC.BOLT_V + car.vx, vy: f.y * AFC.BOLT_V + (car.vy || 0), vz: f.z * AFC.BOLT_V + car.vz, t: 0, mesh: glow }; AF.bolts.push(B); AF.placeBolt(B);
   emit(Part.fire, m.x, m.y, m.z, f.x * 6 + car.vx, f.y * 6, f.z * 6 + car.vz, 0.07, 0.7, 2, 0.8, 0.5, 1, 1, 0);
-  if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.tone(t, 1250, 0.09, 'sawtooth', 0.05, 5000, 0.002, Snd.sfx); Snd.tone(t, 420, 0.14, 'square', 0.035, 2200, 0.002, Snd.sfx); }
+  if (Snd.ok) { const t = Snd.ctx.currentTime; if (AF.brood()) { Snd.noiseHit(t, 0.12, 0.2, 200, 1600, Snd.sfx); Snd.tone(t, 160, 0.12, 'sine', 0.08, 800, 0.004, Snd.sfx); } else { Snd.tone(t, 1250, 0.09, 'sawtooth', 0.05, 5000, 0.002, Snd.sfx); Snd.tone(t, 420, 0.14, 'square', 0.035, 2200, 0.002, Snd.sfx); } }
 };
 AF.fireArm = function () {
   const P = AF.grp && AF.grp.userData.parts, E0 = P && P.suE0; if (AF.rel > 0 || !E0) return; AF.rel = AFC.RATE * 1.2; AF.armT = App.time + 0.8; AF.heat = Math.min(1.2, AF.heat + 0.06); AF.side = -AF.side;

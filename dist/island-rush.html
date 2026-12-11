@@ -797,7 +797,7 @@ function loadSave() {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (s) { save.money = s.money != null ? s.money : save.money; save.rep = s.rep || 0; save.done = s.done || {}; Object.assign(save.up, s.up || {}); save.color = s.color || 0; Object.assign(save.set, s.set || {}); if (s.set && s.set.autoq === undefined) save.set.autoq = !s.set.quality || s.set.quality === 'high';   /* an older save: someone who chose a level by hand keeps it */ Object.assign(save.law, s.law || {});
       if (s.orbit && typeof s.orbit === 'object') { const o = s.orbit, st = o.sta && typeof o.sta === 'object' ? o.sta : null;   /* the Anomaly's space trips, the station and the Bio-shell livery (15_secretorb.js, 15_secretsta.js) */
-        save.orbit = { trips: o.trips | 0, docks: o.docks | 0, salvage: o.salvage | 0, bio: o.bio === true, liv: o.liv === 'bio' ? 'bio' : 'pearl', sta: st ? { cp: clamp(st.cp | 0, 0, 3), won: st.won === true, tries: st.tries | 0 } : undefined }; if (!save.orbit.sta) delete save.orbit.sta; }
+        save.orbit = { trips: o.trips | 0, docks: o.docks | 0, salvage: o.salvage | 0, bio: o.bio === true, liv: o.liv === 'bio' ? 'bio' : 'pearl', sta: st ? { cp: clamp(st.cp | 0, 0, 3), won: st.won === true, tries: st.tries | 0 } : undefined }; if (!save.orbit.sta) delete save.orbit.sta; else if (save.orbit.sta.won && save.owned) save.owned.brood = true; }
       if (s.gar) { const g = s.gar, d = save.gar; for (const k of ['wall', 'ext', 'trim', 'floor', 'light', 'neon']) if (Number.isInteger(g[k]) && g[k] >= 0) d[k] = g[k]; if (typeof g.sign === 'string' && g.sign) d.sign = g.sign.slice(0, 16); if (g.bays === 6 || g.bays === 8) d.bays = g.bays; d.seen = g.seen ? 1 : 0; Object.assign(d.decor, g.decor || {}); d.slots = Object.assign({}, g.slots || {}); }
       Object.assign(save.owned, s.owned || {}); save.owned.rook = true; Object.assign(save.cc, s.cc || {}); if (!s.cc && s.color) save.cc.rook = s.color;
       if (s.cos) { const c = s.cos; save.cos = { own: Object.assign({}, c.own || {}), car: {}, out: Object.assign({}, c.out || {}) }; for (const id in (c.car || {})) { const r = c.car[id] || {}; save.cos.car[id] = Object.assign({}, r, { kit: Object.assign({}, r.kit || {}) }); } }
@@ -14891,7 +14891,7 @@ Tow.camera = function (dt) {
    Tow.camera hand over to it. Nothing here adds a light to the scene: the glow is all unlit materials. */
 const Ufo = { g: null, beam: null, rimN: 28, t: 0, phase: 'off', nodes: null };
 const _uv = new THREE.Vector3(), _uw = new THREE.Vector3(), _uc = new THREE.Color();
-Ufo.want = () => typeof CUR !== 'undefined' && CUR && CUR.id === 'anomaly';
+Ufo.want = () => typeof CUR !== 'undefined' && CUR && ANOM.is(CUR.id);
 
 /* ---------- the ship ---------- */
 Ufo.build = function () {
@@ -38777,7 +38777,8 @@ Zom.phoneAct = function (a) { if (a === 'start') { Phone.toggle(false); Zom.star
    weight, grip, braking, off-road grip, downforce, top gearing, and a quarter of the least drag. Its stat bars run off the end.
    It's hidden: open the menu, go to Settings, and at the bottom type 1865 into "Enter code" (or type 1 8 6 5 in your garage). It
    unlocks with a full-screen reveal and confetti. Saved; it's in your garage from then on. */
-const ANOM = { ID: 'anomaly', CODE: '1865', SEQ: ['Digit1', 'Digit8', 'Digit6', 'Digit5'] };
+const ANOM = { ID: 'anomaly', BROOD: 'brood', CODE: '1865', SEQ: ['Digit1', 'Digit8', 'Digit6', 'Digit5'] };
+ANOM.is = (id) => id === ANOM.ID || id === ANOM.BROOD;   /* the Anomaly and its living twin, the Brood, share every form */
 const Secret = { i: 0, el: null, conf: null };
 
 /* ---------- the car: every number doubled from the best of the rest ---------- */
@@ -38794,12 +38795,17 @@ const Secret = { i: 0, el: null, conf: null };
     blurb: 'Nobody knows who built it or how it floats. Every stat is double the best car in the game. Unlocked with a code typed in your garage.',
     p, t, stats: st, body: { susp: 0.06, L: 4.8, W: 2.5, H: 0.5, C: 0.5, wr: 0.05, y0: 0.4, tw: 0.04, rim: [0.9, 0.9, 0.95], rimStyle: 'steel', tire: 'slick', custom: 'anomaly', noWheels: true } };
   CARS.push(d); CAR_BY_ID[d.id] = d; const b = d.body; d.top = b.y0 + b.H + 0.1 + b.C + 1.3; d.hl = b.L / 2;
+  /* the Brood: the Anomaly grown alive from the queen's brood (won by clearing the derelict station). A deep-sea creature: dark skin, cyan glowing
+     spots, a fin along its back and a swaying tail ending in a crescent fin. A bit quicker than the Anomaly, and every form grows living. */
+  const bt = Object.assign({}, t, { Tmax: t.Tmax * 1.12, cd: t.cd * 0.85, mu: t.mu * 1.05 }), bst = { spd: st.spd * 1.1, acc: st.acc * 1.1, hdl: st.hdl * 1.05, off: st.off };
+  const B = Object.assign({}, d, { id: ANOM.BROOD, name: 'The Brood', cls: 'Secret · living', olive: 0x0b1722, snd: { f: 1.3, lp: 0.15, whine: false }, blurb: 'Grown from the queen\'s brood in the derelict station. A living ship: a bit faster than the Anomaly, with every one of its forms, and it sings like a whale.',
+    t: bt, stats: bst, body: Object.assign({}, b, { custom: 'brood' }) }); CARS.push(B); CAR_BY_ID[B.id] = B;
 })();
 function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   const seg = lod ? 18 : 36, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
   const put = (gb, geo, x, y, z, sx, sy, sz, c, rx, ry, rz) => { M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx || 0, ry || 0, rz || 0)), Sc.set(sx, sy, sz)); gb.geo(geo, M, new THREE.Color(c[0], c[1], c[2]), 0); };
   const SPH = ni(new THREE.SphereGeometry(1, seg, Math.round(seg * 0.6))), CYL = ni(new THREE.CylinderGeometry(1, 1, 1, seg)), BOX = ni(new THREE.BoxGeometry(1, 1, 1)), CONE = ni(new THREE.ConeGeometry(1, 1, seg));
-  const TOR = ni(new THREE.TorusGeometry(1, 0.06, 10, seg * 2)), WH = [1, 1, 1], PEARL = [0.86, 0.84, 0.9], DK = [0.03, 0.02, 0.05], VIO = [0.75, 0.3, 1.0], CY = [0.4, 0.9, 1.0], GL = [1, 1, 1];
+  const LIV = S.skin === 'brood', TOR = ni(new THREE.TorusGeometry(1, 0.06, 10, seg * 2)), WH = [1, 1, 1], PEARL = LIV ? [0.08, 0.13, 0.19] : [0.86, 0.84, 0.9], DK = [0.03, 0.02, 0.05], VIO = LIV ? [0.25, 0.85, 1.0] : [0.75, 0.3, 1.0], CY = LIV ? [0.45, 1.0, 0.95] : [0.4, 0.9, 1.0], GL = LIV ? [0.55, 0.75, 0.85] : [1, 1, 1];
   const H = S.part('hull', [0, 1.3, 0]);
   /* the lens hull, a darker keel under it, the glass bubble */
   put(H.P, SPH, 0, 1.58, 0, 1.25, 0.36, 2.45, WH); put(H.D, SPH, 0, 1.42, -0.1, 1.05, 0.22, 2.1, DK); put(H.T, CYL, 0, 1.22, -0.1, 1.15, 0.05, 1.15, VIO);
@@ -38977,8 +38983,20 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   const WP = [[0.95, 0.38, 1.55], [-0.95, 0.38, 1.55], [0.95, 0.38, -1.5], [-0.95, 0.38, -1.5]], RSW = [0, 1, 3, 2], RS0 = [0, 1, 2, 3].map((k) => { const ac = Math.PI / 4 + k * Math.PI / 2; return [Math.cos(ac) * 1.5, 1.6 + Math.sin(ac) * 1.5, -0.2]; });
   const vis = (o, v) => { if (o) o.visible = v; }, sc = (o, x, y, z) => { if (o) o.scale.set(Math.max(0.001, x), Math.max(0.001, y == null ? x : y), Math.max(0.001, z == null ? x : z)); };
   void gP; void gG; void gT; void gD; void tl;
+  /* the Brood's living parts, all on the hull so they go with it through every form: rows of glowing spots, big glossy eyes, a fin along the
+     back, and a tail of five segments (each a part, swaying) ending in a crescent fin edged in light */
+  if (LIV) {
+    for (let i = 0; i < 9; i++) { const a = i / 8, z = 1.9 - a * 3.8, w = Math.sqrt(Math.max(0, 1 - Math.pow(z / 2.5, 2))); for (const sd of [-1, 1]) put(H.L, SPH, sd * w * 1.12, 1.66 + 0.04 * Math.cos(a * 3), z, 0.06, 0.05, 0.06, CY); }
+    for (const sd of [-1, 1]) { put(H.G, SPH, sd * 0.52, 1.7, 2.05, 0.2, 0.17, 0.15, [0.02, 0.03, 0.05]); put(H.L, SPH, sd * 0.57, 1.74, 2.17, 0.05, 0.05, 0.04, CY); }
+    put(H.P, SPH, 0, 2.12, -0.9, 0.05, 0.5, 1.15, WH, 0.12); put(H.T, SPH, 0, 2.3, -1.05, 0.02, 0.32, 0.9, VIO, 0.12);
+    let par = 'hull', z0 = -2.25; for (let k = 0; k < 5; k++) { const r = 0.32 * (1 - k * 0.14), TP = S.part('brT' + k, [0, 1.56, z0], par); put(TP.P, SPH, 0, 1.56, z0 - 0.28, r, r * 0.8, 0.36, WH); put(TP.L, SPH, 0, 1.56 + r * 0.78, z0 - 0.28, 0.04, 0.04, 0.04, CY);
+      if (k === 4) { const zf = z0 - 0.55; put(TP.P, SPH, 0, 1.56 + 0.45, zf - 0.35, 0.04, 0.62, 0.22, WH, -0.75); put(TP.P, SPH, 0, 1.56 - 0.38, zf - 0.3, 0.04, 0.5, 0.2, WH, 0.8);
+        put(TP.T, SPH, 0, 1.56 + 0.78, zf - 0.68, 0.02, 0.3, 0.05, VIO, -0.75); put(TP.T, SPH, 0, 1.56 - 0.66, zf - 0.6, 0.02, 0.24, 0.05, VIO, 0.8); }
+      par = 'brT' + k; z0 -= 0.5; }
+  }
   return function (grp, sus, cs, dt) {
     const P = grp.userData.parts; if (!P) return; const U = grp.userData, t = (U.t = (U.t || 0) + (dt || 0)), v = cs === car ? Math.abs(car.speed) : (U.v || 0);
+    if (LIV) { const turn = cs === car ? clamp((car.yawRate || 0) * 0.25, -0.35, 0.35) : 0; for (let k = 0; k < 5; k++) { const T = P['brT' + k]; if (T) { T.rotation.y = Math.sin(t * (1.4 + v * 0.03) - k * 0.6) * (0.1 + k * 0.03) - turn * (k + 1) * 0.12; T.rotation.x = Math.sin(t * 0.8 - k * 0.4) * 0.03; } } }
     const A = cs === car && typeof AF !== 'undefined' ? AF : null, k = A ? A.k : 0, e = k * k * (3 - 2 * k);   /* flight: the wings slide out and the halo lies down flat */
     const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, sbh = A ? A.sbh || 0 : 0, mkh = A ? A.mkh || 0 : 0, hbh = A ? A.hbh || 0 : 0, sph = A ? A.sph || 0 : 0, blh = A ? A.blh || 0 : 0, mx = Math.max(hh, bh, ss, sbh, mkh, hbh, sph, blh);   /* one form changes at a time: hypercar, boat or suit */
     /* the shell: powers up (lifts); for the hypercar and the boat it sinks and flattens into the body forming round it; for the suit it stands up on end
@@ -39074,10 +39092,11 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
       if (hbh > 0) { P.hull.position.x = 0; P.hull.rotation.z = 0; }
       if (hbh > 0.5 && lean) { const q = Secret.qL || (Secret.qL = new THREE.Quaternion()), ax = Secret.axZ || (Secret.axZ = new THREE.Vector3(0, 0, 1)); q.setFromAxisAngle(ax, lean);
         for (const n of ['hull', 'hbR0', 'hbR1', 'hbB']) { const o = P[n]; if (!o || !o.visible) continue; const y = o.position.y, x = o.position.x; o.position.x = x * Math.cos(lean) - y * Math.sin(lean); o.position.y = x * Math.sin(lean) + y * Math.cos(lean); o.quaternion.premultiply(q); } } }
-    if (A) A.attach(grp); Secret.livery(grp);
+    if (A) A.attach(grp); if (!LIV) Secret.livery(grp);
   };
 }
 CUSTOM_CARS.anomaly = anomalyRig;
+CUSTOM_CARS.brood = (S, gP, gG, gT, gD, gLt, tl, lod) => { S.skin = 'brood'; return anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod); };
 
 /* ---------- the Bio-shell livery (won by beating the queen in the derelict station, 15_secretsta.js): the pearl paint becomes a dark glossy
    carapace with glowing green veins that pulse. The veins are drawn in the shader from the model's own coordinates, so no texture or UVs. ---------- */
@@ -39165,7 +39184,8 @@ const AFC = { VMAX: 125, BOOST: 215, ACC: 28, BRK: 42, CLIMB: 0.7, DIVE: -0.85, 
 const AF = { mode: 'car', fly: false, k: 0, hy: false, hh: 0, hyB: null, bt: false, bh: 0, blift: 0, bv: 0, sb: false, sbh: 0, sv: 0, sp: 0, sbUp: false, hb: false, hbh: 0, hbLean: 0, bl: false, blh: 0, blVy: 0, blQ: null, spi: false, sph: 0, spMode: 'ground', spV: 0, spVy: 0, spPh: 0, spW: null, mk: false, mkh: 0, mv: 0, mkPh: 0, mkBob: 0, stompT: 0, stompK: 0, su: false, ss: 0, suDown: false, armUp: 0, armT: 0, heat: 0, spd: 0, fp: 0, bank: 0, vv: 0, sh: AFC.SH, shOn: true, regenT: 0, grow: 1, flash: 0, tY: 0, tP: 0, rel: 0, side: 1, bolts: [], shards: [], hintT: 0, hp0: 100, was: false, mouse: false, grp: null, wetT: 0, camP: null };
 const _afC = new THREE.Color(), _afV = new THREE.Vector3(), _afW = new THREE.Vector3(), _afG = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 
-AF.mine = () => !!(typeof CUR !== 'undefined' && CUR && CUR.id === ANOM.ID);
+AF.mine = () => !!(typeof CUR !== 'undefined' && CUR && ANOM.is(CUR.id));
+AF.brood = () => !!(typeof CUR !== 'undefined' && CUR && CUR.id === ANOM.BROOD);
 AF.free = () => !Race.on && !Rally.on && !Derby.on && !Drag.on && !Split.on;
 AF.ok = () => AF.mine() && !Foot.on && !Fly.on && !Boat.on && App.mode === 'play' && AF.free() && car.wrecked <= 0;
 AF.up = () => AF.mine() && AF.shOn && !Foot.on && !Rally.on && !Derby.on && !Drag.on;
@@ -39354,7 +39374,7 @@ AF.post = function (c, th, br) {
 
 /* ---------- each frame ---------- */
 AF.update = function (dt) {
-  Orbit.tick(dt);   /* the climb to space and the re-entry glow (15_secretorb.js) */
+  Orbit.tick(dt); AF.song(dt);   /* the climb to space and the re-entry glow (15_secretorb.js) */
   const mine = AF.mine() && !Foot.on && !Fly.on && !Boat.on;
   if ((AF.fly || AF.su || AF.bt || AF.sb || AF.mk || AF.spi || AF.bl) && (!mine || car.wrecked > 0 || !AF.free())) AF.land();
   AF.stepBurning(dt);
@@ -39573,6 +39593,15 @@ AF.bikeFx = function (dt) {
   const c = car, yr = dt > 0 ? angDiff(AF.hbYaw == null ? c.yaw : AF.hbYaw, c.yaw) / dt : 0; AF.hbYaw = c.yaw;
   const want = AF.hbh > 0.9 && !c.air ? clamp(-yr * Math.abs(c.speed) / 9.8 * 0.9, -0.8, 0.8) : 0; AF.hbLean += (want - AF.hbLean) * Math.min(1, dt * 6);
   const P = AF.grp && AF.grp.userData.parts; if (P && P.hbG && AF.hbh > 0.9 && Math.random() < dt * 30) { for (const z of [1.25, -1.25]) { _afV.set(0, 0.05, z); AF.grp.localToWorld(_afV); emit(Part.fire, _afV.x + (Math.random() - 0.5) * 0.4, _afV.y, _afV.z + (Math.random() - 0.5) * 0.4, -c.vx * 0.05, 0.2, -c.vz * 0.05, 0.12, 0.5, 1.2, 0.35, 0.8, 1, 0.8, 0); } }
+};
+/* ---------- the Brood's song: a low breathing hum, whale calls now and then, and a call when it changes form ---------- */
+AF.whale = function (v, lo) { if (!Snd.ok) return; const t = Snd.ctx.currentTime, f0 = (lo ? 120 : 210) + Math.random() * 60, n = 9; v = v || 1;
+  for (let k = 0; k < n; k++) { const a = k / (n - 1), f = f0 * (1 + 0.35 * Math.sin(a * Math.PI)) * (1 - a * 0.25); Snd.tone(t + k * 0.13, f, 0.32, 'sine', 0.05 * v * Math.sin(Math.PI * (0.15 + a * 0.7)), 1400, 0.09, Snd.sfx); Snd.tone(t + k * 0.13, f * 2.01, 0.28, 'sine', 0.012 * v, 2400, 0.09, Snd.sfx); }
+  if (Math.random() < 0.5) for (let k = 0; k < 5; k++) Snd.noiseHit(t + 1.3 + k * 0.07, 0.02, 0.05 * v, 2500, 7000, Snd.sfx); AF.calls = (AF.calls || 0) + 1; };
+AF.song = function (dt) {
+  const on = AF.brood() && App.mode === 'play' && !Foot.on && !Fly.on && !Boat.on; if (!Snd.ok) return; Snd.loopSet('brHum', 46 + Math.min(60, Math.abs(car.speed)) * 0.4, on ? 0.018 + 0.008 * Math.sin(App.time * 1.3) : 0, 'sine', 320);
+  if (!on) return; AF.songT = (AF.songT == null ? 4 : AF.songT) - dt; if (AF.songT <= 0) { AF.songT = 9 + Math.random() * 9; AF.whale(0.8); }
+  const f = AF.hh + AF.bh + AF.ss + AF.sbh + AF.mkh + AF.hbh + AF.sph + AF.blh + AF.k; if (AF.lastF != null && Math.abs(f - AF.lastF) > 0.02 && !AF.formCall) { AF.formCall = true; AF.whale(1, true); } if (AF.lastF != null && Math.abs(f - AF.lastF) < 0.001) AF.formCall = false; AF.lastF = f;
 };
 /* ---------- the spider climber: 9 on land. The shell lifts on six jointed legs. W/S walk, A/D turn; walk into a wall and it climbs it (W up, S down,
    A/D sideways), over the top onto the roof; cliffs and slopes it just walks up. Space jumps off a wall. 9 or 1 turns it back (on a wall, it drops). ---------- */
@@ -39834,10 +39863,12 @@ AF.shoot = function (m, f) {
   if (!_afBoltGeo) { _afBoltGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1); _afBoltGeo.rotateX(Math.PI / 2);
     _afBoltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.35, 1.0), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
     _afCoreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.92, 1), transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }); }
-  const glow = new THREE.Mesh(_afBoltGeo, _afBoltMat), core = new THREE.Mesh(_afBoltGeo, _afCoreMat); glow.scale.set(0.16, 0.16, 4.2); core.scale.set(0.05 / 0.16, 0.05 / 0.16, 1.05); glow.add(core); glow.frustumCulled = false; scene.add(glow);
+  let glow; if (AF.brood()) { if (!AF.gooGeo) { AF.gooGeo = new THREE.SphereGeometry(1, 10, 8); AF.gooMat = new THREE.MeshStandardMaterial({ color: lc(0x48f0c0), emissive: lc(0x0c7a60), emissiveIntensity: 1, roughness: 0.15 }); }
+    glow = new THREE.Mesh(AF.gooGeo, AF.gooMat); glow.scale.set(0.24, 0.24, 0.55); }   /* the Brood spits goo instead of bolts */
+  else { glow = new THREE.Mesh(_afBoltGeo, _afBoltMat); const core = new THREE.Mesh(_afBoltGeo, _afCoreMat); glow.scale.set(0.16, 0.16, 4.2); core.scale.set(0.05 / 0.16, 0.05 / 0.16, 1.05); glow.add(core); } glow.frustumCulled = false; scene.add(glow);
   const B = { x: m.x, y: m.y, z: m.z, vx: f.x * AFC.BOLT_V + car.vx, vy: f.y * AFC.BOLT_V + (car.vy || 0), vz: f.z * AFC.BOLT_V + car.vz, t: 0, mesh: glow }; AF.bolts.push(B); AF.placeBolt(B);
   emit(Part.fire, m.x, m.y, m.z, f.x * 6 + car.vx, f.y * 6, f.z * 6 + car.vz, 0.07, 0.7, 2, 0.8, 0.5, 1, 1, 0);
-  if (Snd.ok) { const t = Snd.ctx.currentTime; Snd.tone(t, 1250, 0.09, 'sawtooth', 0.05, 5000, 0.002, Snd.sfx); Snd.tone(t, 420, 0.14, 'square', 0.035, 2200, 0.002, Snd.sfx); }
+  if (Snd.ok) { const t = Snd.ctx.currentTime; if (AF.brood()) { Snd.noiseHit(t, 0.12, 0.2, 200, 1600, Snd.sfx); Snd.tone(t, 160, 0.12, 'sine', 0.08, 800, 0.004, Snd.sfx); } else { Snd.tone(t, 1250, 0.09, 'sawtooth', 0.05, 5000, 0.002, Snd.sfx); Snd.tone(t, 420, 0.14, 'square', 0.035, 2200, 0.002, Snd.sfx); } }
 };
 AF.fireArm = function () {
   const P = AF.grp && AF.grp.userData.parts, E0 = P && P.suE0; if (AF.rel > 0 || !E0) return; AF.rel = AFC.RATE * 1.2; AF.armT = App.time + 0.8; AF.heat = Math.min(1.2, AF.heat + 0.06); AF.side = -AF.side;
@@ -40764,9 +40795,9 @@ Sta.pullSwitch = function () {
   if (Math.hypot(Sta.p.x - vx, Sta.p.z - vz) < 4.6 && !Sta.dead) Sta.caught('vent');
 };
 Sta.win = function () {
-  const sv = Sta.SV(); if (sv.won) return; sv.won = true; sv.cp = 0; const O = Orbit.S(); O.bio = true; O.liv = 'bio'; save.money += 25000; writeSave(); if (car.ext) Secret.livery(car.ext);
+  const sv = Sta.SV(); if (sv.won) return; sv.won = true; sv.cp = 0; const O = Orbit.S(); O.bio = true; O.liv = 'bio'; save.money += 25000; save.owned[ANOM.BROOD] = true; if (typeof GAR !== 'undefined') GAR.dirty = true; writeSave(); if (car.ext && !AF.brood()) Secret.livery(car.ext);
   for (const a of Sta.aliens) if (!a.dead) Sta.kill(a); Sta.blackout = 0; for (const d of Sta.doors) { d.lock = 0; d.forced = false; }
-  if (Snd.ok) Snd.win(); UI.toast('👽 THE QUEEN IS GONE · BIO-SHELL LIVERY UNLOCKED for the Anomaly · +$25,000', 'good'); Sta.say('You did it. The Anomaly wears the Bio-shell livery now (switch it in Settings). Head back to the airlock (E).'); Sta.objective();
+  if (Snd.ok) Snd.win(); UI.toast('👽 THE QUEEN IS GONE · THE BROOD, a living ship, joins your garage · Bio-shell livery for the Anomaly · +$25,000', 'good'); Sta.say('You did it. Something grew from her brood: THE BROOD is waiting in your garage. Head back to the airlock (E).'); Sta.objective();
 };
 
 /* ---------- you getting hurt, and being dragged off into the dark ---------- */
