@@ -200,6 +200,7 @@ AF.post = function (c, th, br) {
 
 /* ---------- each frame ---------- */
 AF.update = function (dt) {
+  Orbit.tick(dt);   /* the climb to space and the re-entry glow (15_secretorb.js) */
   const mine = AF.mine() && !Foot.on && !Fly.on && !Boat.on;
   if ((AF.fly || AF.su || AF.bt || AF.sb || AF.mk || AF.spi || AF.bl) && (!mine || car.wrecked > 0 || !AF.free())) AF.land();
   AF.stepBurning(dt);

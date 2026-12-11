@@ -496,6 +496,7 @@ function onKey(code) {
   if (App.mode === 'photo') { Photo.key(code); return; }
   if (App.mode === 'replay') { Replay.key(code); return; }
   if (App.mode === 'dive') { Dive.key(code); return; }
+  if (App.mode === 'space') { Orbit.key(code); return; }
   if (App.mode === 'ruin' || App.mode === 'rebuild') { Ruin.key(code); return; }
   if (App.mode === 'pause') { if (code === 'Escape' || code === 'KeyP' || (code === 'KeyM' && App.tab === 'map')) UI.closeMenu(); return; }
   if (App.mode !== 'play') return;
