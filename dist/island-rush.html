@@ -41183,7 +41183,7 @@ Sta.reset = function (cp) {
   for (const d of Sta.doors) { d.lock = 0; d.forced = false; d.open = 0; d.bang = 0; } Sta.blackout = 0; Sta.events = new Set(); Sta.ventArmed = false; Sta.ventT = 0; Sta.ventFx = 0;
   for (const t of Sta.tanks) { t.broke = false; t.m.visible = true; } if (Sta.ventG) { for (const b of Sta.ventBlades) b.rotation.z = 0; Sta.ventHole.visible = false; }
   /* pickups from this checkpoint's section on (and anything not yet found before it stays found) */
-  for (const [k, i, j, sec] of Sta.PICK) { if (sec < cp || (k === 'R' && Sta.hasRifle)) continue; const g = new THREE.Group(); g.position.set(Sta.cx(i) + 0.4, 0.35, Sta.cz(j) - 0.3);
+  for (const [k, i, j, sec] of Sta.PICK) { if (sec < (Sta.lv === 'lab' ? Math.min(cp, 3) : cp) || (k === 'R' && Sta.hasRifle)) continue; const g = new THREE.Group(); g.position.set(Sta.cx(i) + 0.4, 0.35, Sta.cz(j) - 0.3);
     if (k === 'H') { g.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.36), Sta.pickM.H)); const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.31, 0.08), Sta.crossM), c2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.31, 0.3), Sta.crossM); g.add(c1); g.add(c2); }
     else if (k === 'A') { for (let n = 0; n < 3; n++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.2), Sta.pickM.A); b.position.x = (n - 1) * 0.15; g.add(b); } }
     else { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.9), Sta.pickM.R); g.add(b); const s = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.3), Sta.crossM); s.position.set(0.07, 0.03, 0.1); g.add(s); }
