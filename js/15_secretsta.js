@@ -12,7 +12,7 @@ Sta.ROOMS = [[1, 1, 3, 3, 'airlock'], [4, 2, 9, 1, 'hall A'], [13, 1, 5, 4, 'cre
   [20, 12, 11, 1, 'long hall'], [30, 13, 1, 6, 'hall E'], [26, 19, 6, 4, 'med bay'], [24, 20, 2, 1, 'hall H'], [18, 19, 6, 5, 'hydroponics'], [12, 21, 6, 1, 'core hall'], [2, 16, 10, 10, 'reactor core']];
 Sta.DOORS = [[4, 2, 'x'], [15, 6, 'z'], [9, 12, 'x'], [24, 12, 'x'], [25, 20, 'x'], [13, 21, 'x']];
 Sta.CPS = [{ i: 2, j: 2, yaw: -Math.PI / 2 }, { i: 15, j: 8, yaw: Math.PI }, { i: 29, j: 20, yaw: Math.PI / 2 }, { i: 16, j: 21, yaw: Math.PI / 2 }];
-Sta.PICK = [['H', 17, 4, 0], ['R', 5, 12, 1], ['A', 6, 13, 1], ['H', 8, 11, 1], ['A', 14, 13, 1], ['A', 28, 12, 1], ['H', 27, 21, 2], ['A', 28, 22, 2], ['A', 19, 23, 2], ['H', 22, 19, 2], ['A', 17, 21, 3], ['H', 3, 17, 3], ['A', 11, 25, 3], ['H', 2, 25, 3]];
+Sta.PICK = [['H', 17, 4, 0], ['R', 5, 12, 1], ['A', 6, 13, 1], ['H', 8, 11, 1], ['A', 14, 13, 1], ['A', 28, 12, 1], ['H', 27, 21, 2], ['A', 28, 22, 2], ['A', 19, 23, 2], ['H', 22, 19, 2], ['A', 17, 21, 3], ['H', 3, 17, 3], ['A', 11, 25, 3], ['H', 2, 25, 3], ['H', 11, 16, 3], ['A', 2, 16, 3], ['H', 7, 25, 3], ['A', 10, 22, 3]];
 Sta.VENT = { i: 6, j: 21 }; Sta.CONSOLE = { i: 11, j: 17 };
 Sta.cx = (i) => (i + 0.5) * Sta.CELL; Sta.cz = (j) => (j + 0.5) * Sta.CELL;
 
@@ -127,7 +127,7 @@ Sta.mkHunter = function () { const M = Sta.mats(), G = new THREE.Group(), V3 = (
   G.userData = { T, hd, legs, arms, spine }; return G; };
 Sta.mkQueen = function () { const M = Sta.mats(), G = new THREE.Group(), V3 = (x, y, z) => new THREE.Vector3(x, y, z), sacM = new THREE.MeshStandardMaterial({ color: lc(0xff7a4a), emissive: lc(0xff5a20), emissiveIntensity: 1, roughness: 0.3 });
   Sta.ball(G, M.shell, 0, 2.0, -1.1, 1.1, 0.95, 1.5); for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.9 - Math.abs(i - 2) * 0.15, 0.06, 8, 20), M.shell2); r.position.set(0, 2.0, -1.9 + i * 0.4); r.scale.y = 1.05; G.add(r); }
-  const sacs = [[0, 3.0, -1.0], [-0.95, 2.5, -1.4], [0.95, 2.5, -1.4], [-0.8, 2.75, -0.4], [0.8, 2.75, -0.4]].map(([x, y, z]) => ({ m: Sta.ball(G, sacM.clone(), x, y, z, 0.3), hp: 45, p: V3(x, y, z) }));
+  const sacs = [[0, 3.0, -1.0], [-0.95, 2.5, -1.4], [0.95, 2.5, -1.4], [-0.8, 2.75, -0.4], [0.8, 2.75, -0.4]].map(([x, y, z]) => ({ m: Sta.ball(G, sacM.clone(), x, y, z, 0.3), hp: 30, p: V3(x, y, z) }));
   Sta.ball(G, M.shell, 0, 2.4, 0.4, 0.55, 0.6, 0.5); const hd = new THREE.Group(); hd.position.set(0, 3.2, 0.85); G.add(hd); Sta.ball(hd, M.shell, 0, 0, 0.15, 0.3, 0.24, 0.45, 0.2); const eye = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.03), M.eye); eye.position.set(0, 0.06, 0.58); eye.rotation.x = 0.2; hd.add(eye);
   const tend = []; for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.4, T = new THREE.Group(); T.position.set(Math.sin(a) * 0.25, 0.18, -0.05); hd.add(T); tend.push(T); let pv = V3(0, 0, 0); for (let k = 1; k <= 4; k++) { const nv = V3(Math.sin(a) * k * 0.18, k * 0.22, -k * 0.16); Sta.limb(T, M.shell2, pv, nv, 0.05 * (1 - k * 0.18)); pv = nv; } }
   const legs = []; for (const sd of [-1, 1]) { for (let i = 0; i < 3; i++) { const L = new THREE.Group(); L.position.set(sd * 0.6, 1.7, 0.2 - i * 0.7); G.add(L); const kn = V3(sd * 0.9, -0.1, 0.1 - i * 0.1), ft = V3(sd * 1.3, -1.7, 0.2 - i * 0.2); Sta.limb(L, M.shell2, V3(0, 0, 0), kn, 0.09); Sta.limb(L, M.shell2, kn, ft, 0.07); legs.push({ L, sd, i }); }
@@ -178,7 +178,7 @@ Sta.reset = function (cp) {
   if (!sv.won && cp <= 3) Sta.queen = null;
   Sta.objective(); Sta.blackout = 0;
 };
-Sta.objective = function () { const sv = Sta.SV(); Sta.obj = sv.won ? 'The station is clear · E at the airlock to leave' : Sta.queen && Sta.queen.phase === 2 ? 'Lure the queen onto the reactor vent · hit the switch (E)' : Sta.queen ? 'Shoot the queen\'s five glowing sacs' : !Sta.hasRifle && Sta.cp >= 1 ? 'Find a weapon in the armory (west of the lab)' : Sta.cp >= 3 ? 'Something huge is in the reactor core' : 'Find out what happened · head deeper into the station'; };
+Sta.objective = function () { const sv = Sta.SV(); Sta.obj = sv.won ? 'The station is clear · E at the airlock to leave' : Sta.queen && Sta.queen.onVent ? 'She\'s on the vent · hit the switch (E) by the core door' : Sta.queen && Sta.queen.phase === 2 ? 'Survive while she crawls onto the reactor vent, then hit the switch (E)' : Sta.queen ? 'Shoot the queen\'s five glowing sacs' : !Sta.hasRifle && Sta.cp >= 1 ? 'Find a weapon in the armory (west of the lab)' : Sta.cp >= 3 ? 'Something huge is in the reactor core' : 'Find out what happened · head deeper into the station'; };
 
 /* ---------- every frame ---------- */
 Sta.frame = function (dt) {
@@ -239,9 +239,9 @@ Sta.shoot = function (dmg, spread, col) {
   const test = (c, r, what) => { const oc = _stV.subVectors(c, o), t = oc.dot(d); if (t < 0 || t > best) return; const d2 = oc.lengthSq() - t * t; if (d2 < r * r) { best = t; hit = what; } };
   for (const a of Sta.aliens) { if (a.dead || a.drop) continue; if (a.kind === 'c') test(_stW.set(a.x, a.y + 0.35, a.z), 0.55, { a }); else if (a.kind === 'h') { for (const y of [0.9, 1.6, 2.3]) test(_stW.set(a.x, y, a.z), 0.5, { a }); } }
   const Q = Sta.queen; if (Q && !Q.dead) { Q.m.updateMatrixWorld(true); for (const [y, r] of [[1.4, 1.4], [2.6, 1.1]]) test(_stW.set(Q.x, y, Q.z), r, { q: Q }); const wall = Sta.rayWall(o, d, 40), b0 = best, h0 = hit; best = wall;
-    for (const s of Q.sacs) if (s.hp > 0) test(s.m.getWorldPosition(new THREE.Vector3()), 0.5, { q: Q, s }); if (!(hit && hit.s)) { best = b0; hit = h0; } }
+    for (const s of Q.sacs) if (s.hp > 0) test(s.m.getWorldPosition(new THREE.Vector3()), 0.62, { q: Q, s }); if (!(hit && hit.s)) { best = b0; hit = h0; } }
   const end = o.clone().addScaledVector(d, best); Sta.tracer(o.clone().addScaledVector(d, 0.6).add(_stW.set(0, -0.15, 0)), end, col);
-  if (hit && hit.a) Sta.hurtAlien(hit.a, dmg, end, d); else if (hit && hit.s) { hit.s.hp -= dmg; Sta.splash(end, 4, 0.5); hit.s.m.scale.setScalar(0.3 * (0.6 + 0.4 * Math.max(0, hit.s.hp) / 45)); if (hit.s.hp <= 0) Sta.popSac(hit.q, hit.s); }
+  if (hit && hit.a) Sta.hurtAlien(hit.a, dmg, end, d); else if (hit && hit.s) { hit.s.hp -= dmg; Sta.splash(end, 4, 0.5); hit.s.m.scale.setScalar(0.3 * (0.6 + 0.4 * Math.max(0, hit.s.hp) / 30)); if (hit.s.hp <= 0) Sta.popSac(hit.q, hit.s); }
   else if (hit && hit.q) { Sta.sparks(end, 4); if (Sta.queen.phase === 2 && (Sta.armorT || 0) < Sta.t) { Sta.armorT = Sta.t + 4; Sta.say('Her shell is too thick. Use the reactor vent!'); } }
   else Sta.sparks(end, 3);
 };
@@ -276,7 +276,7 @@ Sta.fx = function (dt) {
     if (Math.random() < 0.6) { const s = new THREE.Sprite(Sta.dustM.clone()); s.position.set(a.x + (Math.random() - 0.5) * a.r * 2, a.y + Math.random() * (a.kind === 'c' ? 0.5 : 2.5), a.z + (Math.random() - 0.5) * a.r * 2); s.scale.setScalar(0.3); Sta.scene.add(s); Sta.dusts.push({ m: s, v: new THREE.Vector3(0, 0.8 + Math.random(), 0), t: 0.8, t0: 0.8 }); }
     if (a.dieT <= 0) { Sta.scene.remove(a.m); Sta.aliens.splice(i, 1); } }
   for (let i = Sta.spits.length - 1; i >= 0; i--) { const S = Sta.spits[i]; S.t -= dt; S.v.y -= 6 * dt; S.m.position.addScaledVector(S.v, dt); const p = S.m.position;
-    if (Math.hypot(p.x - Sta.p.x, p.z - Sta.p.z) < 0.6 && p.y < 2 && !Sta.dead) { Sta.hurt(10, 'goo'); Sta.splash(p.clone(), 6, 0.5); Sta.scene.remove(S.m); Sta.spits.splice(i, 1); continue; }
+    if (Math.hypot(p.x - Sta.p.x, p.z - Sta.p.z) < 0.6 && p.y < 2 && !Sta.dead) { Sta.hurt(7, 'goo'); Sta.splash(p.clone(), 6, 0.5); Sta.scene.remove(S.m); Sta.spits.splice(i, 1); continue; }
     if (p.y <= 0.05 || S.t <= 0 || Sta.solid(p.x, p.z)) { Sta.splash(p.clone().setY(0.3), 5, 0.5); Sta.scene.remove(S.m); Sta.spits.splice(i, 1); } }
 };
 
@@ -347,17 +347,19 @@ Sta.wakeQueen = function () {
   if (Snd.ok) Sta.roar(); Sta.shake = 1.2; Sta.say('THE QUEEN. Shoot the five glowing sacs on her back!'); UI.toast('The door seals behind you', 'bad'); Sta.objective();
 };
 Sta.popSac = function (Q, s) { s.m.visible = false; Sta.splash(s.m.getWorldPosition(new THREE.Vector3()), 26, 1.4); if (Snd.ok) { Snd.noiseHit(Snd.ctx.currentTime, 0.5, 0.4, 100, 1500, Snd.sfx); Sta.roar(0.6); } Q.stagger = 1.2;
-  const left = Q.sacs.filter((q) => q.hp > 0).length; if (left) Sta.say(left + ' sac' + (left > 1 ? 's' : '') + ' left'); else { Q.phase = 2; Sta.ventArmed = true; Q.callT = 2; Sta.say('She\'s ENRAGED. The reactor vent is armed: lure her onto it and hit the switch!'); Sta.objective(); Sta.roar(1.2); Sta.blackout = 3; } };
+  const left = Q.sacs.filter((q) => q.hp > 0).length; if (left) Sta.say(left + ' sac' + (left > 1 ? 's' : '') + ' left'); else { Q.phase = 2; Sta.ventArmed = true; Q.callT = 5; Q.toVent = true; Sta.say('She\'s ENRAGED and crawling for the reactor vent. When she\'s on it, hit the switch (E)!'); Sta.objective(); Sta.roar(1.2); Sta.blackout = 3; } };
 Sta.queenBrain = function (dt) {
   const Q = Sta.queen; if (Q.dead) { Q.dieT -= dt; if (Q.vented) { Q.y -= dt * (6 + (1.6 - Q.dieT) * 14); Q.m.position.y = Q.y; Q.m.rotation.y += dt * 4; Q.m.scale.setScalar(Math.max(0.05, Q.dieT / 1.6)); } if (Q.dieT <= 0 && Q.m.parent) { Sta.scene.remove(Q.m); Sta.win(); } return; }
   const U = Q.m.userData, dx = Sta.p.x - Q.x, dz = Sta.p.z - Q.z, d = Math.hypot(dx, dz); Q.t += dt; Q.stagger = Math.max(0, (Q.stagger || 0) - dt); Q.cool = Math.max(0, Q.cool - dt); Q.swipe = Math.max(0, (Q.swipe || 0) - dt * 2);
-  const ty = Math.atan2(dx, dz); Q.yaw += Math.atan2(Math.sin(ty - Q.yaw), Math.cos(ty - Q.yaw)) * Math.min(1, dt * (Q.phase === 2 ? 3 : 1.5));
-  const sp = Q.stagger ? 0 : Q.phase === 2 ? 4.2 : 1.8; if (d > 3.2 && sp) { const o = { x: Q.x, z: Q.z }; Sta.slide(o, Math.sin(Q.yaw) * sp * dt, Math.cos(Q.yaw) * sp * dt, 1.6, 'q'); Q.x = o.x; Q.z = o.z; }
-  if (d < 4 && !Q.cool && !Sta.dead) { Q.cool = Q.phase === 2 ? 1.0 : 1.5; Q.swipe = 1; Sta.hurt(Q.phase === 2 ? 30 : 22, 'queen', Q); }
-  Q.spitT -= dt; if (Q.spitT <= 0 && d > 5 && !Q.stagger) { Q.spitT = Q.phase === 2 ? 2 : 3.2; const o = new THREE.Vector3(Q.x, 3.2, Q.z), tg = new THREE.Vector3(Sta.p.x, 1.2, Sta.p.z), t = d / 14, v = tg.sub(o).divideScalar(t); v.y += 3 * t; const m = new THREE.Mesh(Sta.gooG, Sta.gooM); m.scale.setScalar(0.25); m.position.copy(o); Sta.scene.add(m); Sta.spits.push({ m, v, t: 3 }); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.3, 0.25, 100, 1200, Snd.sfx); }
-  if (Q.phase === 2) { Q.callT -= dt; if (Q.callT <= 0) { Q.callT = 11; const n = Sta.aliens.filter((a) => a.kind === 'c' && !a.dead).length; for (let k = 0; k < Math.min(2, 4 - n); k++) Sta.spawn('c', Sta.cx(2 + Math.random() * 9), Sta.cz(16 + Math.random() * 9), { drop: true, sec: 3 }); if (n < 4) Sta.say('She called her brood!'); } }
+  /* in phase 2 she heads for the reactor vent (the warmth draws her) and settles on it; otherwise she comes at you, slowly */
+  const vx = Sta.cx(Sta.VENT.i), vz = Sta.cz(Sta.VENT.j), dv = Math.hypot(vx - Q.x, vz - Q.z), going = Q.toVent && dv > 0.4; if (Q.toVent && dv <= 0.4 && !Q.onVent) { Q.onVent = true; Sta.say('She\'s ON THE VENT. Hit the switch (E)!'); Sta.objective(); if (Snd.ok) Sta.roar(0.8); }
+  const ty = going ? Math.atan2(vx - Q.x, vz - Q.z) : Math.atan2(dx, dz); Q.yaw += Math.atan2(Math.sin(ty - Q.yaw), Math.cos(ty - Q.yaw)) * Math.min(1, dt * (Q.phase === 2 ? 3 : 1.5));
+  const sp = Q.stagger || Q.onVent ? 0 : going ? 3.0 : 1.4; if (sp && (going || d > 3.2)) { const step = going ? Math.min(sp * dt, dv) : sp * dt; if (going) { Q.x += (vx - Q.x) / dv * step; Q.z += (vz - Q.z) / dv * step; } else { const o = { x: Q.x, z: Q.z }; Sta.slide(o, Math.sin(Q.yaw) * step, Math.cos(Q.yaw) * step, 1.6, 'q'); Q.x = o.x; Q.z = o.z; } }
+  if (d < 4 && !Q.cool && !Sta.dead) { Q.cool = 1.6; Q.swipe = 1; Sta.hurt(Q.phase === 2 ? 18 : 14, 'queen', Q); }
+  Q.spitT -= dt; if (Q.spitT <= 0 && d > 5 && !Q.stagger) { Q.spitT = Q.phase === 2 ? 3.2 : 4.2; const o = new THREE.Vector3(Q.x, 3.2, Q.z), tg = new THREE.Vector3(Sta.p.x, 1.2, Sta.p.z), t = d / 14, v = tg.sub(o).divideScalar(t); v.y += 3 * t; const m = new THREE.Mesh(Sta.gooG, Sta.gooM); m.scale.setScalar(0.25); m.position.copy(o); Sta.scene.add(m); Sta.spits.push({ m, v, t: 3 }); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.3, 0.25, 100, 1200, Snd.sfx); }
+  if (Q.phase === 2) { Q.callT -= dt; if (Q.callT <= 0) { Q.callT = 15; const n = Sta.aliens.filter((a) => a.kind === 'c' && !a.dead).length; for (let k = 0; k < Math.min(2, 3 - n); k++) Sta.spawn('c', Sta.cx(2 + Math.random() * 9), Sta.cz(16 + Math.random() * 9), { drop: true, sec: 3 }); if (n < 3) Sta.say('She called her brood!'); } }
   /* pose: the sacs pulse, legs step, claws swing */
-  Q.m.position.set(Q.x, 0, Q.z); Q.m.rotation.y = Q.yaw; const w = Q.t * (sp * 1.5 + 1); U.sacs.forEach((s, i) => { if (s.hp > 0) s.m.scale.setScalar(0.3 * (0.6 + 0.4 * s.hp / 45) * (1 + 0.12 * Math.sin(Q.t * 4 + i))); }); U.tend.forEach((T, i) => { T.rotation.x = Math.sin(Q.t * 2 + i) * 0.3; });
+  Q.m.position.set(Q.x, 0, Q.z); Q.m.rotation.y = Q.yaw; const w = Q.t * (sp * 1.5 + 1); U.sacs.forEach((s, i) => { if (s.hp > 0) s.m.scale.setScalar(0.3 * (0.6 + 0.4 * s.hp / 30) * (1 + 0.12 * Math.sin(Q.t * 4 + i))); }); U.tend.forEach((T, i) => { T.rotation.x = Math.sin(Q.t * 2 + i) * 0.3; });
   for (const L of U.legs) { if (L.arm) L.A.rotation.x = -Q.swipe * 1.2 + Math.sin(Q.t * 1.5) * 0.1; else L.L.rotation.x = Math.sin(w + L.i * 2 + (L.sd > 0 ? Math.PI : 0)) * 0.25 * Math.min(1, sp); }
   U.eye.material.color.setRGB(Q.phase === 2 ? 1 : 0.5, Q.phase === 2 ? 0.25 : 1, Q.phase === 2 ? 0.2 : 0.6);
 };
@@ -365,7 +367,7 @@ Sta.pullSwitch = function () {
   if (!Sta.queen || Sta.queen.dead || !Sta.ventArmed) { Sta.say(Sta.queen ? 'The vent isn\'t armed yet. Her sacs first.' : 'A reactor vent switch. It\'s dead for now.'); return; }
   if (Sta.ventT > 0) { Sta.say('Recharging...'); return; } Sta.ventT = 6; Sta.ventFx = 1.6; if (Snd.ok) { Snd.noiseHit(Snd.ctx.currentTime, 1.6, 0.6, 60, 2200, Snd.sfx); Snd.tone(Snd.ctx.currentTime, 50, 1.5, 'sawtooth', 0.2, 300, 0.05, Snd.sfx); } Sta.shake = 1;
   const Q = Sta.queen, vx = Sta.cx(Sta.VENT.i), vz = Sta.cz(Sta.VENT.j);
-  if (Math.hypot(Q.x - vx, Q.z - vz) < 4.6) { Q.dead = true; Q.vented = true; Q.dieT = 1.6; Q.y = 0; Q.x = vx; Q.z = vz; Sta.splash(new THREE.Vector3(vx, 2, vz), 70, 2.2); Sta.say('VENTED!'); if (Snd.ok) Sta.roar(1.5); }
+  if (Math.hypot(Q.x - vx, Q.z - vz) < 5.5) { Q.dead = true; Q.vented = true; Q.dieT = 1.6; Q.y = 0; Q.x = vx; Q.z = vz; Sta.splash(new THREE.Vector3(vx, 2, vz), 70, 2.2); Sta.say('VENTED!'); if (Snd.ok) Sta.roar(1.5); }
   else Sta.say('Missed! She has to be ON the vent. It\'s recharging...');
   if (Math.hypot(Sta.p.x - vx, Sta.p.z - vz) < 4.6 && !Sta.dead) Sta.caught('vent');
 };
