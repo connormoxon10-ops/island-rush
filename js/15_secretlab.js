@@ -15,8 +15,8 @@ Lab.PICK = [['R', 7, 1, 0], ['A', 8, 3, 0], ['H', 5, 3, 0], ['H', 23, 6, 0], ['A
   ['H', 10, 24, 2], ['H', 17, 27, 3], ['A', 24, 20, 3], ['H', 25, 27, 3], ['A', 16, 20, 3], ['H', 12, 15, 3], ['A', 21, 10, 3]];
 Lab.W = 30; Lab.H = 29; Lab.VENT = { i: 0, j: 0 }; Lab.CONSOLE = { i: 0, j: 0 }; Lab.CORE = { i: 21, j: 23 }; Lab.CELLD = { i: 26, j: 23 };
 /* the lab's experiments: how tough, how quick, how hard they bite, and where a shot hits them ([height, radius]) */
-Lab.KIND = { f: { hp: 70, r: 1.0, sp: 4.0, dmg: 16, reach: 2.4, hit: [[0.9, 1.0]] }, w: { hp: 35, r: 0.5, sp: 5.4, dmg: 12, reach: 1.9, hit: [[0.3, 0.55], [-0.3, 0.55]] },
-  y: { hp: 45, r: 0.9, sp: 3.6, dmg: 12, reach: 2.1, twitch: true, hit: [[1.0, 0.95]] }, p: { hp: 1e9, r: 0.6, sp: 5.0, dmg: 0, reach: 1.4, hit: [[1.0, 0.45], [1.8, 0.45], [2.6, 0.4]] } };
+Lab.KIND = { f: { hp: 70, r: 1.0, sp: 5.3, dmg: 16, reach: 2.4, hit: [[0.9, 1.0]] }, w: { hp: 35, r: 0.5, sp: 6.6, dmg: 12, reach: 1.9, hit: [[0.3, 0.55], [-0.3, 0.55]] },
+  y: { hp: 45, r: 0.9, sp: 5.0, dmg: 12, reach: 2.1, twitch: true, hit: [[1.0, 0.95]] }, p: { hp: 1e9, r: 0.6, sp: 6.4, dmg: 0, reach: 1.4, hit: [[1.0, 0.45], [1.8, 0.45], [2.6, 0.4]] } };
 Lab.SV = () => save.lab || (save.lab = { puz: 0, cp: 0, core: false, done: false, rifle: false, tries: 0 });
 Lab.hasRifle = (cp) => cp >= 1 || Lab.SV().rifle || Lab.SV().done;
 
@@ -113,7 +113,7 @@ Lab.pose = function (a, dt, sp) {
 /* a ceiling crawler creeps overhead towards you, then drops */
 Lab.ceilThink = function (a, dt, d) {
   if (a.state === 'idle') { if (d < 12 && Sta.los(a.x, a.z, Sta.p.x, Sta.p.z)) { a.state = 'creep'; if (Snd.ok) Sta.scratch(); } Sta.pose(a, dt, 0); return; }
-  let sp = 0; const s = Sta.toward(a.x, a.z); if (s && d > 2.6) { const l = Math.hypot(s[0], s[1]) || 1; sp = 3.6; const o = { x: a.x, z: a.z }; Sta.slide(o, s[0] / l * sp * dt, s[1] / l * sp * dt, 0.3, 'c'); a.x = o.x; a.z = o.z; a.yaw = Math.atan2(s[0], s[1]); }
+  let sp = 0; const s = Sta.toward(a.x, a.z); if (s && d > 2.6) { const l = Math.hypot(s[0], s[1]) || 1; sp = 5.0; const o = { x: a.x, z: a.z }; Sta.slide(o, s[0] / l * sp * dt, s[1] / l * sp * dt, 0.3, 'c'); a.x = o.x; a.z = o.z; a.yaw = Math.atan2(s[0], s[1]); }
   if (d <= 2.8) { a.ceil = false; a.drop = true; a.y = Sta.WALLH - 0.4; a.vy = 0; if (Snd.ok) Sta.screech(0.6); }
   Sta.pose(a, dt, sp);
 };
@@ -174,7 +174,7 @@ Lab.brain = function (dt) {
   /* now and then, when it can see you, it stops and turns its head right round */
   if (see && d < 18 && !P.spin && (P.spinT = (P.spinT || 6) - dt) < 0) { P.spinT = 7 + Math.random() * 5; P.spin = 0.01; P.halt = 0.9; if (Snd.ok) Sta.scratch(); }
   P.halt = Math.max(0, (P.halt || 0) - dt);
-  let sp = P.stag > 0 || P.halt > 0 ? 0 : see ? 5.0 : 4.2; let s = Sta.toward(P.x, P.z, true);
+  let sp = P.stag > 0 || P.halt > 0 ? 0 : see ? 6.4 : 5.4;   /* faster than you run (6): keep doors and corners between you */ let s = Sta.toward(P.x, P.z, true);
   const dr = Sta.doorNear(P.x, P.z, 2.4); if (dr && dr.lock > 0 && dr.lock < 900 && !see && Sta.dist[Sta.cell(P.x, P.z)[1] * Sta.W + Sta.cell(P.x, P.z)[0]] < 0) { s = null; sp = 0; dr.bang += dt; if ((P.bangT || 0) < t) { P.bangT = t + 0.7; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.25, 0.3, 0, 1200, Snd.sfx); Sta.shake = Math.max(Sta.shake, d < 16 ? 0.3 : 0); } if (dr.bang > 5) { dr.lock = 0; dr.forced = true; dr.bang = 0; Sta.say('It tore the door open!'); } }
   if (s && sp) { const l = Math.hypot(s[0], s[1]) || 1, o = { x: P.x, z: P.z }; Sta.slide(o, s[0] / l * sp * dt, s[1] / l * sp * dt, 0.45, 'h'); P.x = o.x; P.z = o.z; const ty = Math.atan2(s[0], s[1]); P.yaw += Math.atan2(Math.sin(ty - P.yaw), Math.cos(ty - P.yaw)) * Math.min(1, dt * 7); }
   if (Math.floor(P.ph / Math.PI) !== Math.floor((P.ph + dt * (sp * 2.2 + 1)) / Math.PI) && Snd.ok && sp) Sta.thud(clamp(1 - d / 30, 0.1, 0.7));

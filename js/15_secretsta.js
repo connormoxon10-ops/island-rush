@@ -59,13 +59,13 @@ Sta.build = function () {
   const postG = new THREE.BoxGeometry(0.28, WH, 0.3), posts = []; for (const q of ribs) for (const s of [-1, 1]) posts.push([q[0], q[1], q[2], s]);
   inst(postG, ribM, posts, (m, q) => { const off = s => s * (C / 2 - 0.14); m.makeRotationY(q[2] ? Math.PI / 2 : 0); m.setPosition(Sta.cx(q[0]) + (q[2] ? 0 : off(q[3])), WH / 2, Sta.cz(q[1]) + (q[2] ? off(q[3]) : 0)); });
   /* the lamps: a panel in the ceiling of every other cell; a few real lights follow the player round the nearest ones */
-  Sta.lamps = []; floors.forEach(([i, j], k) => { if ((i + j) % 2 === 0 && k % 1 === 0) Sta.lamps.push({ i, j, x: Sta.cx(i), z: Sta.cz(j), ph: Math.random() * 50, bad: Math.random() < (LAB ? 0.25 : 0.35), red: false, on: 1 }); });
+  Sta.lamps = []; floors.forEach(([i, j], k) => { if ((i + j) % 2 === 0 && k % 1 === 0) Sta.lamps.push({ i, j, x: Sta.cx(i), z: Sta.cz(j), ph: Math.random() * 50, bad: Math.random() < (LAB ? 0.5 : 0.35), red: false, on: 1 }); });
   if (!LAB) for (const L of Sta.lamps) { const rm = Sta.ROOMS[room[L.j * W + L.i]][4]; if (rm === 'long hall' || rm === 'core hall' || rm === 'reactor core') L.red = (L.i + L.j) % 4 === 0; }
   const lg = new THREE.BoxGeometry(1.2, 0.06, 0.4); Sta.lampMesh = inst(lg, new THREE.MeshBasicMaterial({ color: 0xffffff }), Sta.lamps, (m, q) => m.makeTranslation(q.x, WH - 0.04, q.z));
   Sta.lampMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Sta.lamps.length * 3), 3);
   Sta.pool = []; for (let k = 0; k < 6; k++) { const L = new THREE.PointLight(0xcfe6ff, 0, 9, 2); S.add(L); Sta.pool.push(L); }
   /* the flashlight, and a faint fill round you */
-  Sta.flash = new THREE.SpotLight(0xfff2dc, 10.0, 45, 0.62, 0.35, 1.0); S.add(Sta.flash); S.add(Sta.flash.target); Sta.fill = new THREE.PointLight(0x8aa0b0, 0.5, 7, 2); S.add(Sta.fill);
+  Sta.flash = new THREE.SpotLight(0xfff2dc, 10.0, LAB ? 20 : 45, LAB ? 0.4 : 0.62, 0.35, 1.0); S.add(Sta.flash);   /* the lab's torch is weaker: shorter and narrower */ S.add(Sta.flash.target); Sta.fill = new THREE.PointLight(0x8aa0b0, LAB ? 0.15 : 0.5, 7, 2); S.add(Sta.fill);
   /* doors: sliding panels with a light that shows locked (red) or open (green) */
   const doorM = new THREE.MeshStandardMaterial({ color: lc(0x5a4a2a), roughness: 0.5, metalness: 0.7 }), stripe = new THREE.MeshStandardMaterial({ color: lc(0x111111), roughness: 0.5, metalness: 0.5 });
   Sta.doors = Sta.DOORS.map(([i, j, ax]) => { const G = new THREE.Group(); G.position.set(Sta.cx(i), 0, Sta.cz(j)); if (ax === 'z') G.rotation.y = Math.PI / 2; S.add(G);
@@ -226,7 +226,7 @@ Sta.camera = function (dt) {
   if (!Sta.dead) { camera.position.set(Sta.p.x + (Math.random() - 0.5) * sh * 0.15, Sta.EYE + Math.sin(Sta.bob * 2) * 0.04 * Math.min(1, Sta.speed / 3) + (Math.random() - 0.5) * sh * 0.15, Sta.p.z); camera.rotation.set(Sta.pitch + (Math.random() - 0.5) * sh * 0.05, Sta.yaw, 0, 'YXZ'); }
   camera.updateMatrixWorld(); const f = _stV.set(0, 0, -1).applyQuaternion(camera.quaternion);
   Sta.flash.position.copy(camera.position).addScaledVector(_stW.set(0.25, -0.2, 0).applyQuaternion(camera.quaternion), 1); Sta.flash.target.position.copy(camera.position).addScaledVector(f, 8); Sta.flash.target.updateMatrixWorld();
-  Sta.flash.intensity = Sta.dead ? (Math.random() < 0.3 ? 0 : 7.0) : 10.0 * (Sta.flick > 0 ? (Math.random() < 0.5 ? 0.1 : 1) : 1); Sta.flick = Math.max(0, (Sta.flick || 0) - dt); Sta.fill.position.copy(camera.position);
+  Sta.flash.intensity = (Sta.lv === 'lab' ? 0.35 : 1) * (Sta.dead ? (Math.random() < 0.3 ? 0 : 7.0) : 10.0) * (Sta.flick > 0 ? (Math.random() < 0.5 ? 0.1 : 1) : 1); Sta.flick = Math.max(0, (Sta.flick || 0) - dt); Sta.fill.position.copy(camera.position);
   /* the weapons sway with your steps */
   const bx = Math.sin(Sta.bob) * 0.012 * Math.min(1, Sta.speed / 3), by = Math.abs(Math.cos(Sta.bob)) * 0.012 * Math.min(1, Sta.speed / 3), kick = Math.max(0, Sta.kick || 0); Sta.kick = Math.max(0, kick - dt * 6);
   const sw = Sta.swapT > 0 ? Sta.swapT / 0.4 : 0, rl = Sta.reload > 0 ? Math.sin(Math.min(1, (1.5 - Sta.reload) / 1.5) * Math.PI) : 0;
@@ -451,8 +451,8 @@ Sta.lights = function (dt) {
     if (red) { const p = 0.5 + 0.5 * Math.sin(t * 4 + L.ph); col.setXYZ(k, p, 0.05, 0.03); L.on = p; } else { col.setXYZ(k, on, on * 0.97, on * 0.92); L.on = on; }
     const d = Math.abs(L.x - Sta.p.x) + Math.abs(L.z - Sta.p.z); if (d < 26 && L.on > 0.1) near.push([d, L]); });
   col.needsUpdate = true; near.sort((a, b) => a[0] - b[0]);
-  Sta.pool.forEach((P, k) => { const q = near[k]; if (!q) { P.intensity = 0; return; } const L = q[1]; P.position.set(L.x, Sta.WALLH - 0.3, L.z); const red = L.red || (Sta.lv === 'lab' && Lab.lock); P.color.setRGB(red ? 1 : 0.82, red ? 0.1 : 0.9, red ? 0.06 : 1); P.intensity = (red ? 1.1 : 0.85) * L.on; });
-  Sta.amb.intensity = Sta.blackout > 0 ? 0.03 : 0.12;
+  Sta.pool.forEach((P, k) => { const q = near[k]; if (!q) { P.intensity = 0; return; } const L = q[1]; P.position.set(L.x, Sta.WALLH - 0.3, L.z); const red = L.red || (Sta.lv === 'lab' && Lab.lock); P.color.setRGB(red ? 1 : 0.82, red ? 0.1 : 0.9, red ? 0.06 : 1); P.intensity = (red ? 1.1 : 0.85) * L.on * (Sta.lv === 'lab' ? 0.4 : 1); });
+  Sta.amb.intensity = Sta.blackout > 0 ? 0.03 : Sta.lv === 'lab' ? 0.04 : 0.12;
   /* the hunter's shape glimpsed in the lab blackout */
   if (Sta.ghost) { Sta.ghost.t -= dt; if (!Sta.ghostM) { Sta.ghostM = Sta.mkHunter(); Sta.scene.add(Sta.ghostM); } Sta.ghostM.visible = Sta.ghost.t > 0; Sta.ghostM.position.set(Sta.ghost.x, 0, Sta.ghost.z); Sta.ghostM.rotation.y = Math.atan2(Sta.p.x - Sta.ghost.x, Sta.p.z - Sta.ghost.z); if (Sta.ghost.t <= 0) Sta.ghost = null; }
   /* the reactor vent */
