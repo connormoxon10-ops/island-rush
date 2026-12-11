@@ -302,11 +302,28 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
       if (hbh > 0) { P.hull.position.x = 0; P.hull.rotation.z = 0; }
       if (hbh > 0.5 && lean) { const q = Secret.qL || (Secret.qL = new THREE.Quaternion()), ax = Secret.axZ || (Secret.axZ = new THREE.Vector3(0, 0, 1)); q.setFromAxisAngle(ax, lean);
         for (const n of ['hull', 'hbR0', 'hbR1', 'hbB']) { const o = P[n]; if (!o || !o.visible) continue; const y = o.position.y, x = o.position.x; o.position.x = x * Math.cos(lean) - y * Math.sin(lean); o.position.y = x * Math.sin(lean) + y * Math.cos(lean); o.quaternion.premultiply(q); } } }
-    if (A) A.attach(grp);
+    if (A) A.attach(grp); Secret.livery(grp);
   };
 }
 CUSTOM_CARS.anomaly = anomalyRig;
 
+/* ---------- the Bio-shell livery (won by beating the queen in the derelict station, 15_secretsta.js): the pearl paint becomes a dark glossy
+   carapace with glowing green veins that pulse. The veins are drawn in the shader from the model's own coordinates, so no texture or UVs. ---------- */
+Secret.bioT = { value: 0 };
+Secret.livery = function (grp) {
+  const m = grp && grp.userData.paint; if (!m) return; const want = !!(save.orbit && save.orbit.bio && save.orbit.liv === 'bio'); Secret.bioT.value = App.time;
+  if (!!grp.userData.bio === want) return; grp.userData.bio = want;
+  if (!m.userData.liv0) m.userData.liv0 = { c: m.color.clone(), r: m.roughness, mt: m.metalness, e: m.emissive.clone() };
+  const o = m.userData.liv0;
+  if (want) { m.color.setRGB(0.035, 0.05, 0.04); m.roughness = 0.16; m.metalness = 0.55; m.emissive.setRGB(1, 1, 1);
+    m.onBeforeCompile = (sh) => { sh.uniforms.uBioT = Secret.bioT;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBioP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBioP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBioP;uniform float uBioT;float bh(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}float bn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z);}')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{vec3 q=vBioP*2.6;float a=1.0-abs(bn(q)*2.0-1.0);float b=1.0-abs(bn(q*2.1+7.0)*2.0-1.0);float v=max(smoothstep(0.9,0.985,a),smoothstep(0.93,0.99,b)*0.7);float pulse=0.55+0.45*sin(uBioT*2.2-vBioP.z*1.6);totalEmissiveRadiance=vec3(0.3,1.0,0.42)*v*pulse*1.6;}'); };
+    m.customProgramCacheKey = () => 'bioshell'; }
+  else { m.color.copy(o.c); m.roughness = o.r; m.metalness = o.mt; m.emissive.copy(o.e); m.onBeforeCompile = () => {}; m.customProgramCacheKey = () => 'pearl'; }
+  m.needsUpdate = true;
+};
 /* ---------- the code ---------- */
 Secret.where = () => (App.mode === 'play' && GAR.ok && GAR.inside) || (App.mode === 'pause' && App.tab === 'garage');
 Secret.feed = function (code) {
