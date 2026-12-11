@@ -211,21 +211,11 @@ function anomalyRig(S, gP, gG, gT, gD, gLt, tl, lod) {
   const WP = [[0.95, 0.38, 1.55], [-0.95, 0.38, 1.55], [0.95, 0.38, -1.5], [-0.95, 0.38, -1.5]], RSW = [0, 1, 3, 2], RS0 = [0, 1, 2, 3].map((k) => { const ac = Math.PI / 4 + k * Math.PI / 2; return [Math.cos(ac) * 1.5, 1.6 + Math.sin(ac) * 1.5, -0.2]; });
   const vis = (o, v) => { if (o) o.visible = v; }, sc = (o, x, y, z) => { if (o) o.scale.set(Math.max(0.001, x), Math.max(0.001, y == null ? x : y), Math.max(0.001, z == null ? x : z)); };
   void gP; void gG; void gT; void gD; void tl;
-  /* the Brood's living parts, all on the hull so they go with it through every form: rows of glowing spots, big glossy eyes, a fin along the
-     back, and a tail of five segments (each a part, swaying) ending in a crescent fin edged in light */
-  if (LIV) {
-    for (let i = 0; i < 9; i++) { const a = i / 8, z = 1.9 - a * 3.8, w = Math.sqrt(Math.max(0, 1 - Math.pow(z / 2.5, 2))); for (const sd of [-1, 1]) put(H.L, SPH, sd * w * 1.12, 1.66 + 0.04 * Math.cos(a * 3), z, 0.06, 0.05, 0.06, CY); }
-    for (const sd of [-1, 1]) { put(H.G, SPH, sd * 0.52, 1.7, 2.05, 0.2, 0.17, 0.15, [0.02, 0.03, 0.05]); put(H.L, SPH, sd * 0.57, 1.74, 2.17, 0.05, 0.05, 0.04, CY); }
-    put(H.P, SPH, 0, 2.12, -0.9, 0.05, 0.5, 1.15, WH, 0.12); put(H.T, SPH, 0, 2.3, -1.05, 0.02, 0.32, 0.9, VIO, 0.12);
-    let par = 'hull', z0 = -2.25; for (let k = 0; k < 5; k++) { const r = 0.32 * (1 - k * 0.14), TP = S.part('brT' + k, [0, 1.56, z0], par); put(TP.P, SPH, 0, 1.56, z0 - 0.28, r, r * 0.8, 0.36, WH); put(TP.L, SPH, 0, 1.56 + r * 0.78, z0 - 0.28, 0.04, 0.04, 0.04, CY);
-      if (k === 4) { const zf = z0 - 0.55; put(TP.P, SPH, 0, 1.56 + 0.45, zf - 0.35, 0.04, 0.62, 0.22, WH, -0.75); put(TP.P, SPH, 0, 1.56 - 0.38, zf - 0.3, 0.04, 0.5, 0.2, WH, 0.8);
-        put(TP.T, SPH, 0, 1.56 + 0.78, zf - 0.68, 0.02, 0.3, 0.05, VIO, -0.75); put(TP.T, SPH, 0, 1.56 - 0.66, zf - 0.6, 0.02, 0.24, 0.05, VIO, 0.8); }
-      par = 'brT' + k; z0 -= 0.5; }
-  }
   return function (grp, sus, cs, dt) {
     const P = grp.userData.parts; if (!P) return; const U = grp.userData, t = (U.t = (U.t || 0) + (dt || 0)), v = cs === car ? Math.abs(car.speed) : (U.v || 0);
-    if (LIV) { const turn = cs === car ? clamp((car.yawRate || 0) * 0.25, -0.35, 0.35) : 0; for (let k = 0; k < 5; k++) { const T = P['brT' + k]; if (T) { T.rotation.y = Math.sin(t * (1.4 + v * 0.03) - k * 0.6) * (0.1 + k * 0.03) - turn * (k + 1) * 0.12; T.rotation.x = Math.sin(t * 0.8 - k * 0.4) * 0.03; } } }
     const A = cs === car && typeof AF !== 'undefined' ? AF : null, k = A ? A.k : 0, e = k * k * (3 - 2 * k);   /* flight: the wings slide out and the halo lies down flat */
+    /* the Brood: the Anomaly's model is only its skeleton (hidden); the living body (15_secretbrood.js) is drawn over it, shaped by the same form blends */
+    if (LIV) { if (!U.br) U.br = BR.build(grp); const st = BR.draw(U.br, A, t, v, dt || 0); for (const o of grp.children) if (o !== U.br.root && o.name !== 'afShield') o.visible = false; if (A) A.brSt = st; if (A) A.attach(grp); return; }
     const hh = A ? A.hh : 0, bh = A ? A.bh || 0 : 0, ss = A ? A.ss || 0 : 0, sbh = A ? A.sbh || 0 : 0, mkh = A ? A.mkh || 0 : 0, hbh = A ? A.hbh || 0 : 0, sph = A ? A.sph || 0 : 0, blh = A ? A.blh || 0 : 0, mx = Math.max(hh, bh, ss, sbh, mkh, hbh, sph, blh);   /* one form changes at a time: hypercar, boat or suit */
     /* the shell: powers up (lifts); for the hypercar and the boat it sinks and flattens into the body forming round it; for the suit it stands up on end
        and shrinks into the chest */

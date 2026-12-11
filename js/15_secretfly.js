@@ -12,6 +12,8 @@ const AF = { mode: 'car', fly: false, k: 0, hy: false, hh: 0, hyB: null, bt: fal
 const _afC = new THREE.Color(), _afV = new THREE.Vector3(), _afW = new THREE.Vector3(), _afG = { h: 0, mu: 1, rr: 0, rough: 0, road: false, water: false };
 
 AF.mine = () => !!(typeof CUR !== 'undefined' && CUR && ANOM.is(CUR.id));
+AF.TOUGH = 0.65;
+AF.bT = (T) => AF.brood() ? 3.0 : T;
 AF.brood = () => !!(typeof CUR !== 'undefined' && CUR && CUR.id === ANOM.BROOD);
 AF.free = () => !Race.on && !Rally.on && !Derby.on && !Drag.on && !Split.on;
 AF.ok = () => AF.mine() && !Foot.on && !Fly.on && !Boat.on && App.mode === 'play' && AF.free() && car.wrecked <= 0;
@@ -133,7 +135,12 @@ AF.touch = function (c) {
   AF.mode = 'car'; AF.fly = false; c.air = false; c.vy = c.vyPrev = 0; c.pitch = c.roll = 0; c.w = 0; c.airT = 0;
   const s = Math.sin(c.yaw), co = Math.cos(c.yaw); c.speed = c.vx * s + c.vz * co; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.4, 0.3, 0, 900, Snd.sfx);
 };
+/* the Brood's words for the Anomaly's forms, in its messages and hints */
+AF.BW = [[/SUPER ?SUIT/gi, 'JELLYFISH'], [/HYPERCAR/gi, 'EEL'], [/SUBMARINE|\bSUB\b/g, 'ANGLERFISH'], [/HOVER-BIKE|HOVERBIKE/gi, 'SQUID'], [/\bMECH\b/g, 'CRAB'], [/\bSPIDER\b/g, 'OCTOPUS'], [/\bBALL\b/g, 'PUFFERFISH'], [/\bJET\b/g, 'MANTA'], [/The Anomaly/g, 'The Brood'], [/ · force field [^·]*/gi, ''], [/shoulder cannons|cannons|arm blaster|turret/gi, 'goo spit'], [/bolts/gi, 'goo']];
+AF.bw = (txt) => { let t = String(txt); for (const [re, w] of AF.BW) t = t.replace(re, w); return t; };
 AF.pick = function (n) {
+  if (AF.brood() && BR.busy()) return;
+  if (AF.brood() && !AF.pickWrap) { AF.pickWrap = true; const t0 = UI.toast; UI.toast = (m, k) => t0(AF.bw(m), k); try { return AF.pick(n); } finally { UI.toast = t0; AF.pickWrap = false; } }
   const c = car;
   if (n === 1) {   /* back to The Anomaly itself */
     if (AF.hy) AF.shift(false); else if (AF.fly) { if (AF.mode !== 'down') AF.setDown(); } else if (AF.su) { if (!AF.suDown) AF.suitKey(); }
@@ -210,7 +217,7 @@ AF.update = function (dt) {
   const blend = (cur, on, others, T) => approach(cur, on && others <= 0 ? 1 : 0, dt / (on ? T : others > 0 || AF.hy || AF.bt || AF.su || AF.sb || AF.mk || AF.hb || AF.spi || AF.bl ? T * 0.5 : T));
   const hh0 = AF.hh, bh0 = AF.bh, ss0 = AF.ss;
   const sbh0 = AF.sbh, mkh0 = AF.mkh, hbh0 = AF.hbh, sph0 = AF.sph, blh0 = AF.blh, oth = (x) => Math.max(...[AF.hh, AF.bh, AF.ss, AF.sbh, AF.mkh, AF.hbh, AF.sph, AF.blh].filter((q, i) => i !== x));   /* the most any other form is showing */
-  AF.hh = blend(AF.hh, AF.hy, oth(0), AF.TF); AF.bh = blend(AF.bh, AF.bt, oth(1), AF.TB); AF.ss = blend(AF.ss, AF.su, oth(2), AF.TS); AF.sbh = blend(AF.sbh, AF.sb, oth(3), AF.TSB); AF.mkh = blend(AF.mkh, AF.mk, oth(4), AF.TMK); AF.hbh = blend(AF.hbh, AF.hb, oth(5), AF.THB); AF.sph = blend(AF.sph, AF.spi, oth(6), AF.TSP); AF.blh = blend(AF.blh, AF.bl, oth(7), AF.TBL);
+  AF.hh = blend(AF.hh, AF.hy, oth(0), AF.bT(AF.TF)); AF.bh = blend(AF.bh, AF.bt, oth(1), AF.bT(AF.TB)); AF.ss = blend(AF.ss, AF.su, oth(2), AF.bT(AF.TS)); AF.sbh = blend(AF.sbh, AF.sb, oth(3), AF.bT(AF.TSB)); AF.mkh = blend(AF.mkh, AF.mk, oth(4), AF.bT(AF.TMK)); AF.hbh = blend(AF.hbh, AF.hb, oth(5), AF.bT(AF.THB)); AF.sph = blend(AF.sph, AF.spi, oth(6), AF.bT(AF.TSP)); AF.blh = blend(AF.blh, AF.bl, oth(7), AF.bT(AF.TBL));
   AF.hyPhys(); if (AF.hh !== hh0) AF.tfx(hh0, AF.hh, dt); if (AF.bh !== bh0) AF.tfx(bh0, AF.bh, dt, AF.BEATS_B); if (AF.ss !== ss0) AF.tfx(ss0, AF.ss, dt, AF.BEATS_S); if (AF.sbh !== sbh0) AF.tfx(sbh0, AF.sbh, dt, AF.BEATS_B); if (AF.mkh !== mkh0) AF.tfx(mkh0, AF.mkh, dt, AF.BEATS_MK); if (AF.hbh !== hbh0) AF.tfx(hbh0, AF.hbh, dt, AF.BEATS_HB); if (AF.sph !== sph0) AF.tfx(sph0, AF.sph, dt, AF.BEATS_MK); if (AF.blh !== blh0) AF.tfx(blh0, AF.blh, dt, AF.BEATS_HB);
   /* into the sea in car form: it turns into the boat by itself */
   if (mine && AF.mode === 'car' && !AF.su && !AF.bt && !AF.sb && !AF.mk && !AF.spi && !AF.bl && AF.free() && car.surf.water && car.wrecked <= 0) AF.setBoat(true, true);
@@ -223,17 +230,21 @@ AF.update = function (dt) {
   AF.armUp = approach(AF.armUp, App.time < AF.armT ? 1 : 0, dt * 5); AF.heat = Math.max(0, AF.heat - dt * 0.35);
   AF.fpHud(mine && AF.su && Cam.view === 0 && AF.ss > 0.5);
   /* the wings and halo: out while flying, in while setting down */
-  AF.k = approach(AF.k, AF.mode === 'up' || AF.mode === 'fly' ? 1 : 0, dt / AFC.MORPH); if (AF.mode === 'up' && AF.k >= 1) AF.mode = 'fly';
+  AF.k = approach(AF.k, AF.mode === 'up' || AF.mode === 'fly' ? 1 : 0, dt / (AF.brood() ? 3.0 : AFC.MORPH)); if (AF.mode === 'up' && AF.k >= 1) AF.mode = 'fly';
   if (AF.fly) AF.jetFx(dt); else if (Snd.ok && AF.k > 0) Snd.loopSet('afjet', 60, 0, 'sawtooth', 600);
   /* the shield: anything that got past it this frame (gunfire, shells) it takes instead */
+  if (AF.brood()) {   /* the Brood has no force field: it's just tough, taking about a third of any hit */
+    AF.shOn = false; AF.sh = 0; AF.regenT = 1e9; if (AF.was && !Foot.on && car.health < AF.hp0 - 0.01 && car.wrecked <= 0 && !devOn('god')) { car.health += (AF.hp0 - car.health) * AF.TOUGH; AF.soaked = (AF.soaked || 0) + 1; } }
+  else {
   if (AF.was && AF.up() && car.health < AF.hp0 - 0.01 && car.wrecked <= 0 && !devOn('god')) { const d = AF.hp0 - car.health; car.health = AF.hp0; AF.damage(d * 1.4, null); }
   if (AF.was && !AF.shOn && !Foot.on && car.health < AF.hp0 - 0.01 && car.wrecked <= 0 && !devOn('god')) car.health -= (AF.hp0 - car.health) * (AFC.WEAK - 1);   /* shattered: every hit does more */
   if (!AF.shOn) { AF.regenT -= dt; if (AF.regenT <= 0) AF.restore('Force field rebuilt'); }
   if (GAR.ok && GAR.inside && (!AF.shOn || AF.sh < AFC.SH)) AF.restore('Force field repaired');
+  }
   AF.flash = Math.max(0, AF.flash - dt * 1.6); AF.grow = Math.min(1, AF.grow + dt * 1.8); AF.hintT = Math.max(0, AF.hintT - dt);
   if (!AF.was) { AF.was = true; AF.hintT = 10; }
   AF.aim(dt); AF.rel = Math.max(0, AF.rel - dt); if ((Keys.KeyB || AF.mouse) && AF.rel <= 0 && !Foot.on && !Fly.on && !Boat.on && AF.free() && App.mode === 'play') AF.fire();
-  AF.stepBolts(dt); AF.stepShards(dt); AF.shieldLook(dt); AF.hud(!Foot.on && !Fly.on && !Boat.on);
+  AF.stepBolts(dt); AF.stepShards(dt); AF.shieldLook(dt); AF.hud(!Foot.on && !Fly.on && !Boat.on && !AF.brood());
   AF.hp0 = car.health;
 };
 /* ---------- the boat: N on the water, or by itself when you drive into the sea; drive onto land and it's a car again ---------- */
@@ -427,8 +438,12 @@ AF.whale = function (v, lo) { if (!Snd.ok) return; const t = Snd.ctx.currentTime
   if (Math.random() < 0.5) for (let k = 0; k < 5; k++) Snd.noiseHit(t + 1.3 + k * 0.07, 0.02, 0.05 * v, 2500, 7000, Snd.sfx); AF.calls = (AF.calls || 0) + 1; };
 AF.song = function (dt) {
   const on = AF.brood() && App.mode === 'play' && !Foot.on && !Fly.on && !Boat.on; if (!Snd.ok) return; Snd.loopSet('brHum', 46 + Math.min(60, Math.abs(car.speed)) * 0.4, on ? 0.018 + 0.008 * Math.sin(App.time * 1.3) : 0, 'sine', 320);
-  if (!on) return; AF.songT = (AF.songT == null ? 4 : AF.songT) - dt; if (AF.songT <= 0) { AF.songT = 9 + Math.random() * 9; AF.whale(0.8); }
-  const f = AF.hh + AF.bh + AF.ss + AF.sbh + AF.mkh + AF.hbh + AF.sph + AF.blh + AF.k; if (AF.lastF != null && Math.abs(f - AF.lastF) > 0.02 && !AF.formCall) { AF.formCall = true; AF.whale(1, true); } if (AF.lastF != null && Math.abs(f - AF.lastF) < 0.001) AF.formCall = false; AF.lastF = f;
+  if (!on) return;
+  /* the jellyfish's tentacles sting whoever they brush below it */
+  if (AF.su && AF.ss > 0.9 && typeof Peds !== 'undefined') for (const p of Peds.list) { if (p.state === 'down' || p.cop) continue; const dx = p.x - car.x, dz = p.z - car.z, dy = car.y - (p.y || 0); if (dx * dx + dz * dz < 9 && dy > -0.5 && dy < 6.5) { AF.knock(p, dx, dz, 'stung'); AF.stings = (AF.stings || 0) + 1; } }
+  AF.songT = (AF.songT == null ? 4 : AF.songT) - dt; if (AF.songT <= 0) { AF.songT = 9 + Math.random() * 9; AF.whale(0.8); }
+  const f = AF.hh + AF.bh + AF.ss + AF.sbh + AF.mkh + AF.hbh + AF.sph + AF.blh + AF.k, moving = AF.lastF != null && Math.abs(f - AF.lastF) > 0.0005, want = [AF.hy, AF.bt, AF.su, AF.sb, AF.mk, AF.hb, AF.spi, AF.bl, AF.mode === 'up' || AF.mode === 'fly'].map((q) => q ? 1 : 0).join('');
+  if (AF.wantF != null && want !== AF.wantF) { AF.formCall = true; BR.crack(); } AF.wantF = want; if (!moving && AF.formCall) { AF.formCall = false; AF.whale(1, true); } AF.lastF = f;
 };
 /* ---------- the spider climber: 9 on land. The shell lifts on six jointed legs. W/S walk, A/D turn; walk into a wall and it climbs it (W up, S down,
    A/D sideways), over the top onto the roof; cliffs and slopes it just walks up. Space jumps off a wall. 9 or 1 turns it back (on a wall, it drops). ---------- */
@@ -473,7 +488,7 @@ AF.spiderSub = function (c, h) {
 };
 /* the legs (built on the player's car model the first time; the shell above is the body) and their walk */
 AF.spiderPose = function (dt) {
-  const g = AF.grp; if (!g) return; const U = g.userData;
+  const g = AF.grp; if (!g) return; const U = g.userData; if (AF.brood()) { if (U.spG) U.spG.visible = false; return; }
   if (!U.spG && AF.sph > 0) { const G2 = U.spG = new THREE.Group(); g.add(G2); const pearl = new THREE.MeshStandardMaterial({ color: lc(0xf3f0f7), roughness: 0.3, metalness: 0.15 }), dark = new THREE.MeshStandardMaterial({ color: lc(0x15111d), roughness: 0.5, metalness: 0.4 }), vio = new THREE.MeshStandardMaterial({ color: lc(0x9a55ff), roughness: 0.35, emissive: lc(0x3a1268) }), glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 0.9, 1) });
     const box = new THREE.BoxGeometry(1, 1, 1), sph = new THREE.SphereGeometry(1, 16, 12), add = (p, geo, m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; p.add(o); return o; };
     add(G2, sph, dark, 0, 1.12, 0, 0.75, 0.25, 1.3); add(G2, sph, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.45, 1) }), 0, 1.05, -1.0, 0.2, 0.12, 0.2); U.spLegs = [];
@@ -535,7 +550,7 @@ AF.ballSub = function (c, h) {
 };
 /* the ball's look: built on the player's car model the first time, rolled with the distance it covers */
 AF.ballPose = function (dt) {
-  const g = AF.grp; if (!g) return; const U = g.userData, R = AF.BR;
+  const g = AF.grp; if (!g) return; const U = g.userData, R = AF.BR; if (AF.brood()) { if (U.blG) U.blG.visible = false; return; }
   if (!U.blG && AF.blh > 0) { const G2 = U.blG = new THREE.Group(), B = U.blB = new THREE.Group(); G2.add(B); g.add(G2); G2.position.y = R;
     const pearl = new THREE.MeshStandardMaterial({ color: lc(0xf3f0f7), roughness: 0.25, metalness: 0.2, flatShading: true, side: THREE.DoubleSide }), core = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.35, 1) });
     U.blCore = new THREE.Mesh(new THREE.IcosahedronGeometry(R * 0.72, 2), core); B.add(U.blCore);
@@ -965,5 +980,5 @@ AF.prompt = function (pr) {
   else if (AF.fly) h = AF.mode === 'down' ? '<em>JET</em> Setting down · X to keep flying' : AF.hintT > 0 ? '<em>JET</em> W thrust · S slow · A/D bank · Space climb · Z dive · Shift boost · B fires · X sets down' : '<em>JET</em> ' + Math.round(toUnit(AF.spd * 3.6)) + ' ' + unitName().toLowerCase() + ' · ' + Math.round(car.y - Math.max(terrainHeight(car.x, car.z), 0)) + ' m up · X sets down';
   else if (AF.hintT > 0) h = AF.hy ? '<em>HYPERCAR</em> Space jumps · a tight force field wraps it · H changes back · X takes off' : '<em>ANOMALY</em> ' + (T ? '' : 'Forms on the number keys: 1 car · 2 hypercar · 3 jet · 4 boat · 5 sub · 6 suit · 7 mech · 8 bike · 9 spider · 0 ball · ') + 'B or click fires the nose turret';
   else if (!AF.shOn) h = '<em>FORCE FIELD</em> Shattered · rebuilding in ' + Math.ceil(AF.regenT) + ' s, or drive into your garage';
-  if (!h) return false; if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
+  if (!h) return false; if (AF.brood()) h = AF.bw(h); if (pr._h !== h) { pr._h = h; pr.innerHTML = h; } pr.hidden = false; return true;
 };
