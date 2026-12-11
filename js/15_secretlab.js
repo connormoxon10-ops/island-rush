@@ -15,8 +15,8 @@ Lab.PICK = [['R', 7, 1, 0], ['A', 8, 3, 0], ['H', 5, 3, 0], ['H', 23, 6, 0], ['A
   ['H', 10, 24, 2], ['H', 17, 27, 3], ['A', 24, 20, 3], ['H', 25, 27, 3], ['A', 16, 20, 3], ['H', 12, 15, 3], ['A', 21, 10, 3]];
 Lab.W = 30; Lab.H = 29; Lab.VENT = { i: 0, j: 0 }; Lab.CONSOLE = { i: 0, j: 0 }; Lab.CORE = { i: 21, j: 23 }; Lab.CELLD = { i: 26, j: 23 };
 /* the lab's experiments: how tough, how quick, how hard they bite, and where a shot hits them ([height, radius]) */
-Lab.KIND = { f: { hp: 70, r: 1.0, sp: 4.0, dmg: 16, reach: 2.4, hit: [[0.9, 1.0]] }, w: { hp: 35, r: 0.5, sp: 5.4, dmg: 12, reach: 1.9, hit: [[0.3, 0.55], [-0.3, 0.55]] },
-  y: { hp: 45, r: 0.9, sp: 3.6, dmg: 12, reach: 2.1, twitch: true, hit: [[1.0, 0.95]] }, p: { hp: 1e9, r: 0.6, sp: 5.0, dmg: 0, reach: 1.4, hit: [[1.0, 0.45], [1.8, 0.45], [2.6, 0.4]] } };
+Lab.KIND = { f: { hp: 70, r: 1.0, sp: 5.3, dmg: 16, reach: 2.4, hit: [[0.9, 1.0]] }, w: { hp: 35, r: 0.5, sp: 6.6, dmg: 12, reach: 1.9, hit: [[0.3, 0.55], [-0.3, 0.55]] },
+  y: { hp: 45, r: 0.9, sp: 5.0, dmg: 12, reach: 2.1, twitch: true, hit: [[1.0, 0.95]] }, p: { hp: 1e9, r: 0.6, sp: 6.4, dmg: 0, reach: 1.4, hit: [[1.0, 0.45], [1.8, 0.45], [2.6, 0.4]] } };
 Lab.SV = () => save.lab || (save.lab = { puz: 0, cp: 0, core: false, done: false, rifle: false, tries: 0 });
 Lab.hasRifle = (cp) => cp >= 1 || Lab.SV().rifle || Lab.SV().done;
 
@@ -113,7 +113,7 @@ Lab.pose = function (a, dt, sp) {
 /* a ceiling crawler creeps overhead towards you, then drops */
 Lab.ceilThink = function (a, dt, d) {
   if (a.state === 'idle') { if (d < 12 && Sta.los(a.x, a.z, Sta.p.x, Sta.p.z)) { a.state = 'creep'; if (Snd.ok) Sta.scratch(); } Sta.pose(a, dt, 0); return; }
-  let sp = 0; const s = Sta.toward(a.x, a.z); if (s && d > 2.6) { const l = Math.hypot(s[0], s[1]) || 1; sp = 3.6; const o = { x: a.x, z: a.z }; Sta.slide(o, s[0] / l * sp * dt, s[1] / l * sp * dt, 0.3, 'c'); a.x = o.x; a.z = o.z; a.yaw = Math.atan2(s[0], s[1]); }
+  let sp = 0; const s = Sta.toward(a.x, a.z); if (s && d > 2.6) { const l = Math.hypot(s[0], s[1]) || 1; sp = 5.0; const o = { x: a.x, z: a.z }; Sta.slide(o, s[0] / l * sp * dt, s[1] / l * sp * dt, 0.3, 'c'); a.x = o.x; a.z = o.z; a.yaw = Math.atan2(s[0], s[1]); }
   if (d <= 2.8) { a.ceil = false; a.drop = true; a.y = Sta.WALLH - 0.4; a.vy = 0; if (Snd.ok) Sta.screech(0.6); }
   Sta.pose(a, dt, sp);
 };
@@ -129,7 +129,7 @@ Lab.enter = function (sv) {
 };
 Lab.exited = function () {
   const sv = Lab.SV(); if (Snd.ok) Snd.loopSet('labSiren', 600, 0);
-  if (Lab.carry) { sv.core = true; sv.cp = 0; Lab.carry = false; Lab.lock = null; writeSave(); UI.toast('🥚 YOU GOT OUT WITH THE CORE · take it to your garage', 'good'); Lab.hint = 1; }
+  if (Lab.carry) { sv.core = true; sv.cp = 0; Lab.carry = false; Lab.lock = null; writeSave(); UI.toast('🥚 YOU GOT OUT WITH THE CORE · it\'s in your Inventory · put it in the INCUBATOR in your garage', 'good'); Lab.hint = 1; }
   else UI.toast(sv.core ? 'You have the core · take it to your garage' : 'Back up in the park', 'info');
 };
 Lab.reset = function (cp) {
@@ -174,7 +174,7 @@ Lab.brain = function (dt) {
   /* now and then, when it can see you, it stops and turns its head right round */
   if (see && d < 18 && !P.spin && (P.spinT = (P.spinT || 6) - dt) < 0) { P.spinT = 7 + Math.random() * 5; P.spin = 0.01; P.halt = 0.9; if (Snd.ok) Sta.scratch(); }
   P.halt = Math.max(0, (P.halt || 0) - dt);
-  let sp = P.stag > 0 || P.halt > 0 ? 0 : see ? 5.0 : 4.2; let s = Sta.toward(P.x, P.z, true);
+  let sp = P.stag > 0 || P.halt > 0 ? 0 : see ? 6.4 : 5.4;   /* faster than you run (6): keep doors and corners between you */ let s = Sta.toward(P.x, P.z, true);
   const dr = Sta.doorNear(P.x, P.z, 2.4); if (dr && dr.lock > 0 && dr.lock < 900 && !see && Sta.dist[Sta.cell(P.x, P.z)[1] * Sta.W + Sta.cell(P.x, P.z)[0]] < 0) { s = null; sp = 0; dr.bang += dt; if ((P.bangT || 0) < t) { P.bangT = t + 0.7; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.25, 0.3, 0, 1200, Snd.sfx); Sta.shake = Math.max(Sta.shake, d < 16 ? 0.3 : 0); } if (dr.bang > 5) { dr.lock = 0; dr.forced = true; dr.bang = 0; Sta.say('It tore the door open!'); } }
   if (s && sp) { const l = Math.hypot(s[0], s[1]) || 1, o = { x: P.x, z: P.z }; Sta.slide(o, s[0] / l * sp * dt, s[1] / l * sp * dt, 0.45, 'h'); P.x = o.x; P.z = o.z; const ty = Math.atan2(s[0], s[1]); P.yaw += Math.atan2(Math.sin(ty - P.yaw), Math.cos(ty - P.yaw)) * Math.min(1, dt * 7); }
   if (Math.floor(P.ph / Math.PI) !== Math.floor((P.ph + dt * (sp * 2.2 + 1)) / Math.PI) && Snd.ok && sp) Sta.thud(clamp(1 - d / 30, 0.1, 0.7));
@@ -233,16 +233,18 @@ Fount.near = () => { const S = Fount.site(), P = Fount.who(); return !!S && Math
 Fount.tick = function (dt) {
   const S = Fount.site(); if (!S) return; const sv = Lab.SV();
   if (sv.lost) { sv.lost = false; writeSave(); UI.toast('The Anomaly is gone from your garage. Some say it was grown in a lab under the park fountain in Fairhaven.', 'bad'); }
-  if (!Fount.built && Math.hypot(Fount.who().x - S.x, Fount.who().z - S.z) < 900) Fount.build(); if (!Fount.built) return;
+  Fount.mkEl(); if (!Fount.built && Math.hypot(Fount.who().x - S.x, Fount.who().z - S.z) < 900) Fount.build(); if (!Fount.built) { Fount.el.hidden = true; Hatch.check(); return; }
   const want = sv.puz >= 3 ? 1 : 0; Fount.drain = clamp(Fount.drain + (want ? dt : -dt) * 0.3, 0, 1); const dr = Fount.drain;
   Fount.water.position.y = 0.5 - 0.42 * dr; Fount.water.visible = dr < 0.97; Fount.spray.visible = dr < 0.3; Fount.spray.scale.set(1, 1 + 0.1 * Math.sin(App.time * 9), 1); Fount.spray.material.opacity = 0.4 * (1 - dr * 3);
   const op = clamp((dr - 0.7) / 0.3, 0, 1); Fount.hatch.position.x = -op * 2.2; Fount.hole.visible = op > 0.05; Fount.steps.forEach((s) => s.visible = op > 0.5); Fount.screen.material.color.setRGB(sv.puz >= 3 ? 0.35 : 0.95, sv.puz >= 3 ? 0.95 : 0.6, 0.35);
   /* the prompt */
-  const near = App.mode === 'play' && Fount.near(); if (!Fount.el) { Fount.el = document.createElement('div'); Fount.el.id = 'fntP'; Fount.el.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:25;background:rgba(6,10,9,.72);border:1px solid rgba(200,245,216,.35);color:#e3f5ea;font:600 16px Rajdhani,system-ui,sans-serif;padding:8px 16px;border-radius:10px;pointer-events:none;text-align:center'; document.body.appendChild(Fount.el); }
+  const near = App.mode === 'play' && Fount.near(); 
   Fount.el.hidden = !near; if (near) Fount.el.textContent = sv.puz >= 3 ? (op > 0.9 ? 'E · climb down into the dark' : 'The fountain is draining...') : 'E · look at the panel on the fountain (' + sv.puz + '/3 locks open)';
   Hatch.check();
 };
+Fount.mkEl = function () { if (!Fount.el) { Fount.el = document.createElement('div'); Fount.el.id = 'fntP'; Fount.el.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:25;background:rgba(6,10,9,.72);border:1px solid rgba(200,245,216,.35);color:#e3f5ea;font:600 16px Rajdhani,system-ui,sans-serif;padding:8px 16px;border-radius:10px;pointer-events:none;text-align:center'; document.body.appendChild(Fount.el); } };
 Fount.key = function (code) {
+  if (code === 'KeyE' && App.mode === 'play' && Lab.SV().core && Hatch.nearInc()) { Hatch.play(); return true; }
   if (code !== 'KeyE' || App.mode !== 'play' || !Fount.near()) return false; const sv = Lab.SV();
   if (sv.puz < 3) { Puz.open(); return true; } if (Fount.drain < 0.9) return true; Sta.enter('lab'); return true;
 };
@@ -286,13 +288,48 @@ Puz.draw = function () {
 
 /* ========== the hatching, in your garage: the core swells into an egg, cracks, an abomination of every Anomaly piece crawls out, then folds itself into the Anomaly ========== */
 const Hatch = { on: false };
-Hatch.check = function () { const sv = Lab.SV(); if (sv.core && !Hatch.on && App.mode === 'play' && GAR.ok && GAR.inside && !Foot.on) Hatch.play(); };
+/* the incubator: a glowing cradle in the front-right corner of your garage (clear of every bay). It's always there; while you carry the core a
+   pale beam rises from it so it's easy to find. Walk up to it with the core and press E (or use Place it in the Inventory tab while in the garage). */
+Hatch.INC = { x: 15.6, z: -4.2 };
+Hatch.buildInc = function () {
+  if (Hatch.inc && Hatch.inc.parent === GAR.group) return; if (!GAR.group) return; const g = Hatch.inc = new THREE.Group(); g.position.set(Hatch.INC.x, 0, Hatch.INC.z); GAR.group.add(g); const M = Lab.mats();
+  const add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y; g.add(o); return o; };
+  add(new THREE.CylinderGeometry(1.3, 1.45, 0.35, 28), M.metal, 0.18); add(new THREE.CylinderGeometry(0.9, 1.15, 0.5, 28), M.desk, 0.6);
+  const glow = Hatch.incGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.95, 1) }); const ring = add(new THREE.TorusGeometry(1.0, 0.06, 8, 40), glow, 0.87); ring.rotation.x = Math.PI / 2;
+  const cup = add(new THREE.SphereGeometry(0.7, 24, 12, 0, TAU, Math.PI / 2, Math.PI / 2), M.pearl, 1.05); cup.scale.y = 0.5;
+  add(new THREE.SphereGeometry(0.95, 24, 14, 0, TAU, 0, Math.PI / 2), M.glass, 1.0);
+  for (let k = 0; k < 3; k++) { const a = k / 3 * TAU, o = add(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 8), M.metal, 1.6); o.position.x = Math.cos(a) * 1.05; o.position.z = Math.sin(a) * 1.05; }
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#07100f'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#9ff0ff'; c.font = 'bold 34px sans-serif'; c.textAlign = 'center'; c.fillText('INCUBATOR', 128, 45);
+  const sign = add(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide }), 2.75); sign.rotation.y = -2.14;   /* faces the middle of the garage */
+  const fr = add(new THREE.RingGeometry(1.8, 2.0, 48), glow, 0.03); fr.rotation.x = -Math.PI / 2; g.scale.setScalar(1.25);
+  Hatch.beam = add(new THREE.CylinderGeometry(0.5, 0.9, 8, 20, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.95, 1), transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }), 4.6);
+  Hatch.incL = new THREE.PointLight(0x9ff0ff, 0.8, 7, 2); Hatch.incL.position.y = 1.6; g.add(Hatch.incL);
+};
+Hatch.nearInc = () => GAR.ok && GAR.group && Foot.on && Math.hypot(Pl.x - GAR.ox - Hatch.INC.x, Pl.z - GAR.oz - Hatch.INC.z) < 3.0;
+Hatch.check = function () {
+  if (!GAR.ok || !GAR.group) return; Hatch.buildInc(); const sv = Lab.SV(), t = App.time; if (!Hatch.inc) return;
+  Hatch.beam.visible = !!sv.core; Hatch.beam.material.opacity = 0.12 + 0.08 * Math.sin(t * 2.5); Hatch.incGlow.color.setRGB(0.55, 0.95, 1).multiplyScalar(sv.core ? 0.75 + 0.25 * Math.sin(t * 4) : 0.5); Hatch.incL.intensity = sv.core ? 1.0 : 0.35;
+  if (!sv.core || Hatch.on || App.mode !== 'play' || !GAR.inside) return; const el = Fount.el; if (!el) return;
+  el.hidden = false; el.textContent = Hatch.nearInc() ? 'E · put the core in the incubator' : Foot.on ? 'Take the core to the glowing INCUBATOR (front right corner)' : 'Get out (F) and put the core in the glowing INCUBATOR';
+};
+Hatch.key = function (code) { if (code === 'Escape' || code === 'Space' || code === 'Enter') Hatch.skip = true; };
+/* the inventory: what you carry */
+const Inv = {};
+Inv.pane = function () {
+  const sv = Lab.SV(); let h = '<div class="sect">Inventory</div>';
+  if (sv.core) h += '<div style="display:flex;gap:14px;align-items:center;padding:12px;border:1px solid rgba(200,245,240,.3);border-radius:12px;background:rgba(255,255,255,.04)"><div style="width:64px;height:64px;flex:none;border-radius:46% 54% 50% 48%/58% 50% 52% 44%;background:radial-gradient(circle at 35% 30%,#fffdf8,#e9e2d6 45%,#b9b0a4);box-shadow:0 0 22px rgba(255,248,235,.55)"></div><div style="flex:1"><b>The pale core</b><div style="opacity:.8;font-size:14px">Stolen from the biolab under Fairhaven. It\'s warm, and something inside it moves. Put it in the INCUBATOR in your garage (front right corner).</div>' +
+    '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" data-act="incub"' + (GAR.inside ? '' : ' disabled') + '>Put it in the incubator</button><button type="button" data-act="igps">Route to the garage</button></div>' + (GAR.inside ? '' : '<div style="opacity:.6;font-size:13px;margin-top:4px">(You need to be in your garage.)</div>') + '</div></div>';
+  else h += '<p style="opacity:.75">' + (sv.done ? 'Nothing. The core hatched into the Anomaly.' : 'Nothing yet. ' + (save.owned[ANOM.ID] ? '' : 'Some say something was grown in a lab beneath a park fountain in Fairhaven…')) + '</p>';
+  return h;
+};
+Inv.place = function () { const sv = Lab.SV(); if (!sv.core || !GAR.inside) return; UI.closeMenu(); Hatch.play(); };
 Hatch.build = function () {
   const S = Hatch.scene = new THREE.Scene(); S.background = new THREE.Color(0x07080a); S.fog = new THREE.Fog(0x07080a, 12, 30); S.add(new THREE.HemisphereLight(0xd8e4ee, 0x0a0a0a, 0.35));
   const k = new THREE.SpotLight(0xfff4e6, 2.4, 30, 0.6, 0.5, 1.1); k.position.set(2, 8, 4); S.add(k); S.add(k.target); const r = new THREE.PointLight(0xb070ff, 0.6, 12, 2); r.position.set(-3, 2, -2); S.add(r);
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: lc(0x3a3d40), roughness: 0.7, metalness: 0.2 })); fl.rotation.x = -Math.PI / 2; S.add(fl);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 10), new THREE.MeshStandardMaterial({ color: lc(0x24272a), roughness: 0.9 })); wall.position.set(0, 5, -7); S.add(wall);
   const M = Lab.mats(), G = new THREE.Group(); S.add(G); const sph = (p, m, x, y, z, sx, sy, sz) => Sta.ball(p, m, x, y, z, sx, sy, sz);
+  { const b = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 0.3, 28), M.metal); b.position.y = 0.15; G.add(b); const r = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.06, 8, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.95, 1) })); r.rotation.x = Math.PI / 2; r.position.y = 0.3; G.add(r); }   /* the incubator */
   const egg = Hatch.egg = new THREE.Group(); G.add(egg); Hatch.shA = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28, 0, TAU, 0, Math.PI * 0.55), M.pearl); egg.add(Hatch.shA); egg.add(new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28, 0, TAU, Math.PI * 0.55, Math.PI * 0.45), M.pearl));
   const vm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 0.95, 1), transparent: true, opacity: 0.5 }); Hatch.veins = []; for (let i = 0; i < 9; i++) { const v = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.012, 6, 30, 1.1), vm); v.rotation.set(0, i / 9 * TAU, 1.2); egg.add(v); Hatch.veins.push(v); }
   const AB = Hatch.ab = new THREE.Group(); G.add(AB); sph(AB, M.shell, 0, 0.7, 0, 0.8, 0.5, 1.1); sph(AB, M.flesh, 0.4, 0.9, -0.4, 0.5, 0.4, 0.5); sph(AB, new THREE.MeshStandardMaterial({ color: lc(0x101014), roughness: 0.05, metalness: 0.8 }), -0.2, 1.1, 0.4, 0.3, 0.2, 0.35);
@@ -323,4 +360,3 @@ Hatch.end = function () {
   Hatch.on = false; Hatch.skip = false; App.mode = 'play'; const c0 = Hatch.cam0 || {}; camera.near = c0.near || 0.1; camera.far = c0.far || 5000; camera.fov = c0.fov || 76; camera.updateProjectionMatrix();
   const sv = Lab.SV(); sv.core = false; sv.done = true; save.owned[ANOM.ID] = true; writeSave(); if (typeof GAR !== 'undefined') GAR.dirty = true; Hatch.hatched = (Hatch.hatched || 0) + 1; Secret.show();
 };
-Hatch.key = function (code) { if (code === 'Escape' || code === 'Space' || code === 'Enter') Hatch.skip = true; };

@@ -294,7 +294,7 @@ UI.openMenu = function (tab) { if (App.mode !== 'play') return; Home.closeEdit()
 UI.closeMenu = function () { if (App.mode !== 'pause') return; UI.setMode('play'); writeSave(); };
 UI.tabTo = function (name) {
   App.tab = name; UI._paneTab = null;   /* opening a page (or the menu) starts it at the top */
-  const tabs = [['missions', 'Missions'], ['map', 'Map'], ['garage', 'Garage'], ['tuning', 'Tuning'], ['people', 'People'], ['collection', 'Collection'], ['settings', 'Settings'], ['controls', 'Controls']]; if (Story.on) tabs.unshift(['quests', 'Story']); if (save.set.dev) tabs.push(['dev', 'Dev']);
+  const tabs = [['missions', 'Missions'], ['map', 'Map'], ['garage', 'Garage'], ['tuning', 'Tuning'], ['people', 'People'], ['collection', 'Collection'], ['inventory', 'Inventory'], ['settings', 'Settings'], ['controls', 'Controls']]; if (Story.on) tabs.unshift(['quests', 'Story']); if (save.set.dev) tabs.push(['dev', 'Dev']);
   E.tabs.innerHTML = tabs.map((t) => '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === name) + '">' + t[1] + '</button>').join('');
   UI.renderPane();
 };
@@ -361,6 +361,8 @@ UI.renderPane0 = function () {
       '<div class="note">Free camera: WASD fly · Space / Z up / down · Shift fast · drag to look. Resume to use it.</div>' + row('Developer mode', grp(btn('off', 'Turn off')));
   } else if (App.tab === 'collection') {
     h = Col.pane();
+  } else if (App.tab === 'inventory') {
+    h = Inv.pane();   /* what you're carrying: the pale core from the biolab (15_secretlab.js) */
   } else if (App.tab === 'settings') {
     const row = (l, ctl, v) => '<div class="set"><label>' + l + '</label>' + ctl + (v !== undefined ? '<span class="val" data-val="' + v + '"></span>' : '') + '</div>';
     h += '<div class="sect">Graphics</div>' + row('Quality' + (s.autoq ? ' <small style="opacity:.6">(' + (AutoQ.st !== 'off' ? 'measuring this device…' : s.autoPick ? 'picked ' + AQ_NAME[s.autoPick] + ' for this device' : 'picks a level while you drive') + ')</small>' : s.quality === 'hyper' ? ' <small style="opacity:.6">(Hyper: occlusion, sun shafts, live reflections; needs a strong GPU)</small>' : ''), seg('quality', [['auto', 'Auto'], ['low', 'Low'], ['med', 'Medium'], ['high', 'High'], ['hyper', 'Hyper']], s.autoq ? 'auto' : s.quality)) + row('Traffic', seg('traffic', [['off', 'Off'], ['low', 'Light'], ['high', 'Busy']], s.traffic)) + row('Pedestrians', seg('peds', [['off', 'Off'], ['low', 'Few'], ['high', 'Busy']], s.peds || 'high')) + row('Lawsuits (hit a pedestrian)', seg('suits', [['on', 'On'], ['off', 'Off']], s.suits || 'on')) + row('Arrest cutscene', seg('bust', [['full', 'Full'], ['quick', 'Quick']], s.bust || 'full')) +
@@ -409,6 +411,8 @@ function bindUI() {
     if (a === 'sqreset' || a === 'sqreset2') { Story.resetClick(b); return; }
     if (a === 'sqt') { Story.trackSet(b.dataset.id); UI.closeMenu(); }
     else if (a === 'gps') { const m = missions.find((q) => q.id === b.dataset.id); UI.setWaypoint(m.x, m.z); UI.closeMenu(); }
+    else if (a === 'incub') { Inv.place(); }
+    else if (a === 'igps') { UI.setWaypoint(GAR.ox, GAR.oz + 12); UI.closeMenu(); }
     else if (a === 'hgps') { UI.setWaypoint(GAR.ox, GAR.oz + 12); UI.closeMenu(); }
     else if (a === 'hwarp') { UI.closeMenu(); Home.warp(); }
     else if (a === 'warp') { const m = missions.find((q) => q.id === b.dataset.id); UI.closeMenu(); App.warp(m); }
