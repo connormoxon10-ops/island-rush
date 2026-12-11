@@ -339,12 +339,17 @@ Secret.feed = function (code) {
   if (/^Numpad[0-9]$/.test(code)) code = 'Digit' + code.slice(6);
   if (document.activeElement && document.activeElement.id === 'sCode') return;
   if (!Secret.where()) { Secret.i = 0; return; }
-  if (code === ANOM.SEQ[Secret.i]) { Secret.i++; if (Snd.ok) Snd.beep(500 + Secret.i * 120, 0.05); if (Secret.i === ANOM.SEQ.length) { Secret.i = 0; Secret.unlock(); } }
+  if (code === ANOM.SEQ[Secret.i]) { Secret.i++; if (Snd.ok) Snd.beep(500 + Secret.i * 120, 0.05); if (Secret.i === ANOM.SEQ.length) { Secret.i = 0; Secret.hint(); } }
   else Secret.i = code === ANOM.SEQ[0] ? 1 : 0;
 };
 Secret.unlock = function () {
   if (save.owned[ANOM.ID]) { UI.toast('The Anomaly is already yours', 'info'); return; }
   save.owned[ANOM.ID] = true; writeSave(); if (typeof GAR !== 'undefined') GAR.dirty = true; Secret.show();
+};
+/* the Anomaly isn't given away any more: it's grown from the core in the biolab under Fairhaven (15_secretlab.js). The old code points there. */
+Secret.hint = function () {
+  if (save.owned[ANOM.ID]) { UI.toast('The Anomaly is already yours', 'info'); return; } if (Snd.ok) Snd.beep(330, 0.2);
+  UI.toast('1865 · the year the lab under Fairhaven was dug. The Anomaly was never built: it was grown. Look beneath the park fountain.', 'info');
 };
 Secret.unlockBrood = function () {
   if (save.owned[ANOM.BROOD]) { UI.toast('The Brood is already yours', 'info'); return; }
@@ -353,7 +358,7 @@ Secret.unlockBrood = function () {
 /* the Settings menu's "Enter code" box */
 Secret.tryCode = function (txt) {
   const c = String(txt || '').replace(/\s+/g, '');
-  if (c === ANOM.CODE) { Secret.unlock(); return true; }
+  if (c === ANOM.CODE) { Secret.hint(); return true; }
   if (c.toLowerCase() === 'brood') { Secret.unlockBrood(); return true; }   /* the Brood: also won by clearing the derelict station */
   if (Snd.ok) Snd.beep(220, 0.15); UI.toast(c ? 'That code doesn\'t do anything' : 'Type a code first', 'bad'); return false;
 };

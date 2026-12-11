@@ -5,7 +5,16 @@
    again at the last checkpoint. Beat the queen (her five glowing sacs, then lure her onto the reactor vent and hit the switch) and the Anomaly
    gets the Bio-shell livery. W/A/S/D move, mouse (click to capture) or arrows look, Shift runs, click/F fires, Q swaps weapon, R reloads,
    E uses (doors, the switch, the airlock), Esc pauses. ===== */
-const Sta = { on: false, CELL: 3, WALLH: 3.1, EYE: 1.6, W: 34, H: 28 };
+const Sta = { on: false, CELL: 3, WALLH: 3.1, EYE: 1.6, W: 34, H: 28, lv: 'station' };
+/* two levels run on this engine: the derelict station, and the biolab under Fairhaven (15_secretlab.js). Each keeps its own map and built scene;
+   switching swaps them in and out of these fields. */
+Sta.LKEYS = ['ROOMS', 'DOORS', 'CPS', 'PICK', 'VENT', 'CONSOLE', 'W', 'H', 'g', 'room', 'scene', 'amb', 'lamps', 'lampMesh', 'pool', 'flash', 'fill', 'doors', 'doorAt', 'tanks', 'ventG', 'ventRing', 'ventBlades', 'ventHole', 'console', 'btn', 'gooM', 'splatM', 'dustM', 'puddles', 'ghostM', 'dist', 'distH', 'aliens', 'blobs', 'dusts', 'picks', 'spits'];
+Sta.cache = {};
+Sta.useLevel = function (lv) {
+  if (Sta.lv === lv) return; const o = Sta.cache[Sta.lv] = {}; for (const k of Sta.LKEYS) o[k] = Sta[k];
+  Sta.lv = lv; const n = Sta.cache[lv]; if (n) { for (const k of Sta.LKEYS) Sta[k] = n[k]; return; }
+  for (const k of Sta.LKEYS) Sta[k] = undefined; const L = lv === 'lab' ? Lab : Sta.ST; Object.assign(Sta, { ROOMS: L.ROOMS, DOORS: L.DOORS, CPS: L.CPS, PICK: L.PICK, VENT: L.VENT, CONSOLE: L.CONSOLE, W: L.W, H: L.H });
+};
 const _stV = new THREE.Vector3(), _stW = new THREE.Vector3(), _stR = new THREE.Raycaster();
 /* the plan, in 3 m cells: rooms and halls carved out of solid; [x, z, w, h, name] */
 Sta.ROOMS = [[1, 1, 3, 3, 'airlock'], [4, 2, 9, 1, 'hall A'], [13, 1, 5, 4, 'crew quarters'], [15, 5, 1, 5, 'hall B'], [11, 10, 9, 4, 'lab'], [9, 12, 2, 1, 'armory hall'], [5, 11, 4, 3, 'armory'],
@@ -14,6 +23,7 @@ Sta.DOORS = [[4, 2, 'x'], [15, 6, 'z'], [9, 12, 'x'], [24, 12, 'x'], [25, 20, 'x
 Sta.CPS = [{ i: 2, j: 2, yaw: -Math.PI / 2 }, { i: 15, j: 8, yaw: Math.PI }, { i: 29, j: 20, yaw: Math.PI / 2 }, { i: 16, j: 21, yaw: Math.PI / 2 }];
 Sta.PICK = [['H', 17, 4, 0], ['R', 5, 12, 1], ['A', 6, 13, 1], ['H', 8, 11, 1], ['A', 14, 13, 1], ['A', 28, 12, 1], ['H', 27, 21, 2], ['A', 28, 22, 2], ['A', 19, 23, 2], ['H', 22, 19, 2], ['A', 17, 21, 3], ['H', 3, 17, 3], ['A', 11, 25, 3], ['H', 2, 25, 3], ['H', 11, 16, 3], ['A', 2, 16, 3], ['H', 7, 25, 3], ['A', 10, 22, 3]];
 Sta.VENT = { i: 6, j: 21 }; Sta.CONSOLE = { i: 11, j: 17 };
+Sta.ST = { ROOMS: Sta.ROOMS, DOORS: Sta.DOORS, CPS: Sta.CPS, PICK: Sta.PICK, VENT: Sta.VENT, CONSOLE: Sta.CONSOLE, W: 34, H: 28 };
 Sta.cx = (i) => (i + 0.5) * Sta.CELL; Sta.cz = (j) => (j + 0.5) * Sta.CELL;
 
 /* ---------- textures ---------- */
@@ -35,7 +45,7 @@ Sta.build = function () {
   Sta.ROOMS.forEach((r, k) => { for (let j = r[1]; j < r[1] + r[3]; j++) for (let i = r[0]; i < r[0] + r[2]; i++) { g[j * W + i] = 1; room[j * W + i] = k; } });
   const S = Sta.scene = new THREE.Scene(); S.background = new THREE.Color(0x000000); S.fog = new THREE.Fog(0x000000, 2, 24);
   Sta.amb = new THREE.AmbientLight(0x334044, 0.12); S.add(Sta.amb); S.add(new THREE.HemisphereLight(0x2a3438, 0x050606, 0.12));
-  const wallM = new THREE.MeshStandardMaterial({ map: Sta.tex('wall'), roughness: 0.75, metalness: 0.35 }), floorM = new THREE.MeshStandardMaterial({ map: Sta.tex('floor'), roughness: 0.6, metalness: 0.6 }), ceilM = new THREE.MeshStandardMaterial({ map: Sta.tex('ceil'), roughness: 0.9, metalness: 0.2 });
+  const LAB = Sta.lv === 'lab', TX = (k) => LAB ? Lab.tex(k) : Sta.tex(k), wallM = new THREE.MeshStandardMaterial({ map: TX('wall'), roughness: LAB ? 0.5 : 0.75, metalness: LAB ? 0.1 : 0.35 }), floorM = new THREE.MeshStandardMaterial({ map: TX('floor'), roughness: 0.6, metalness: LAB ? 0.2 : 0.6 }), ceilM = new THREE.MeshStandardMaterial({ map: TX('ceil'), roughness: 0.9, metalness: 0.2 });
   const ribM = new THREE.MeshStandardMaterial({ color: lc(0x15191c), roughness: 0.6, metalness: 0.6 }), resinM = new THREE.MeshStandardMaterial({ map: Sta.tex('resin'), roughness: 0.25, metalness: 0.1, emissive: lc(0x0a2a12), emissiveIntensity: 0.6 });
   const walls = [], floors = [];
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (g[j * W + i]) { floors.push([i, j]); continue; } let edge = false; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < W && b < H && g[b * W + a]) edge = true; } if (edge) walls.push([i, j]); }
@@ -49,8 +59,8 @@ Sta.build = function () {
   const postG = new THREE.BoxGeometry(0.28, WH, 0.3), posts = []; for (const q of ribs) for (const s of [-1, 1]) posts.push([q[0], q[1], q[2], s]);
   inst(postG, ribM, posts, (m, q) => { const off = s => s * (C / 2 - 0.14); m.makeRotationY(q[2] ? Math.PI / 2 : 0); m.setPosition(Sta.cx(q[0]) + (q[2] ? 0 : off(q[3])), WH / 2, Sta.cz(q[1]) + (q[2] ? off(q[3]) : 0)); });
   /* the lamps: a panel in the ceiling of every other cell; a few real lights follow the player round the nearest ones */
-  Sta.lamps = []; floors.forEach(([i, j], k) => { if ((i + j) % 2 === 0 && k % 1 === 0) Sta.lamps.push({ i, j, x: Sta.cx(i), z: Sta.cz(j), ph: Math.random() * 50, bad: Math.random() < 0.35, red: false, on: 1 }); });
-  for (const L of Sta.lamps) { const rm = Sta.ROOMS[room[L.j * W + L.i]][4]; if (rm === 'long hall' || rm === 'core hall' || rm === 'reactor core') L.red = (L.i + L.j) % 4 === 0; }
+  Sta.lamps = []; floors.forEach(([i, j], k) => { if ((i + j) % 2 === 0 && k % 1 === 0) Sta.lamps.push({ i, j, x: Sta.cx(i), z: Sta.cz(j), ph: Math.random() * 50, bad: Math.random() < (LAB ? 0.25 : 0.35), red: false, on: 1 }); });
+  if (!LAB) for (const L of Sta.lamps) { const rm = Sta.ROOMS[room[L.j * W + L.i]][4]; if (rm === 'long hall' || rm === 'core hall' || rm === 'reactor core') L.red = (L.i + L.j) % 4 === 0; }
   const lg = new THREE.BoxGeometry(1.2, 0.06, 0.4); Sta.lampMesh = inst(lg, new THREE.MeshBasicMaterial({ color: 0xffffff }), Sta.lamps, (m, q) => m.makeTranslation(q.x, WH - 0.04, q.z));
   Sta.lampMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Sta.lamps.length * 3), 3);
   Sta.pool = []; for (let k = 0; k < 6; k++) { const L = new THREE.PointLight(0xcfe6ff, 0, 9, 2); S.add(L); Sta.pool.push(L); }
@@ -66,10 +76,11 @@ Sta.build = function () {
   Sta.doorAt = new Map(); Sta.doors.forEach((d) => Sta.doorAt.set(d.j * W + d.i, d));
   /* props: bunks, lab benches, crates, grow tanks, med beds; alien resin creeping over the walls nearer the core */
   const P = (geo, m, x, y, z, ry) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry || 0; S.add(o); return o; }, metal = new THREE.MeshStandardMaterial({ color: lc(0x50585e), roughness: 0.6, metalness: 0.6 }), crateM = new THREE.MeshStandardMaterial({ color: lc(0x4a5040), roughness: 0.8, metalness: 0.3 });
+  Sta.tanks = []; Sta.ventG = null; if (LAB) Lab.props(S, P, floors, room); else {
   for (let k = 0; k < 4; k++) { P(new THREE.BoxGeometry(2.0, 0.12, 0.9), metal, Sta.cx(13) + k * 3.2 + 0.4, 0.6, Sta.cz(1) - 0.6); P(new THREE.BoxGeometry(2.0, 0.12, 0.9), metal, Sta.cx(13) + k * 3.2 + 0.4, 1.7, Sta.cz(1) - 0.6); }
   for (let k = 0; k < 3; k++) P(new THREE.BoxGeometry(3.6, 0.9, 1.2), metal, Sta.cx(12) + k * 7, 0.45, Sta.cz(10) - 0.6);
   for (const [i, j] of [[5, 13], [8, 13], [19, 13], [11, 13], [27, 22], [31, 19]]) P(new THREE.BoxGeometry(1.2, 1.2, 1.2), crateM, Sta.cx(i) + 0.6, 0.6, Sta.cz(j) + 0.5, Math.random());
-  Sta.tanks = []; const tankM = new THREE.MeshStandardMaterial({ color: lc(0x204030), roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.55, emissive: lc(0x1a6030), emissiveIntensity: 0.6 });
+  const tankM = new THREE.MeshStandardMaterial({ color: lc(0x204030), roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.55, emissive: lc(0x1a6030), emissiveIntensity: 0.6 });
   for (const [i, j] of [[19, 20], [22, 22], [20, 23], [23, 19]]) { const t = P(new THREE.CylinderGeometry(0.8, 0.8, 2.4, 16), tankM.clone(), Sta.cx(i), 1.2, Sta.cz(j)); Sta.tanks.push({ m: t, i, j, broke: false }); }
   for (const [i, j] of [[27, 19], [29, 22]]) P(new THREE.BoxGeometry(1.0, 0.7, 2.2), new THREE.MeshStandardMaterial({ color: lc(0xb8c0c4), roughness: 0.5 }), Sta.cx(i), 0.45, Sta.cz(j));
   for (let k = 0; k < 40; k++) { const [i, j] = floors[(Math.random() * floors.length) | 0], rm = Sta.ROOMS[room[j * W + i]][4]; if (!/core|hydro|core hall|med/.test(rm)) continue; const b = P(new THREE.SphereGeometry(1, 12, 8), resinM, Sta.cx(i) + (Math.random() - 0.5) * 2.4, Math.random() < 0.5 ? WH : 0, Sta.cz(j) + (Math.random() - 0.5) * 2.4); b.scale.set(0.6 + Math.random(), 0.25 + Math.random() * 0.3, 0.6 + Math.random()); }
@@ -79,14 +90,16 @@ Sta.build = function () {
   Sta.ventBlades = []; for (let k = 0; k < 8; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.1, 1.6), new THREE.MeshStandardMaterial({ color: lc(0x2a2e30), roughness: 0.5, metalness: 0.8 })); const p = new THREE.Group(); p.rotation.y = k / 8 * TAU; b.position.x = 2.1; p.add(b); Sta.ventG.add(p); Sta.ventBlades.push(b); }
   Sta.ventHole = new THREE.Mesh(new THREE.CircleGeometry(4.2, 40), new THREE.MeshBasicMaterial({ color: 0x000000 })); Sta.ventHole.rotation.x = -Math.PI / 2; Sta.ventHole.position.y = -0.01; Sta.ventG.add(Sta.ventHole);
   const kx = Sta.cx(Sta.CONSOLE.i) + 1.2, kz = Sta.cz(Sta.CONSOLE.j); Sta.console = P(new THREE.BoxGeometry(0.5, 1.3, 1.2), metal, kx, 0.65, kz); Sta.btn = P(new THREE.BoxGeometry(0.1, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0xff3020 }), kx - 0.3, 1.1, kz);
+  }
   /* pickups */
   Sta.pickM = { H: new THREE.MeshStandardMaterial({ color: lc(0xe8ecef), emissive: lc(0x206040), roughness: 0.4 }), A: new THREE.MeshStandardMaterial({ color: lc(0x3a4a3a), emissive: lc(0x205020), roughness: 0.5, metalness: 0.5 }), R: new THREE.MeshStandardMaterial({ color: lc(0x2a2e33), roughness: 0.4, metalness: 0.7 }) };
   Sta.crossM = new THREE.MeshBasicMaterial({ color: 0x40ff70 }); Sta.halo = Sta.glowTex(80, 255, 120);
   /* goo: blobs that fly and splat into puddles */
-  Sta.gooM = new THREE.MeshStandardMaterial({ color: lc(0x5cff4a), emissive: lc(0x1a8010), emissiveIntensity: 0.8, roughness: 0.15, metalness: 0 }); Sta.gooG = new THREE.SphereGeometry(1, 8, 6);
-  Sta.splatM = new THREE.MeshStandardMaterial({ color: lc(0x48e83a), emissive: lc(0x146a0c), emissiveIntensity: 0.6, roughness: 0.1, transparent: true, opacity: 0.85, depthWrite: false }); Sta.splatG = new THREE.CircleGeometry(1, 14); Sta.splatG.rotateX(-Math.PI / 2);
-  Sta.dustM = new THREE.SpriteMaterial({ map: Sta.glowTex(110, 255, 120), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
-  Sta.buildView();
+  /* (the lab's experiments ooze pale grey instead of the aliens' green) */
+  Sta.gooM = new THREE.MeshStandardMaterial({ color: lc(LAB ? 0xd8d2c8 : 0x5cff4a), emissive: lc(LAB ? 0x2a2620 : 0x1a8010), emissiveIntensity: 0.8, roughness: 0.15, metalness: 0 }); Sta.gooG = new THREE.SphereGeometry(1, 8, 6);
+  Sta.splatM = new THREE.MeshStandardMaterial({ color: lc(LAB ? 0xc8c2b6 : 0x48e83a), emissive: lc(LAB ? 0x1c1a16 : 0x146a0c), emissiveIntensity: 0.6, roughness: 0.1, transparent: true, opacity: 0.85, depthWrite: false }); Sta.splatG = new THREE.CircleGeometry(1, 14); Sta.splatG.rotateX(-Math.PI / 2);
+  Sta.dustM = new THREE.SpriteMaterial({ map: LAB ? Sta.glowTex(230, 225, 210) : Sta.glowTex(110, 255, 120), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+  if (!Sta.vm) Sta.buildView();
 };
 Sta.open = (i, j) => i >= 0 && j >= 0 && i < Sta.W && j < Sta.H && Sta.g[j * Sta.W + i] === 1;
 
@@ -135,27 +148,27 @@ Sta.mkQueen = function () { const M = Sta.mats(), G = new THREE.Group(), V3 = (x
   G.userData = { sacs, hd, tend, legs, sacM, eye }; return G; };
 /* a fresh alien: kind 'c' crawler, 'h' hunter, 'q' queen */
 Sta.spawn = function (kind, x, z, opt) {
-  opt = opt || {}; const m = kind === 'c' ? Sta.mkCrawler() : kind === 'h' ? Sta.mkHunter() : Sta.mkQueen(); m.position.set(x, opt.y || 0, z); Sta.scene.add(m);
-  const a = { kind, m, x, z, y: opt.y || 0, vy: 0, yaw: Math.random() * TAU, hp: kind === 'c' ? 30 : kind === 'h' ? 420 : 1, r: kind === 'c' ? 0.55 : kind === 'h' ? 0.6 : 2.2, state: opt.state || 'idle', t: 0, ph: Math.random() * 9, cool: 0, drop: !!opt.drop, dead: false, sec: opt.sec || 0 };
-  if (opt.drop) { a.y = Sta.WALLH - 0.4; a.vy = 0; } Sta.aliens.push(a); return a;
+  opt = opt || {}; const m = kind === 'c' ? Sta.mkCrawler() : kind === 'h' ? Sta.mkHunter() : kind === 'q' ? Sta.mkQueen() : Lab.mk(kind); m.position.set(x, opt.y || 0, z); Sta.scene.add(m);
+  const K = Lab.KIND[kind], a = { kind, m, x, z, y: opt.y || 0, vy: 0, yaw: Math.random() * TAU, hp: K ? K.hp : kind === 'c' ? 30 : kind === 'h' ? 420 : 1, r: K ? K.r : kind === 'c' ? 0.55 : kind === 'h' ? 0.6 : 2.2, state: opt.state || 'idle', t: 0, ph: Math.random() * 9, cool: 0, drop: !!opt.drop, dead: false, sec: opt.sec || 0 };
+  if (opt.drop) { a.y = Sta.WALLH - 0.4; a.vy = 0; } if (opt.ceil) { a.ceil = true; a.y = Sta.WALLH; } Sta.aliens.push(a); return a;
 };
 
 /* ---------- entering and leaving ---------- */
-Sta.SV = () => { const O = Orbit.S(); return O.sta || (O.sta = { cp: 0, won: false, tries: 0 }); };
-Sta.enter = function () {
-  if (Sta.on) return; if (!Sta.scene) Sta.build(); const sv = Sta.SV();
+Sta.SV = () => { if (Sta.lv === 'lab') return Lab.SV(); const O = Orbit.S(); return O.sta || (O.sta = { cp: 0, won: false, tries: 0 }); };
+Sta.enter = function (lv) {
+  if (Sta.on) return; Sta.useLevel(lv || 'station'); if (!Sta.scene) Sta.build(); const sv = Sta.SV();
   Sta.on = true; App.mode = 'station'; Sta.paused = false; Sta.cam0 = { fov: camera.fov, near: camera.near, far: camera.far, order: camera.rotation.order };
   camera.near = 0.05; camera.far = 60; camera.fov = 75; camera.rotation.order = 'YXZ'; camera.updateProjectionMatrix();
-  document.body.classList.add('station'); Sta.ui(true); Sta.reset(sv.won ? 0 : sv.cp);
+  document.body.classList.add('station'); Sta.ui(true); if (Sta.lv === 'lab') { Lab.enter(sv); return; } Sta.reset(sv.won ? 0 : sv.cp);
   UI.toast(sv.won ? 'The station is quiet now. E at the airlock to leave' : sv.cp ? 'Back aboard · checkpoint ' + sv.cp : 'ABOARD THE STATION · click to look with the mouse · find what happened here', sv.won ? 'info' : 'good');
   Sta.say(sv.won ? 'The queen is gone. Explore, or leave by the airlock (E).' : 'Find out what happened to the crew. Something is moving in the vents.');
 };
 Sta.exit = function () {
-  if (!Sta.on) return; Sta.on = false; App.mode = 'space'; document.body.classList.remove('station'); Sta.ui(false); Sta.firing = false;
+  if (!Sta.on) return; Sta.on = false; const LAB = Sta.lv === 'lab'; App.mode = LAB ? 'play' : 'space'; document.body.classList.remove('station'); Sta.ui(false); Sta.firing = false;
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* ignore */ }
   const c0 = Sta.cam0 || {}; camera.fov = c0.fov || 76; camera.near = Orbit.on ? 0.5 : (c0.near || 0.1); camera.far = Orbit.on ? 60000 : (c0.far || 5000); camera.rotation.order = c0.order || 'XYZ'; camera.updateProjectionMatrix(); Orbit.camP = null;
   if (Snd.ok) { Snd.loopSet('staAmb', 40, 0); Snd.loopSet('staHum', 60, 0); }
-  UI.toast('Back in the Anomaly, docked', 'info');
+  if (LAB) Lab.exited(); else UI.toast('Back in the Anomaly, docked', 'info');
 };
 /* (re)start at a checkpoint: the player, weapons, and everything from that section on */
 Sta.reset = function (cp) {
@@ -163,28 +176,29 @@ Sta.reset = function (cp) {
   for (const p of Sta.picks || []) Sta.scene.remove(p.m); Sta.picks = []; for (const s of Sta.spits || []) Sta.scene.remove(s.m); Sta.spits = [];
   if (Sta.queen && Sta.queen.m.parent) Sta.scene.remove(Sta.queen.m); Sta.queen = null; Sta.hunter = null; Sta.hunterT = 0;
   const P = Sta.CPS[cp]; Sta.cp = cp; Sta.p = new THREE.Vector3(Sta.cx(P.i), 0, Sta.cz(P.j)); Sta.yaw = P.yaw; Sta.pitch = 0; Sta.hp = 100; Sta.dead = null; Sta.bob = 0; Sta.shake = 0; Sta.hurtA = 0; Sta.vel = new THREE.Vector3();
-  Sta.hasRifle = cp >= 2 || sv.won; Sta.wep = Sta.hasRifle ? 'rifle' : 'blaster'; Sta.mag = 30; Sta.res = Sta.hasRifle ? 30 : 0; Sta.charge = 6; Sta.reload = 0; Sta.fireT = 0; Sta.swapT = 0;
+  Sta.hasRifle = Sta.lv === 'lab' ? Lab.hasRifle(cp) : cp >= 2 || sv.won; Sta.wep = Sta.hasRifle ? 'rifle' : 'blaster'; Sta.mag = 30; Sta.res = Sta.hasRifle ? 30 : 0; Sta.charge = 6; Sta.reload = 0; Sta.fireT = 0; Sta.swapT = 0;
   for (const d of Sta.doors) { d.lock = 0; d.forced = false; d.open = 0; d.bang = 0; } Sta.blackout = 0; Sta.events = new Set(); Sta.ventArmed = false; Sta.ventT = 0; Sta.ventFx = 0;
-  for (const t of Sta.tanks) { t.broke = false; t.m.visible = true; } for (const b of Sta.ventBlades) b.rotation.z = 0; Sta.ventHole.visible = false;
+  for (const t of Sta.tanks) { t.broke = false; t.m.visible = true; } if (Sta.ventG) { for (const b of Sta.ventBlades) b.rotation.z = 0; Sta.ventHole.visible = false; }
   /* pickups from this checkpoint's section on (and anything not yet found before it stays found) */
-  for (const [k, i, j, sec] of Sta.PICK) { if (sec < cp || (k === 'R' && Sta.hasRifle)) continue; const g = new THREE.Group(); g.position.set(Sta.cx(i) + 0.4, 0.35, Sta.cz(j) - 0.3);
+  for (const [k, i, j, sec] of Sta.PICK) { if (sec < (Sta.lv === 'lab' ? Math.min(cp, 3) : cp) || (k === 'R' && Sta.hasRifle)) continue; const g = new THREE.Group(); g.position.set(Sta.cx(i) + 0.4, 0.35, Sta.cz(j) - 0.3);
     if (k === 'H') { g.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.36), Sta.pickM.H)); const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.31, 0.08), Sta.crossM), c2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.31, 0.3), Sta.crossM); g.add(c1); g.add(c2); }
     else if (k === 'A') { for (let n = 0; n < 3; n++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.2), Sta.pickM.A); b.position.x = (n - 1) * 0.15; g.add(b); } }
     else { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.9), Sta.pickM.R); g.add(b); const s = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.3), Sta.crossM); s.position.set(0.07, 0.03, 0.1); g.add(s); }
     const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: Sta.halo, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 })); h.scale.setScalar(1.4); g.add(h); Sta.scene.add(g); Sta.picks.push({ k, m: g, x: g.position.x, z: g.position.z }); }
   /* sleeping crawlers already about (scares spawn the rest) */
+  if (Sta.lv === 'lab') { Lab.reset(cp); Sta.objective(); Sta.blackout = 0; return; }
   const lurk = [[14, 4, 0], [17, 1, 0], [12, 13, 1], [18, 10, 1], [30, 17, 1], [26, 22, 2]]; for (const [i, j, sec] of lurk) if (sec >= cp && !sv.won) Sta.spawn('c', Sta.cx(i), Sta.cz(j), { state: 'idle', sec });
   if (cp >= 2 && !sv.won) { Sta.hunterT = 25; }   /* past the long hall it's already hunting you */
   if (!sv.won && cp <= 3) Sta.queen = null;
   Sta.objective(); Sta.blackout = 0;
 };
-Sta.objective = function () { const sv = Sta.SV(); Sta.obj = sv.won ? 'The station is clear · E at the airlock to leave' : Sta.queen && Sta.queen.onVent ? 'She\'s on the vent · hit the switch (E) by the core door' : Sta.queen && Sta.queen.phase === 2 ? 'Survive while she crawls onto the reactor vent, then hit the switch (E)' : Sta.queen ? 'Shoot the queen\'s five glowing sacs' : !Sta.hasRifle && Sta.cp >= 1 ? 'Find a weapon in the armory (west of the lab)' : Sta.cp >= 3 ? 'Something huge is in the reactor core' : 'Find out what happened · head deeper into the station'; };
+Sta.objective = function () { if (Sta.lv === 'lab') { Sta.obj = Lab.objective(); return; } const sv = Sta.SV(); Sta.obj = sv.won ? 'The station is clear · E at the airlock to leave' : Sta.queen && Sta.queen.onVent ? 'She\'s on the vent · hit the switch (E) by the core door' : Sta.queen && Sta.queen.phase === 2 ? 'Survive while she crawls onto the reactor vent, then hit the switch (E)' : Sta.queen ? 'Shoot the queen\'s five glowing sacs' : !Sta.hasRifle && Sta.cp >= 1 ? 'Find a weapon in the armory (west of the lab)' : Sta.cp >= 3 ? 'Something huge is in the reactor core' : 'Find out what happened · head deeper into the station'; };
 
 /* ---------- every frame ---------- */
 Sta.frame = function (dt) {
   dt = Math.min(dt, 0.05); if (!Sta.paused) { App.time += dt; Sta.t = (Sta.t || 0) + dt;
     if (Sta.dead) Sta.dying(dt); else { Sta.move(dt); Sta.weapons(dt); Sta.triggers(); }
-    Sta.stepDoors(dt); Sta.flow(dt); for (const a of Sta.aliens) if (!a.dead) Sta.think(a, dt); Sta.hunterBrain(dt); if (Sta.queen) Sta.queenBrain(dt); Sta.fx(dt); Sta.lights(dt); Sta.sounds(dt); }
+    Sta.stepDoors(dt); Sta.flow(dt); for (const a of Sta.aliens) if (!a.dead) Sta.think(a, dt); if (Sta.lv === 'lab') Lab.brain(dt); else { Sta.hunterBrain(dt); if (Sta.queen) Sta.queenBrain(dt); } Sta.fx(dt); Sta.lights(dt); Sta.sounds(dt); }
   Sta.camera(dt); Sta.hud(); renderer.setRenderTarget(null); renderer.toneMappingExposure = 1.0; const ac = renderer.autoClear; renderer.autoClear = true; renderer.render(Sta.scene, camera);
   if (!Sta.dead) { renderer.autoClear = false; renderer.clearDepth(); Sta.vmCam.aspect = camera.aspect; Sta.vmCam.updateProjectionMatrix(); renderer.render(Sta.vm, Sta.vmCam); } renderer.autoClear = ac;
 };
@@ -237,7 +251,7 @@ Sta.shoot = function (dmg, spread, col) {
   camera.updateMatrixWorld(); const o = camera.position.clone(), d = new THREE.Vector3((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread, -1).normalize().applyQuaternion(camera.quaternion);
   let best = Sta.rayWall(o, d, 40), hit = null;
   const test = (c, r, what) => { const oc = _stV.subVectors(c, o), t = oc.dot(d); if (t < 0 || t > best) return; const d2 = oc.lengthSq() - t * t; if (d2 < r * r) { best = t; hit = what; } };
-  for (const a of Sta.aliens) { if (a.dead || a.drop) continue; if (a.kind === 'c') test(_stW.set(a.x, a.y + 0.35, a.z), 0.55, { a }); else if (a.kind === 'h') { for (const y of [0.9, 1.6, 2.3]) test(_stW.set(a.x, y, a.z), 0.5, { a }); } }
+  for (const a of Sta.aliens) { if (a.dead || a.drop) continue; if (a.kind === 'c') test(_stW.set(a.x, a.y + 0.35, a.z), 0.55, { a }); else if (a.kind === 'h') { for (const y of [0.9, 1.6, 2.3]) test(_stW.set(a.x, y, a.z), 0.5, { a }); } else if (Lab.KIND[a.kind]) for (const [y, r] of Lab.KIND[a.kind].hit) test(_stW.set(a.x, a.y + y, a.z), r, { a }); }
   const Q = Sta.queen; if (Q && !Q.dead) { Q.m.updateMatrixWorld(true); for (const [y, r] of [[1.4, 1.4], [2.6, 1.1]]) test(_stW.set(Q.x, y, Q.z), r, { q: Q }); const wall = Sta.rayWall(o, d, 40), b0 = best, h0 = hit; best = wall;
     for (const s of Q.sacs) if (s.hp > 0) test(s.m.getWorldPosition(new THREE.Vector3()), 0.62, { q: Q, s }); if (!(hit && hit.s)) { best = b0; hit = h0; } }
   const end = o.clone().addScaledVector(d, best); Sta.tracer(o.clone().addScaledVector(d, 0.6).add(_stW.set(0, -0.15, 0)), end, col);
@@ -252,6 +266,7 @@ Sta.sparks = function (at, n) { for (let k = 0; k < n; k++) { const s = new THRE
 
 /* ---------- hurting and beating aliens: goo ---------- */
 Sta.hurtAlien = function (a, dmg, at, dir) {
+  if (a.kind === 'p') { Lab.hurtPale(a, dmg, at, dir); return; }
   a.hp -= dmg; a.state = a.kind === 'h' && a.state === 'retreat' ? 'retreat' : 'chase'; a.flinch = 0.15; Sta.splash(at, a.kind === 'c' ? 3 : 4, 0.4);
   if (a.kind === 'c') { a.x += dir.x * 0.25; a.z += dir.z * 0.25; }
   if (a.kind === 'h') { a.taken = (a.taken || 0) + dmg; if (a.taken > 220 && a.state !== 'retreat') { a.state = 'retreat'; a.taken = 0; Sta.say('It\'s backing off into the vents...'); if (Snd.ok) Sta.screech(0.7); } if (a.hp <= 0) a.hp = 1; return; }
@@ -302,16 +317,18 @@ Sta.think = function (a, dt) {
   if (a.kind === 'q') return;
   /* dropping out of a ceiling vent */
   if (a.drop) { a.vy -= 14 * dt; a.y += a.vy * dt; if (a.y <= 0) { a.y = 0; a.drop = false; if (a.kind === 'h') { a.wait = 1.4; if (Snd.ok) Sta.roar(0.7); } else a.state = 'chase'; if (Snd.ok) Sta.screech(0.6); Sta.shake = Math.max(Sta.shake, 0.6); } Sta.pose(a, dt, 0); return; }
-  if (a.kind === 'c') {
+  if (a.kind === 'p') return;
+  if (a.ceil) { Lab.ceilThink(a, dt, d); return; }
+  if (a.kind === 'c' || Lab.KIND[a.kind]) { const KD = Lab.KIND[a.kind] || { sp: 4.8, dmg: 12, reach: 1.9 };
     if (a.state === 'idle') { if ((d < 10 && Sta.los(a.x, a.z, Sta.p.x, Sta.p.z)) || d < 4 || (Sta.noise > 0.5 && d < 16)) { a.state = 'chase'; if (Snd.ok) Sta.screech(0.35); } Sta.pose(a, dt, 0); return; }
-    let sp = 0; if (d > 1.6 && !a.flinch) { const s = Sta.toward(a.x, a.z); if (s) { const l = Math.hypot(s[0], s[1]) || 1; sp = 4.8 + Math.sin(a.t * 3 + a.ph) * 0.8; const jx = Math.sin(a.t * 7 + a.ph) * 0.35; const mx = s[0] / l, mz = s[1] / l; const o = { x: a.x, z: a.z }; Sta.slide(o, (mx + mz * jx) * sp * dt, (mz - mx * jx) * sp * dt, a.r * 0.6, 'c'); a.x = o.x; a.z = o.z; a.yaw = Math.atan2(mx, mz); } }
+    let sp = 0; if (d > KD.reach - 0.3 && !a.flinch && !(KD.twitch && Math.sin(a.t * 2.3 + a.ph) > 0.55)) { const s = Sta.toward(a.x, a.z); if (s) { const l = Math.hypot(s[0], s[1]) || 1; sp = KD.sp + Math.sin(a.t * 3 + a.ph) * 0.8; const jx = Math.sin(a.t * 7 + a.ph) * 0.35; const mx = s[0] / l, mz = s[1] / l; const o = { x: a.x, z: a.z }; Sta.slide(o, (mx + mz * jx) * sp * dt, (mz - mx * jx) * sp * dt, a.r * 0.6, 'c'); a.x = o.x; a.z = o.z; a.yaw = Math.atan2(mx, mz); } }
     else a.yaw = Math.atan2(dx, dz);
-    if (d < 1.9 && !a.cool && !Sta.dead) { a.cool = 1.1; a.lunge = 0.25; Sta.hurt(12, 'crawler', a); }
+    if (d < KD.reach && !a.cool && !Sta.dead) { a.cool = 1.1; a.lunge = 0.25; Sta.hurt(KD.dmg, 'crawler', a); }
     a.lunge = Math.max(0, (a.lunge || 0) - dt); Sta.pose(a, dt, sp); return;
   }
 };
 Sta.pose = function (a, dt, sp) {
-  const m = a.m, U = m.userData; m.position.set(a.x, a.y, a.z); m.rotation.y = a.yaw;
+  const m = a.m, U = m.userData; m.position.set(a.x, a.y, a.z); m.rotation.y = a.yaw; if (Lab.KIND[a.kind]) { Lab.pose(a, dt, sp); return; }
   if (a.kind === 'c') { a.ph += dt * (sp * 3 + 1); U.B.position.y = 0.32 + Math.sin(a.ph * 2) * 0.02 + (a.lunge || 0) * 1.2; U.B.rotation.x = -(a.lunge || 0) * 1.2; for (const L of U.legs) { const w = a.ph + L.i * 2 + (L.sd > 0 ? Math.PI : 0); L.L.rotation.y = Math.sin(w) * 0.35 * Math.min(1, sp / 3 + 0.2); L.L.rotation.z = Math.max(0, Math.sin(w)) * 0.2 * L.sd; } }
   if (a.kind === 'h') { a.ph += dt * sp * 1.6; for (const L of U.legs) { const w = a.ph + (L.sd > 0 ? Math.PI : 0); L.hip.rotation.x = Math.sin(w) * 0.5 * Math.min(1, sp / 3); L.kn.rotation.x = Math.max(0, -Math.cos(w)) * 0.6 * Math.min(1, sp / 3); }
     const ch = a.state === 'chase' ? 1 : 0; for (const A of U.arms) A.sh.rotation.x = -0.6 * ch + Math.sin(a.ph + (A.sd > 0 ? 0 : Math.PI)) * 0.3 * Math.min(1, sp / 3) - (a.swipe || 0) * 1.6; U.T.rotation.x = 0.15 + ch * 0.25;
@@ -402,7 +419,7 @@ Sta.use = function () {
   if (Sta.dead) return; const sv = Sta.SV();
   /* the airlock: leave */
   const [pi, pj] = Sta.cell(Sta.p.x, Sta.p.z); if (Sta.room[pj * Sta.W + pi] === 0) { Sta.exit(); return; }
-  if (Math.hypot(Sta.p.x - (Sta.cx(Sta.CONSOLE.i) + 1.2), Sta.p.z - Sta.cz(Sta.CONSOLE.j)) < 2.4) { Sta.pullSwitch(); return; }
+  if (Sta.lv === 'lab') { if (Lab.use()) return; } else if (Math.hypot(Sta.p.x - (Sta.cx(Sta.CONSOLE.i) + 1.2), Sta.p.z - Sta.cz(Sta.CONSOLE.j)) < 2.4) { Sta.pullSwitch(); return; }
   const d = Sta.doorNear(Sta.p.x, Sta.p.z, 3.8); if (d) { if (d.forced) { Sta.say('This door is wrecked. It won\'t lock.'); return; } if (d.lock > 900) { Sta.say('Sealed tight.'); return; }
     d.lock = d.lock > 0 ? 0 : 1; if (d.lock && Math.hypot(Sta.p.x - Sta.cx(d.i), Sta.p.z - Sta.cz(d.j)) < 1.4) { d.lock = 0; Sta.say('Step clear of the door to lock it.'); return; }
     Sta.say(d.lock ? 'Door locked. It will hold the hunter for a while.' : 'Door unlocked.'); if (Snd.ok) Snd.clank(); Sta.locks = (Sta.locks || 0) + 1; return; }
@@ -414,7 +431,8 @@ Sta.event = function (k) { if (Sta.events.has(k)) return false; Sta.events.add(k
 Sta.triggers = function () {
   const [i, j] = Sta.cell(Sta.p.x, Sta.p.z), sv = Sta.SV(); if (sv.won) return; const at = (a, b, r) => Math.hypot(i - a, j - b) <= (r || 0);
   /* checkpoints */
-  for (let k = 1; k < Sta.CPS.length; k++) { const P = Sta.CPS[k]; if (k > Sta.cp && at(P.i, P.j, 0)) { Sta.cp = k; sv.cp = k; writeSave(); UI.toast('Checkpoint', 'info'); Sta.objective(); } }
+  for (let k = 1; k < Sta.CPS.length; k++) { if (Sta.CPS[k].esc) continue; const P = Sta.CPS[k]; if (k > Sta.cp && at(P.i, P.j, 0)) { Sta.cp = k; sv.cp = k; writeSave(); UI.toast('Checkpoint', 'info'); Sta.objective(); } }
+  if (Sta.lv === 'lab') { Lab.triggers(i, j, at); return; }
   if (at(8, 2) && Sta.event('hallA')) { Sta.blackout = 2.5; Sta.spawn('c', Sta.cx(12), Sta.cz(2), { state: 'chase' }); if (Snd.ok) Sta.scratch(); Sta.say('The lights... something is in the hall.'); }
   if (at(14, 2) && Sta.event('crew')) { Sta.spawn('c', Sta.cx(15) + 0.5, Sta.cz(2), { drop: true }); Sta.shake = 0.8; }
   if (at(15, 11) && Sta.event('lab')) { Sta.blackout = 3.2; Sta.ghost = { x: Sta.cx(19), z: Sta.cz(12), t: 1.6 }; if (Snd.ok) { Sta.breath(1); Sta.thud(0.8); } Sta.say('Was that... something tall, by the far door?'); }
@@ -429,15 +447,16 @@ Sta.triggers = function () {
 /* ---------- light: the lamps flicker (some badly), blackouts, the red emergency lights; a few real lights follow you ---------- */
 Sta.lights = function (dt) {
   Sta.blackout = Math.max(0, Sta.blackout - dt); const t = Sta.t, col = Sta.lampMesh.instanceColor, near = [];
-  Sta.lamps.forEach((L, k) => { let on = 1; if (L.bad) { const f = Math.sin(t * 23 + L.ph) * Math.sin(t * 7.3 + L.ph * 2); on = f > -0.3 ? 1 : 0.05; } if (Sta.blackout > 0 && !L.red) on = 0; if (Sta.ventFx > 0) on *= Math.random() < 0.5 ? 0 : 1;
-    if (L.red) { const p = 0.5 + 0.5 * Math.sin(t * 4 + L.ph); col.setXYZ(k, p, 0.05, 0.03); L.on = p; } else { col.setXYZ(k, on, on * 0.97, on * 0.92); L.on = on; }
+  Sta.lamps.forEach((L, k) => { let on = 1; if (L.bad) { const f = Math.sin(t * 23 + L.ph) * Math.sin(t * 7.3 + L.ph * 2); on = f > -0.3 ? 1 : 0.05; } if (Sta.blackout > 0 && !L.red) on = 0; if (Sta.ventFx > 0) on *= Math.random() < 0.5 ? 0 : 1; const red = L.red || (Sta.lv === 'lab' && Lab.lock);
+    if (red) { const p = 0.5 + 0.5 * Math.sin(t * 4 + L.ph); col.setXYZ(k, p, 0.05, 0.03); L.on = p; } else { col.setXYZ(k, on, on * 0.97, on * 0.92); L.on = on; }
     const d = Math.abs(L.x - Sta.p.x) + Math.abs(L.z - Sta.p.z); if (d < 26 && L.on > 0.1) near.push([d, L]); });
   col.needsUpdate = true; near.sort((a, b) => a[0] - b[0]);
-  Sta.pool.forEach((P, k) => { const q = near[k]; if (!q) { P.intensity = 0; return; } const L = q[1]; P.position.set(L.x, Sta.WALLH - 0.3, L.z); P.color.setRGB(L.red ? 1 : 0.82, L.red ? 0.1 : 0.9, L.red ? 0.06 : 1); P.intensity = (L.red ? 1.1 : 0.85) * L.on; });
+  Sta.pool.forEach((P, k) => { const q = near[k]; if (!q) { P.intensity = 0; return; } const L = q[1]; P.position.set(L.x, Sta.WALLH - 0.3, L.z); const red = L.red || (Sta.lv === 'lab' && Lab.lock); P.color.setRGB(red ? 1 : 0.82, red ? 0.1 : 0.9, red ? 0.06 : 1); P.intensity = (red ? 1.1 : 0.85) * L.on; });
   Sta.amb.intensity = Sta.blackout > 0 ? 0.03 : 0.12;
   /* the hunter's shape glimpsed in the lab blackout */
   if (Sta.ghost) { Sta.ghost.t -= dt; if (!Sta.ghostM) { Sta.ghostM = Sta.mkHunter(); Sta.scene.add(Sta.ghostM); } Sta.ghostM.visible = Sta.ghost.t > 0; Sta.ghostM.position.set(Sta.ghost.x, 0, Sta.ghost.z); Sta.ghostM.rotation.y = Math.atan2(Sta.p.x - Sta.ghost.x, Sta.p.z - Sta.ghost.z); if (Sta.ghost.t <= 0) Sta.ghost = null; }
   /* the reactor vent */
+  if (!Sta.ventG) return;
   Sta.ventT = Math.max(0, Sta.ventT - dt); Sta.ventFx = Math.max(0, Sta.ventFx - dt); const open = Sta.ventFx > 0 ? 1 : 0; Sta.ventHole.visible = Sta.ventFx > 0.05; for (const b of Sta.ventBlades) b.rotation.z += ((open ? 1.4 : 0) - b.rotation.z) * Math.min(1, dt * 8);
   Sta.ventRing.material.color.setHex(Sta.ventArmed ? (Math.sin(t * 6) > 0 ? 0xff3020 : 0xffb020) : 0x554020); Sta.btn.material.color.setHex(Sta.ventArmed && Sta.ventT <= 0 ? (Math.sin(t * 8) > 0 ? 0x40ff70 : 0x105020) : 0xff3020);
   if (Sta.ventFx > 0) { const vx = Sta.cx(Sta.VENT.i), vz = Sta.cz(Sta.VENT.j), dx = vx - Sta.p.x, dz = vz - Sta.p.z, d = Math.hypot(dx, dz); if (d < 10 && d > 0.1 && !Sta.dead) { Sta.p.x += dx / d * 3 * dt; Sta.p.z += dz / d * 3 * dt; } }
@@ -478,9 +497,9 @@ Sta.hud = function () {
   if (!Sta.el) return; const q = (s) => Sta.el.querySelector(s); Sta.msgT = Math.max(0, (Sta.msgT || 0) - 1 / 60);
   q('.bar i').style.width = Math.max(0, Sta.hp) + '%'; q('.bar i').style.background = Sta.hp < 35 ? '#ff5a4a' : '#7dff9a';
   q('.am').innerHTML = Sta.wep === 'rifle' ? 'PULSE RIFLE<br><b>' + Sta.mag + '</b> / ' + Sta.res + (Sta.reload > 0 ? '<br>RELOADING' : '') : 'ARM BLASTER<br><b>' + Math.floor(Sta.charge) + '</b> / 6';
-  q('.ob').textContent = Sta.obj || ''; const ms = q('.ms'); ms.textContent = Sta.msg || ''; ms.style.opacity = Sta.msgT > 0 ? 1 : 0;
+  q('.ob').textContent = (Sta.obj || '') + (Sta.lv === 'lab' && Lab.lock ? ' · ' + Math.max(0, Math.ceil(Lab.lock.t)) + ' s' : ''); const ms = q('.ms'); ms.textContent = Sta.msg || ''; ms.style.opacity = Sta.msgT > 0 ? 1 : 0;
   Sta.hurtA = Math.max(0, Sta.hurtA - 1 / 40); q('.rd').style.opacity = (Sta.dead ? 0.9 : Math.max(Sta.hurtA, Sta.hp < 30 ? 0.35 + 0.15 * Math.sin(Sta.t * 5) : 0)).toFixed(2);
   const D = Sta.dead, bk = q('.bk'); bk.style.opacity = D ? clamp((D.t - 1.6) / 1.2, 0, 1).toFixed(2) : 0; bk.textContent = D && D.t > 2.2 ? 'Dragged into the dark...' : '';
-  let pr = ''; if (!D && !Sta.paused) { const [pi, pj] = Sta.cell(Sta.p.x, Sta.p.z); if (Sta.room[pj * Sta.W + pi] === 0) pr = 'E · leave the station'; else if (Math.hypot(Sta.p.x - (Sta.cx(Sta.CONSOLE.i) + 1.2), Sta.p.z - Sta.cz(Sta.CONSOLE.j)) < 2.4) pr = 'E · reactor vent switch'; else { const d = Sta.doorNear(Sta.p.x, Sta.p.z, 3.8); if (d && !d.forced && d.lock < 900) pr = d.lock > 0 ? 'E · unlock door' : 'E · lock door'; } }
+  let pr = ''; if (!D && !Sta.paused) { const [pi, pj] = Sta.cell(Sta.p.x, Sta.p.z); if (Sta.room[pj * Sta.W + pi] === 0) pr = Sta.lv === 'lab' ? 'E · climb back up to the park' : 'E · leave the station'; else if (Sta.lv === 'lab' && Lab.prompt()) pr = Lab.prompt(); else if (Sta.lv !== 'lab' && Math.hypot(Sta.p.x - (Sta.cx(Sta.CONSOLE.i) + 1.2), Sta.p.z - Sta.cz(Sta.CONSOLE.j)) < 2.4) pr = 'E · reactor vent switch'; else { const d = Sta.doorNear(Sta.p.x, Sta.p.z, 3.8); if (d && !d.forced && d.lock < 900) pr = d.lock > 0 ? 'E · unlock door' : 'E · lock door'; } }
   q('.pr').textContent = pr;
 };
