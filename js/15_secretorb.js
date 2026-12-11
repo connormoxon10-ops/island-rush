@@ -60,7 +60,7 @@ Orbit.build = function () {
   /* the engine flames and the re-entry glow ride on the ship (they come back to the island with it) */
   Orbit.flameMat = new THREE.SpriteMaterial({ map: Orbit.glowTex(120, 200, 255), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 };
-Orbit.std = (c, rough, metal, em) => new THREE.MeshStandardMaterial({ color: lc(c), roughness: rough, metalness: metal, emissive: em ? lc(em) : undefined });
+Orbit.std = (c, rough, metal, em) => { const o = { color: lc(c), roughness: rough, metalness: metal }; if (em) o.emissive = lc(em); return new THREE.MeshStandardMaterial(o); };
 Orbit.buildStation = function () {
   const G = Orbit.station = new THREE.Group(), add = (geo, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); G.add(o); return o; };
   const white = Orbit.std(0xe8eaf0, 0.45, 0.2), grey = Orbit.std(0x8a909c, 0.5, 0.6), dark = Orbit.std(0x30343c, 0.6, 0.5), gold = Orbit.std(0xd8a640, 0.3, 0.9), panel = new THREE.MeshStandardMaterial({ map: Orbit.panelTex(), roughness: 0.3, metalness: 0.5, emissive: lc(0x0a1430), side: THREE.DoubleSide });
@@ -226,7 +226,7 @@ Orbit.dock = function () {
   Orbit.docked = true; Orbit.v.set(0, 0, 0); Orbit.station.updateMatrixWorld(true); Orbit.p.copy(_obV.set(0, 0, 53).applyMatrix4(Orbit.station.matrixWorld));
   Orbit.yaw = Orbit.station.rotation.y + Math.PI; Orbit.pitch = 0; Orbit.roll = 0; const S = Orbit.S(); S.docks++; if (AF.mat) { AF.sh = AFC.SH; AF.shOn = true; }
   let pay = 0; if (!Orbit.dockedPaid) { pay = S.docks === 1 ? 5000 : 750; Orbit.dockedPaid = true; save.money += pay; }
-  UI.toast(pay ? '🛰 DOCKED · ' + (S.docks === 1 ? 'first visit to the station · ' : 'supply run · ') + '+$' + pay.toLocaleString() + ' · force field recharged · W to undock' : '🛰 DOCKED · force field recharged · W to undock', 'good');
+  UI.toast(pay ? '🛰 DOCKED · ' + (S.docks === 1 ? 'first visit to the station · ' : 'supply run · ') + '+$' + pay.toLocaleString() + ' · force field recharged · E boards the station · W undocks' : '🛰 DOCKED · force field recharged · E boards the station · W undocks', 'good');
   if (Snd.ok) { AF.clank(1.2, 0.9); AF.servo(500, 300, 0.4); } writeSave();
 };
 Orbit.undock = function () { Orbit.docked = false; const cp = Math.cos(Orbit.pitch); Orbit.v.set(Math.sin(Orbit.yaw) * cp, 0, Math.cos(Orbit.yaw) * cp).multiplyScalar(-14); Orbit.yaw += Math.PI; Orbit.p.addScaledVector(Orbit.v, 0.5); Orbit.v.multiplyScalar(-1); UI.toast('Undocked', 'info'); };
@@ -255,6 +255,7 @@ Orbit.breakJunk = function (J) {
 };
 /* ---------- keys and the HUD ---------- */
 Orbit.key = function (code) {
+  if (code === 'KeyE' && Orbit.docked) { Sta.enter(); return; }
   if (code === 'KeyB' || code === 'KeyF') { Orbit.fire(); return; }
   if (code === 'Escape' || code === 'KeyP') { Orbit.paused = !Orbit.paused; UI.toast(Orbit.paused ? 'Paused · Esc to carry on' : 'Carrying on', 'info'); return; }
   if (/^(?:Digit|Numpad)[0-9]$/.test(code) || /^Key[HNJX]$/.test(code)) { UI.toast('No changing shape in space · dive at the planet to go home', 'info'); return; }
@@ -269,7 +270,7 @@ Orbit.ui = function (on) {
 };
 Orbit.hud = function () {
   if (!Orbit.el) return; const sp = Orbit.v.length(), alt = Math.max(0, Orbit.alt || Orbit.H0);
-  const hint = Orbit.docked ? 'Docked at the station · W to undock' : Orbit.burn > 0 ? 'Re-entry · keep diving' : Orbit.portD < 300 ? 'Line up on the green lights · come in under 14 m/s' : 'W thrust · A/D turn · Space/Z nose up/down · B fire · dive at the planet to go home';
+  const hint = Orbit.docked ? 'Docked at the station · E to board it · W to undock' : Orbit.burn > 0 ? 'Re-entry · keep diving' : Orbit.portD < 300 ? 'Line up on the green lights · come in under 14 m/s' : 'W thrust · A/D turn · Space/Z nose up/down · B fire · dive at the planet to go home';
   Orbit.el.innerHTML = 'ORBIT · ' + Math.round(alt).toLocaleString() + ' m · ' + Math.round(sp * 3.6) + ' km/h' + (AF.shOn ? ' · FIELD ' + Math.round(AF.sh / AFC.SH * 100) + '%' : '') + '<small>' + hint + '</small>';
   /* the marker on the docking port */
   const p = Orbit.portAt(_obW); const d = p.distanceTo(Orbit.p); p.project(camera); const on = p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1 && !Orbit.docked;
