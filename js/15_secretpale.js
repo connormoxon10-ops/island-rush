@@ -2,12 +2,15 @@
    on the ground: every few minutes something tall and starved is waiting ahead. Long fingers curl round a tree trunk or the corner of a building
    one at a time and tap, then a gaunt head slides out on a neck much too long, on its side, twitching, and its jaw unhinges. Look straight at it
    (or get close) and it snaps back out of sight, then peeks once more from the other side, low and upside down. Sometimes it stands half behind
-   a tree far off across a field, turning its head upside down. Very rarely, when you've stopped, it is suddenly right in front of you: a flash
+   a tree far off across a field, turning its head upside down. Mostly, though, it comes for the car: it drops onto your roof from a tree you
+   pass under, stands in the road ahead in your headlights (and sways aside at the last moment, or leaps on), or gallops after you on all fours,
+   keeps up at any speed, runs beside your window looking in, then leaps onto the roof; it clings there, staring at you, then springs off into
+   the dark. Very rarely, when you've stopped, it is suddenly right in front of you: a flash
    and a screech, then nothing. It never touches you. (Inspired by SCP-096. No gore: it is only ever a pale shape that hides.) ===== */
 const Pale = (function () {
   const V = (x, y, z) => new THREE.Vector3(x, y, z), sm = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   const K = 1.45;   /* it is much taller than a person */
-  const P = { on: false, mode: null, lt: 0, rt: null, seen: 0, cool: 100 + Math.random() * 80, site: null, built: false, sightings: 0, retry: 0, force: null };
+  const P = { on: false, mode: null, lt: 0, rt: null, seen: 0, gph: 0, R: null, cool: 40 + Math.random() * 40, site: null, built: false, sightings: 0, retry: 0, force: null };
 
   /* ---------- skin: pale, mottled, faint veins ---------- */
   function skinTex(bump) {
@@ -94,9 +97,14 @@ const Pale = (function () {
     fingers = [0, 1, 2, 3, 4].map(() => new Tube(m.skin, 22, 10)); arm = new Tube(m.skin, 28, 12); neck = new Tube(m.skin, 26, 12);
     body = { torso: new Tube(m.skin, 30, 18), arms: [new Tube(m.skin, 34, 12), new Tube(m.skin, 34, 12)], legs: [new Tube(m.skin, 34, 12), new Tube(m.skin, 34, 12)], hands: [0, 1].map(() => [0, 1, 2, 3, 4].map(() => new Tube(m.skin, 18, 9))) };
     allBody = [body.torso, ...body.arms, ...body.legs, ...body.hands[0], ...body.hands[1]]; [...fingers, arm, neck, ...allBody].forEach((t) => scene.add(t.m));
+    /* drawn after the Anomaly's force field (renderOrder 10, see 15_secretfly.js), so the glowing shell never hides it when it's on the car */
+    P.meshes = []; head.g.traverse((o) => { if (o.isMesh) P.meshes.push(o); }); [...fingers, arm, neck, ...allBody].forEach((t) => P.meshes.push(t.m)); P.layer = null;
     BODY = new THREE.Group(); scene.add(BODY); P.lamp = new THREE.PointLight(0xc8d4ff, 0, 5, 2); scene.add(P.lamp);   /* a cold light on its face for the jump scare */
     flash = document.createElement('div'); flash.id = 'paleFlash'; flash.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:40'; document.body.appendChild(flash);
   }
+  /* outside, it's drawn after the Anomaly's force field so the glowing shell never hides it; from the driver's seat it's drawn as solid, so the
+     windscreen never does */
+  function layer(fp) { if (P.layer === fp) return; P.layer = fp; for (const o of P.meshes) { o.renderOrder = fp ? 0 : 11; if (o.material !== M.spit) o.material.transparent = !fp; } }
   function hideAll() { if (!P.built) return; P.lamp.intensity = 0; head.g.visible = false; [...fingers, arm, neck, ...allBody].forEach((t) => t.m.visible = false); }
 
   /* ---------- the edge of its cover: a point s along the surface (s<0 hidden behind, s>0 round into view), y above the ground, o off the surface.
@@ -168,8 +176,125 @@ const Pale = (function () {
     allBody.forEach((t) => t.m.visible = true); head.g.visible = neck.m.visible = true;
   }
 
+  /* ========== the road scares: it drops onto the roof, stands in the road, chases the car ==========
+     Poses are lists of joints in the world (built below), blended from one to the next, then turned into the smooth limbs by rig(). */
+  const _g = { h: 0 }; function gy(x, z) { _g.h = car.y; try { groundAt(x, z, _g); } catch (e) { /* off the map */ } return isFinite(_g.h) ? _g.h : car.y; }
+  function rig(J) {
+    body.torso.set(J.spine, (t, a) => (0.1 - 0.052 * Math.exp(-(((t - 0.33) / 0.12) ** 2)) + 0.05 * Math.exp(-(((t - 0.8) / 0.11) ** 2))) * K * (1 + (t > 0.46 && t < 0.9 ? 0.17 * Math.max(0, Math.sin(t * 64)) ** 3 * Math.cos(a) ** 2 : 0) + (Math.sin(a) > 0.88 ? 0.2 * Math.max(0, Math.sin(t * 92)) ** 2 : 0) + (Math.sin(a) > 0.25 && Math.abs(Math.cos(a)) > 0.3 ? 0.16 * Math.exp(-(((t - 0.8) / 0.06) ** 2)) : 0)), { sz: 0.62, ref: J.side.clone().normalize() });
+    for (let k = 0; k < 2; k++) { const sh = J.sh[k], el = J.el[k], wr = J.wr[k]; body.arms[k].set([sh, sh.clone().lerp(el, 0.5), el, el.clone().lerp(wr, 0.5), wr], (t) => (0.033 - 0.015 * t) * K * knob(t, 0.02, 0.05, 0.65) * knob(t, 0.5, 0.035, 0.6) * knob(t, 0.98, 0.03, 0.55));
+      const dn = J.hd[k].clone().normalize(), side = J.side.clone().normalize().multiplyScalar(k ? 1 : -1), ax = new THREE.Vector3().crossVectors(dn, side).normalize();
+      body.hands[k].forEach((f, i) => { const b = wr.clone().addScaledVector(dn, 0.05 * K).addScaledVector(side, (i < 4 ? (i - 1.5) * 0.017 : 0.03) * K), c = J.curl + 0.12 * Math.sin(App.time * 1.3 + i + k) + (J.tap ? J.tap(i, k) : 0);
+        f.set(chain(b, dn.clone().addScaledVector(side, i < 4 ? (i - 1.5) * 0.1 : 0.5), ax.clone().multiplyScalar(k ? -1 : 1), (i === 4 ? [0.07, 0.06] : [0.1, 0.09, 0.08]).map((x) => x * K), [c * 0.5, c, c * 1.1]), (t) => (0.012 - 0.004 * t) * K * knob(t, 0.34, 0.05, 0.25) * knob(t, 0.67, 0.05, 0.2)); }); }
+    for (let k = 0; k < 2; k++) { const h = J.hip[k], kn = J.kn[k], an = J.an[k]; body.legs[k].set([h, h.clone().lerp(kn, 0.5), kn, kn.clone().lerp(an, 0.5), an, J.toe[k]], (t) => (0.046 - 0.026 * t) * K * knob(t, 0.42, 0.035, 0.55) * knob(t, 0.8, 0.03, 0.5)); }
+    head.g.position.copy(J.hp); head.g.lookAt(J.look); head.g.rotateZ(J.roll || 0); const j = jerk(App.time, J.jk == null ? 1 : J.jk); head.g.rotateX(j[0]); head.g.rotateY(j[1]); head.g.rotateZ(j[2]); head.open(J.jaw || 0); head.g.updateMatrixWorld();
+    neck.set([J.spine[4], J.nk[0], J.nk[1], head.g.localToWorld(V(0, -0.07, -0.15))], (t) => (0.04 - 0.01 * t) * K * knob(t, 0.9, 0.06, 0.2));
+    allBody.forEach((t) => t.m.visible = true); head.g.visible = neck.m.visible = true;
+  }
+  const JK = ['spine', 'sh', 'el', 'wr', 'hd', 'hip', 'kn', 'an', 'toe', 'nk'];
+  function blend(A, B, k) { if (k <= 0) return A; if (k >= 1) return B; const L = (a, b) => a.clone().lerp(b, k), o = { side: L(A.side, B.side), hp: L(A.hp, B.hp), look: B.look, roll: A.roll + (B.roll - A.roll) * k, jaw: A.jaw + (B.jaw - A.jaw) * k, curl: A.curl + (B.curl - A.curl) * k, jk: B.jk };
+    for (const key of JK) o[key] = A[key].map((a, i) => L(a, B[key][i])); return o; }
+  function shift(J, d) { const o = Object.assign({}, J); for (const key of JK) o[key] = J[key].map((p) => p.clone().add(d)); o.hp = J.hp.clone().add(d); return o; }
+  /* a frame on the ground: position, heading (the way it faces: local +z goes to (sin yaw, cos yaw), as the car), scale K */
+  function frm(px, py, pz, yaw) { const c = Math.cos(yaw), s = Math.sin(yaw); return (x, y, z) => V(px + (x * c + z * s) * K, py + y * K, pz + (-x * s + z * c) * K); }
+  const dirOf = (F, x, y, z) => F(x, y, z).sub(F(0, 0, 0));
+  /* standing tall, arms hanging past its knees */
+  function Jstand(px, pz, yaw, o) {
+    o = o || {}; const F = frm(px, gy(px, pz), pz, yaw), h = o.hunch == null ? 0.4 : o.hunch, sw = o.sway || 0;
+    const J = { side: dirOf(F, 1, 0, 0), spine: [F(0, 1.22, 0), F(0, 1.5, 0.02), F(0, 1.8, -0.03 + 0.05 * h), F(sw * 0.03, 2.04, 0.04 + 0.14 * h), F(sw * 0.05, 2.16, 0.1 + 0.22 * h)], sh: [], el: [], wr: [], hd: [], hip: [], kn: [], an: [], toe: [], curl: 0.4, jaw: o.jaw || 0, roll: o.roll || 0, look: o.look, jk: 1 };
+    for (const sd of [-1, 1]) { const k = sd < 0 ? 0 : 1, s2 = Math.sin(App.time * 0.9 + k) * 0.05; J.sh.push(F(sd * 0.25, 2.1, 0.06 + 0.2 * h)); J.el.push(F(sd * 0.33, 1.26, 0.1 + s2 + 0.15 * h)); J.wr.push(F(sd * 0.3, 0.42, 0.22 + s2 * 1.5 + 0.12 * h)); J.hd.push(J.wr[k].clone().sub(J.el[k]));
+      J.hip.push(F(sd * 0.11, 1.24, 0)); J.kn.push(F(sd * 0.13, 0.68, 0.1)); J.an.push(F(sd * 0.1, 0.08, -0.04)); J.toe.push(F(sd * 0.11, 0.03, 0.16)); }
+    J.nk = [F(0, 2.36, 0.1 + 0.3 * h), F(0, 2.52, 0.22 + 0.36 * h)]; J.hp = F(0, 2.66, 0.3 + 0.38 * h); return J;
+  }
+  /* running upright on those long legs, hunched, arms swinging, head turned to look down at you (beside the car in first person, where the
+     Anomaly's long bonnet would hide anything on all fours) */
+  function Jrun(px, pz, yaw, ph, o) {
+    o = o || {}; const bob = 0.05 * Math.abs(Math.sin(ph)), F = frm(px, gy(px, pz) + bob * K, pz, yaw), h = 0.75;
+    const J = { side: dirOf(F, 1, 0, 0), spine: [F(0, 1.22, 0), F(0, 1.5, 0.05), F(0, 1.8, 0.04 + 0.05 * h), F(0, 2.04, 0.1 + 0.14 * h), F(0, 2.16, 0.18 + 0.22 * h)], sh: [], el: [], wr: [], hd: [], hip: [], kn: [], an: [], toe: [], curl: 0.5, jaw: o.jaw || 0, roll: 0.25, look: o.look, jk: 1 };
+    for (const sd of [-1, 1]) { const k = sd < 0 ? 0 : 1, p = ph + k * Math.PI, c = Math.cos(p), sn = Math.max(0, Math.sin(p));
+      J.sh.push(F(sd * 0.25, 2.1, 0.12 + 0.2 * h)); J.el.push(F(sd * 0.36, 1.35, 0.15 - 0.35 * c)); J.wr.push(F(sd * 0.32, 0.65, 0.35 - 0.6 * c)); J.hd.push(J.wr[k].clone().sub(J.el[k]));
+      J.hip.push(F(sd * 0.11, 1.24, 0)); J.kn.push(F(sd * 0.13, 0.72 + 0.12 * sn, 0.2 + 0.35 * c)); J.an.push(F(sd * 0.1, 0.08 + 0.3 * sn, -0.1 + 0.6 * c)); J.toe.push(F(sd * 0.11, 0.03 + 0.3 * sn, 0.1 + 0.6 * c)); }
+    J.nk = [F(0, 2.4, 0.2 + 0.3 * h), F(0, 2.58, 0.34 + 0.36 * h)]; J.hp = F(0, 2.72, 0.44 + 0.38 * h); return J;
+  }
+  /* on all fours, galloping, elbows and knees jutting up and out like a spider's (ext: limbs flung out for a leap) */
+  function Jgallop(px, py, pz, yaw, ph, o) {
+    o = o || {}; const F = frm(px, py, pz, yaw), b = 0.06 * Math.sin(2 * ph), pel = F(0, 1.0 + b, -0.75), che = F(0, 1.15 + b, 0.55);
+    const J = { side: dirOf(F, 1, 0, 0), spine: [0, 0.25, 0.5, 0.75, 1].map((u) => pel.clone().lerp(che, u).add(V(0, 0.12 * K * Math.sin(Math.PI * u), 0))), sh: [], el: [], wr: [], hd: [], hip: [], kn: [], an: [], toe: [], curl: 0.55, jaw: o.jaw == null ? 0.2 : o.jaw, roll: o.roll || 0, look: o.look, jk: o.jk == null ? 1 : o.jk };
+    for (const sd of [-1, 1]) { const k = sd < 0 ? 0 : 1, p1 = ph + (k ? 0.35 : 0), p2 = p1 + Math.PI;
+      const sh = F(sd * 0.24, 1.17 + b, 0.55), wr = o.ext ? F(sd * 0.35, 0.6, 1.8) : F(sd * 0.32, 0.05 + 0.32 * Math.max(0, Math.sin(p1)), 1.1 + 0.65 * Math.cos(p1)); J.sh.push(sh); J.wr.push(wr); J.el.push(sh.clone().lerp(wr, 0.5).add(dirOf(F, sd * 0.38, 0.38, -0.15))); J.hd.push(dirOf(F, 0, -0.5, 1));
+      const hp = F(sd * 0.14, 1.0 + b, -0.75), an = o.ext ? F(sd * 0.3, 0.5, -1.9) : F(sd * 0.3, 0.05 + 0.3 * Math.max(0, Math.sin(p2)), -0.55 + 0.6 * Math.cos(p2)); J.hip.push(hp); J.an.push(an); J.kn.push(hp.clone().lerp(an, 0.5).add(dirOf(F, sd * 0.32, 0.48, 0.12))); J.toe.push(an.clone().add(dirOf(F, 0, -0.03, 0.18))); }
+    J.nk = [F(0, 1.32 + b, 0.8), F(0, 1.45 + b, 1.05)]; J.hp = F(0, 1.55 + b, 1.28); return J;
+  }
+  /* clinging to the roof: sprawled flat, elbows and knees up, fingers over the windscreen. Laid out on a car 4.4 m long with its roof at 1.52 m
+     and the front towards -z (as drawn in the preview), then fitted to the car you're in. In first person its head hangs down over the
+     windscreen, upside down, looking in; otherwise it's lifted and turned right round to stare at the camera behind. */
+  function Jcling(o) {
+    o = o || {}; const b = car.body, top = (CUR.top || 1.46), sl = (CUR.hl || 2.2) / 2.2, sw = ((CUR.body && CUR.body.W) || 1.9) / 1.9, br = 0.015 * Math.sin(App.time * 2.2);
+    const L = (x, y, z) => b.localToWorld(V(-x * sw, y - 1.52 + top, -z * sl)), fp = Cam.view === 0;
+    const J = { side: b.localToWorld(V(-1, 0, 0)).sub(b.localToWorld(V(0, 0, 0))), spine: [L(0, 1.58, 0.75), L(0, 1.62 + br, 0.35), L(0, 1.66 + br, -0.05), L(0, 1.7 + br, -0.35), L(0, 1.72, -0.55)], sh: [L(-0.3, 1.73, -0.5), L(0.3, 1.73, -0.5)], el: [L(-1.0, 2.05, -0.7), L(1.0, 2.05, -0.7)],
+      wr: [L(-0.6, 1.46, -0.96), L(0.55, 1.46, -0.98)], hd: [0, 1].map(() => b.localToWorld(V(0, -0.55, 0.45)).sub(b.localToWorld(V(0, 0, 0)))), hip: [L(-0.16, 1.6, 0.75), L(0.16, 1.6, 0.75)], kn: [L(-1.0, 2.0, 1.05), L(1.0, 2.0, 1.05)], an: [L(-0.88, 1.05, 1.55), L(0.88, 1.05, 1.55)],
+      toe: [L(-0.8, 0.9, 1.7), L(0.8, 0.9, 1.7)], curl: 0.75, jaw: o.jaw || 0, look: camera.position.clone(), jk: 1.3, tap: (i, k) => { const p = ((App.time * 2.4 - i * 0.22 - k * 0.5) % 1.8); return p < 0.3 ? -Math.sin(p / 0.3 * Math.PI) * 0.5 : 0; } };
+    if (fp) {   /* placed from the camera itself, so it's always right there in front of you */
+      const C = camera.position, o0 = b.localToWorld(V(0, 0, 0)), f = b.localToWorld(V(0, 0, 1)).sub(o0), u = b.localToWorld(V(0, 1, 0)).sub(o0), r = b.localToWorld(V(-1, 0, 0)).sub(o0), at = (a, c, d) => C.clone().addScaledVector(f, a).addScaledVector(u, c).addScaledVector(r, d);
+      /* everything but its hands and head lies above the top of your view (the cockpit's ceiling is lower than the Anomaly's roof) */
+      J.spine = [at(-0.9, 1.3, 0), at(-0.5, 1.3 + br, 0), at(-0.1, 1.28 + br, 0), at(0.3, 1.24 + br, 0), at(0.6, 1.18, 0)]; J.sh = [at(0.5, 1.2, -0.35), at(0.5, 1.2, 0.35)];
+      J.hip = [at(-0.9, 1.3, -0.15), at(-0.9, 1.3, 0.15)]; J.kn = [at(-1.1, 1.7, -0.9), at(-1.1, 1.7, 0.9)]; J.an = [at(-0.5, 1.4, -1.2), at(-0.5, 1.4, 1.2)]; J.toe = [at(-0.35, 1.3, -1.2), at(-0.35, 1.3, 1.2)];
+      J.nk = [at(0.85, 0.95, 0.05), at(1.05, 0.55, 0.08)]; J.hp = at(1.05, 0.22, 0.1); J.roll = Math.PI; J.wr = [at(0.98, 0.42, -0.5), at(0.98, 0.42, 0.45)]; J.el = [at(1.35, 0.95, -1.0), at(1.35, 0.95, 0.95)]; }
+    else { J.nk = [L(0, 1.9, -0.62), L(0, 2.05, -0.55)]; J.hp = L(0, 2.12, -0.42); J.roll = 0.4; }
+    return J;
+  }
+  /* a leap along an arc */
+  const arcP = (a, b, u, hgt) => a.clone().lerp(b, u).add(V(0, hgt * 4 * u * (1 - u), 0));
+  const fwdOf = () => V(Math.sin(car.yaw), 0, Math.cos(car.yaw)), rightOf = () => V(-Math.cos(car.yaw), 0, Math.sin(car.yaw));
+  function land() { Cam.shake = Math.max(Cam.shake, 0.9); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.18, 0.18, 60, 500, Snd.sfx); }
+  /* after riding: spring off to the side into the dark, then gallop away while you drive on */
+  function leapOff(R, lt) {
+    const u = (lt - R.off) / 0.7; if (!R.offTo) { const side = R.side || 1; R.offTo = car.body.localToWorld(V(-side * 5.5, 0, -4)); R.offTo.y = gy(R.offTo.x, R.offTo.z); R.offYaw = car.yaw + Math.PI + side * 0.6; R.offFrom = Jcling(); }
+    if (u < 1) { const p = arcP(R.offFrom.hp.clone().setY(car.y + (CUR.top || 1.46)), R.offTo, u, 2.2); rig(blend(Jcling(), Jgallop(p.x, p.y, p.z, R.offYaw, P.gph, { ext: true, look: camera.position, jk: 0 }), sm(0, 0.4, u))); return true; }
+    const d = Math.hypot(R.offTo.x - car.x, R.offTo.z - car.z); if (d > 45 || u > 4) return false; rig(Jgallop(R.offTo.x, R.offTo.y, R.offTo.z, R.offYaw, P.gph, { look: camera.position })); return true;
+  }
+  function roadTick(dt, lt) {
+    const R = P.R, v = Math.abs(car.speed), look = camera.position; P.gph += dt * Math.min(17, 7 + v * 0.25);
+    if (P.mode === 'roof') {   /* it drops from a tree you pass under (or out of the dark above) */
+      if (R.ph === 'wait') { const T = R.tree; let go = lt > 6; if (T) { const f = fwdOf(), along = (T.x - car.x) * f.x + (T.z - car.z) * f.z; go = go || along < 2; } else go = lt > 0.3; if (go) { R.ph = 'drop'; R.t0 = lt; R.from = T ? V(T.x, T.y + (T.can ? T.can[2] - T.y + 0.5 : 5), T.z) : null; } return true; }
+      if (R.ph === 'drop') { const u = (lt - R.t0) / 0.55, C = Jcling(); if (u >= 1) { R.ph = 'ride'; R.t0 = lt; land(); rig(C); return true; }
+        const top = car.body.localToWorld(V(0, (CUR.top || 1.46), 0)), from = R.from || top.clone().add(V(0, 7, 0)), p = arcP(from, top, u, R.from ? 1.5 : 0), J = Jgallop(p.x, p.y - 1.1 * K, p.z, car.yaw + Math.PI, 0, { ext: true, look });
+        rig(blend(J, C, sm(0.35, 1, u))); return true; }
+    }
+    if (P.mode === 'road') {   /* in the middle of the road, in your headlights */
+      const f = fwdOf(), along = (R.x - car.x) * f.x + (R.z - car.z) * f.z, ttr = along / Math.max(v, 1);
+      if (R.ph === 'stand') { const J = Jstand(R.x, R.z, Math.atan2(car.x - R.x, car.z - R.z), { look, sway: Math.sin(App.time * 0.6), roll: 0.3 * Math.sin(App.time * 0.5), jaw: 0.25 + 0.4 * sm(1.5, 3, lt) }); rig(J);
+        if (along < -4 || lt > 14) return false;
+        if (ttr < (R.leap ? 0.38 : 0.42) || along < (R.leap ? 5 : 6)) { R.ph = R.leap ? 'leap' : 'aside'; R.t0 = lt; R.from = J; R.side = Math.sign(((R.x - car.x) * rightOf().x + (R.z - car.z) * rightOf().z)) || 1; R.sx = R.x; R.sz = R.z; } return true; }   /* it steps away from your line */
+      if (R.ph === 'aside') { const u = sm(0, 0.3, lt - R.t0), r = rightOf(), x = R.sx + r.x * R.side * 3.2 * u, z = R.sz + r.z * R.side * 3.2 * u; rig(Jstand(x, z, Math.atan2(car.x - x, car.z - z), { look, hunch: 0.4 + 0.3 * u, roll: 0.3, jaw: 0.5 })); return lt - R.t0 < 4 && Math.hypot(x - car.x, z - car.z) < 60; }
+      if (R.ph === 'leap') { const u = (lt - R.t0) / 0.5, C = Jcling(); if (u >= 1) { R.ph = 'ride'; R.t0 = lt; land(); rig(C); return true; }
+        const lift = 2.4 * 4 * u * (1 - u) * 0.6; rig(shift(blend(R.from, C, sm(0.15, 1, u)), V(0, lift, 0))); return true; }
+    }
+    if (P.mode === 'chase') {   /* galloping on all fours behind you, then alongside your window, then onto the roof */
+      const side = R.side, rel = (x, z) => { const p = car.body.localToWorld(V(-side * x, 0, z)); p.y = gy(p.x, p.z); return p; };
+      if (R.ph === 'run') { const u = sm(0, 4.6, lt), p = rel(2.6 + 0.6 * u, -24 + 27 * u); rig(Jgallop(p.x, p.y, p.z, car.yaw, P.gph, { look, jaw: 0.3 })); if (lt > 4.6) { R.ph = 'beside'; R.t0 = lt; } return true; }
+      const bz = Cam.view === 0 ? 8.5 : 3, bx = Cam.view === 0 ? 3.4 : 3.2;   /* in first person a little further ahead, where you can see it through the windscreen */
+      if (R.ph === 'beside') { const p = rel(bx, bz + 0.3 * Math.sin(lt * 1.3)), jw = 0.4 + 0.4 * sm(1, 2.5, lt - R.t0); rig(Cam.view === 0 ? blend(Jgallop(p.x, p.y, p.z, car.yaw, P.gph, { look, jaw: jw }), Jrun(p.x, p.z, car.yaw, P.gph * 0.6, { look, jaw: jw }), sm(0, 0.5, lt - R.t0)) : Jgallop(p.x, p.y, p.z, car.yaw, P.gph, { look, jaw: jw })); if (lt - R.t0 > 3) { R.ph = roofy() ? 'leap' : 'drop back'; R.t0 = lt; R.from = p; } return true; }
+      if (R.ph === 'drop back') { const u = lt - R.t0, p = rel(bx + u, bz - u * u * 9); if (u > 2) return false; rig(Jgallop(p.x, p.y, p.z, car.yaw, P.gph, { look, jaw: 0.6 })); return true; }
+      if (R.ph === 'leap') { const u = (lt - R.t0) / 0.5, from = rel(bx, bz), top = car.body.localToWorld(V(0, (CUR.top || 1.46), 0)), p = arcP(from, top, u, 1.6), C = Jcling(); if (u >= 1) { R.ph = 'ride'; R.t0 = lt; land(); rig(C); return true; }
+        rig(blend(Jgallop(p.x, p.y - u * (CUR.top || 1.46), p.z, car.yaw, P.gph, { ext: true, look }), C, sm(0.2, 1, u))); return true; }
+    }
+    if (R.ph === 'ride') { rig(Jcling({ jaw: sm(1.5, 4, lt - R.t0) })); if (lt - R.t0 > R.ride) { R.ph = 'off'; R.off = lt; } return true; }
+    if (R.ph === 'off') return leapOff(R, lt);
+    return false;
+  }
+  /* where each one starts */
+  function startRoad(mode) {
+    const f = fwdOf(), v = Math.abs(car.speed), R = { ph: null, ride: 4 + Math.random() * 2, side: Math.random() < 0.5 ? -1 : 1 };
+    if (mode === 'roof') { if (!roofy()) return null; R.ph = 'wait'; R.tree = null; let best = 1e9;   /* a tree close beside the road, a little way ahead */
+      for (const ch of Chunks.map.values()) if (ch.trees) for (const t of ch.trees) { if (t.dead || !t.can) continue; const dx = t.x - car.x, dz = t.z - car.z, along = dx * f.x + dz * f.z, lat = Math.abs(dx * f.z - dz * f.x); if (along < 12 + v * 0.6 || along > 30 + v * 2.5 || lat > 7 || Math.abs(t.y - car.y) > 4) continue; if (along < best) { best = along; R.tree = t; } } }
+    if (mode === 'road') { if (v < 4) return null; const d = clamp(v * 3.2, 25, 140), r = rightOf(), off = (Math.random() < 0.5 ? -1 : 1) * 2.2, x = car.x + f.x * d + r.x * off, z = car.z + f.z * d + r.z * off;   /* a little off your line, so the car never hides it in third person */ if (solidAt(x, z)) return null; R.ph = 'stand'; R.x = x; R.z = z; R.leap = roofy() && Math.random() < 0.5; }
+    if (mode === 'chase') { if (v < 6) return null; R.ph = 'run'; }
+    return R;
+  }
+
   /* ---------- when and where ---------- */
-  P.eligible = () => App.mode === 'play' && save.car === ANOM.ID && !Foot.on && !Fly.on && !Boat.on && !Suit.on && !Mech.on && !Race.on && !car.inWater && !(typeof Hatch !== 'undefined' && Hatch.on);
+  P.eligible = () => App.mode === 'play' && save.car === ANOM.ID && !Foot.on && !Fly.on && !Boat.on && !Suit.on && !Mech.on && !Race.on && !car.inWater && !AF.fly && !AF.bt && !AF.sb && !AF.su && !(typeof Hatch !== 'undefined' && Hatch.on);
+  const roofy = () => !AF.bl && !AF.spi && !AF.mk && !AF.hb;   /* a form with a roof to cling to (the car and the hypercar) */
   const night = () => App.tod < 5.5 || App.tod > 19.5;
   function camFwd() { const f = V(0, 0, 0); camera.getWorldDirection(f); f.y = 0; return f.lengthSq() > 1e-6 ? f.normalize() : V(0, 0, -1); }
   function solidAt(x, z, skip) { for (const ch of Chunks.map.values()) { if (!ch.cols) continue; for (const b of ch.cols.b) if (b !== skip && x > b[0] - 0.3 && x < b[2] + 0.3 && z > b[1] - 0.3 && z < b[3] + 0.3) return true; } return false; }
@@ -188,21 +313,26 @@ const Pale = (function () {
     return s;
   }
   function start(mode) {
-    build(); const site = mode === 'jump' ? {} : findSite(mode); if (!site) return false;
+    build(); const road = mode === 'roof' || mode === 'road' || mode === 'chase', site = mode === 'jump' ? {} : road ? {} : findSite(mode); if (!site) return false;
+    P.R = road ? startRoad(mode) : null; if (road && !P.R) return false; if (mode === 'chase' && Cam.view === 0) P.R.side = 1;   /* in first person it runs up beside your window */
     P.on = true; P.home = null; P.mode = mode; P.site = site; P.lt = mode === 'peek' && Math.abs(car.speed) > 6 ? 4.4 : 0;   /* at speed it's already looking out when you see it */
     P.rt = null; P.seen = 0; P.sightings++; P.flashed = false; hideAll(); return true;
   }
-  function stop() { if (P.built) head.g.scale.setScalar(K); P.on = false; P.mode = null; P.site = null; hideAll(); P.cool = (160 + Math.random() * 140) * (night() ? 0.6 : 1); }
+  function stop() { if (P.built) head.g.scale.setScalar(K); P.on = false; P.mode = null; P.site = null; P.R = null; hideAll(); P.cool = (60 + Math.random() * 60) * (night() ? 0.7 : 1); }
   P.force = (mode) => { if (!P.eligible()) return false; P.cool = 0; return start(mode || 'peek'); };
   P.stop = stop;
 
   P.tick = function (dt) {
     if (!P.on) {
       if (!P.eligible()) return; P.cool -= dt; if (P.cool > 0) return; P.cool = 4;   /* nowhere to hide right now: look again in a moment */
-      const slow = car.speed < 2.5, r = Math.random(), mode = slow && r < 0.35 ? 'jump' : r < (night() ? 0.7 : 0.55) ? 'peek' : 'stand'; start(mode); return;
+      const slow = Math.abs(car.speed) < 2.5, r = Math.random(), mode = slow ? (r < 0.35 ? 'jump' : r < 0.6 ? 'roof' : r < 0.85 ? 'peek' : 'stand') : r < 0.25 ? 'roof' : r < 0.5 ? 'road' : r < 0.75 ? 'chase' : r < 0.88 ? 'peek' : 'stand';
+      if (!start(mode) && mode !== 'peek') start('peek'); return;
     }
     if (!P.eligible()) { stop(); return; }
-    P.lt += dt; const lt = P.lt, C = camera.position, site = P.site;
+    P.lt += dt; const lt = P.lt, C = camera.position, site = P.site, nt = night();
+    /* at night its skin has a faint pale glow of its own, so you see it out there in the dark */
+    M.skin.emissiveIntensity = M.skinH.emissiveIntensity = nt ? 3.2 : 1; layer(Cam.view === 0);
+    if (P.R) { if (!roadTick(dt, lt)) { stop(); return; } if (nt && head.g.visible) { P.lamp.intensity = 0.55; P.lamp.position.copy(head.g.position).y += 1.2; } else P.lamp.intensity = 0; return; }
     if (P.mode === 'jump') {   /* a flash, and it's right in front of you */
       const F = V(0, 0, 0); camera.getWorldDirection(F); const k = sm(0, 0.6, lt), base = C.clone().addScaledVector(F, 1.8 - 0.95 * k + (1.05 - 0.1 * k) * K); head.g.scale.setScalar(K * 1.45);   /* right at the windscreen */ base.y -= 1.62 * K; BODY.position.copy(base); BODY.scale.setScalar(K); BODY.lookAt(C.x, base.y, C.z); BODY.updateMatrixWorld();
       pose(BODY, { t: App.time, hunch: 0.5, hr: 0.2 + 0.08 * Math.sin(App.time * 30), hx: -0.05, jaw: 1, curl: 0.1, headAt: [0, 1.6, 1.05 - 0.1 * k], arms: [[0.8, 1.95, 0.35], [1.15, 1.8, 0.9]], legs: [[[-0.25, 0.85, 0.5], [-0.2, 0.08, 0.05]], [[0.25, 0.85, 0.5], [0.2, 0.08, 0.05]]] });
@@ -232,6 +362,6 @@ const Pale = (function () {
     if (P.mode === 'peek' && P.rt == null && lt > 6 && lt < 8.4 && Snd.ok && Math.random() < dt * 5) Snd.noiseHit(Snd.ctx.currentTime, 0.025, sndAt(0.04), 1800 + Math.random() * 1200, 6000, Snd.sfx);   /* wet clicks as the jaw unhinges */
     head.glint.forEach((m) => m.visible = !!car.lights || !night());
   };
-  P.st = () => ({ on: P.on, mode: P.mode, lt: P.lt, rt: P.rt, cool: P.cool, kind: P.site && P.site.kind, sightings: P.sightings, head: P.built && head.g.visible ? head.g.position.toArray() : null, fingers: P.built ? fingers.filter((f) => f.m.visible).length : 0, body: P.built && body.torso.m.visible });
+  P.st = () => ({ ph: P.R && P.R.ph, on: P.on, mode: P.mode, lt: P.lt, rt: P.rt, cool: P.cool, kind: P.site && P.site.kind, sightings: P.sightings, head: P.built && head.g.visible ? head.g.position.toArray() : null, fingers: P.built ? fingers.filter((f) => f.m.visible).length : 0, body: P.built && body.torso.m.visible });
   return P;
 })();
