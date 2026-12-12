@@ -179,6 +179,7 @@ node tests/anomspace.js    # The Anomaly in space: the jet climbs into orbit, th
 node tests/anomstation.js  # The derelict station: board, scares, goo, caught and respawned, rifle, locked door vs the hunter, the queen and the vent, the Bio-shell livery (kept after a reload)
 node tests/brood.js        # The Brood: unlock, toughness, every form's reshape, goo, jellyfish sting, coming apart and reforming in every form, splatter in every form and against a building
 node tests/biolab.js       # The biolab under Fairhaven: old saves lose the Anomaly, 1865 hint, the fountain park, three Sokoban locks, the drain, the lab (rifle, pale ooze, ceiling crawler), the core, lockdown, the pale thing (only slowed), escape, the egg hatching in the garage
+node tests/pale.js         # The pale thing out in the world: only while driving the Anomaly; fingers round a tree, the head, snaps away when looked at or approached, the low upside-down second peek, standing half behind a far tree, the rare jump scare; never in other cars or on foot
 node tests/broodcode.js    # Settings > Enter code: "brood" unlocks the Brood (its own reveal card); 1865 still unlocks the Anomaly
 node tests/anomufo.js      # The Anomaly's tow: wrecked, an alien ship comes instead of the truck (swoops in, hovers, beams the car up, flies off); any other car still gets the truck
 node tests/rumble.js       # Rumble Rock: two mega ramps that always land (fast or from a standing start, both ways) without damage, 40+ ramps of three kinds, 500+ smashables, slippery mud, a barrel bursts when hit
