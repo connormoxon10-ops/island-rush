@@ -29,7 +29,7 @@ function applyQuality() {
   Post.dyn = 1; Adapt.cool = 5; resizeRenderer(); setupMirrorRT(); Env.t = 99;
 }
 function devReset() {
-  Dev.god = Dev.nit = Dev.hud = Dev.hbox = Dev.free = false; Dev.power = Dev.grip = Dev.ts = 1; refreshTune();
+  Dev.god = Dev.nit = Dev.hud = Dev.hbox = Dev.free = false; Dev.power = Dev.grip = Dev.ts = 1; Dev.paleRate = 1; Dev.paleOut = 'auto'; refreshTune();
 }
 App.onSetting = function (k) {
   if (k === 'season') Season.apply();
@@ -194,7 +194,8 @@ function frame(now) {
   if (App.mode === 'dive') { Dive.frame(dt); return; }
   if (App.mode === 'space') { Orbit.frame(dt); return; }
   if (App.mode === 'station') { Sta.frame(dt); return; }
-  if (App.mode === 'hatch') { Hatch.frame(dt); return; }   /* the core hatching in your garage (15_secretlab.js) */
+  if (App.mode === 'hatch') { Hatch.frame(dt); return; }
+  if (App.mode === 'pale') { Pale.cutFrame(dt); return; }   /* the pale thing has you (15_secretpale.js) */   /* the core hatching in your garage (15_secretlab.js) */
   if (App.mode === 'puzzle') return;   /* the fountain's lock is open on screen */   /* inside the station (15_secretsta.js) */   /* The Anomaly in orbit (15_secretorb.js) */
   if (App.mode === 'ruin' || App.mode === 'rebuild') { Ruin.frame(dt); return; }   /* a claim from the city, or rebuilding what you knocked down (07_ruin.js) */   /* under water (08_dive.js) */
   syncPl();
@@ -208,7 +209,7 @@ function frame(now) {
   if (save.set.cycle) App.tod = (App.tod + dt * 0.02 * save.set.cycle) % 24;
   App.dmg = Math.max(0, App.dmg - dt * 1.1);
   if (App.mode === 'play') {
-    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); Dive.tick(dt); Fount.tick(dt); WxEv.tick(dt); Ghost.tick(dt); Season.tick(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); BDmg.update(dt); Ruin.tick(dt); Quake.tick(dt); Bridge.tick(dt); GOpen.tick(dt); Daily.tick(dt); if (Fly.on) Fly.camera(dt); else if (Park.ride) Park.camera(dt); else if (Para.on) Para.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); AF.camera(dt); Pale.tick(dt); if (Foot.on) Foot.camera(dt);   /* (after the camera and the car's body have moved, so it rides on the car without lagging behind) */ Grap.tick(dt); Net.label();   /* (after the camera, so the crosshair and a shot see the same view) */ if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam(); Bridge.cam(dt);
+    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); Dive.tick(dt); Fount.tick(dt); WxEv.tick(dt); Ghost.tick(dt); Season.tick(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); BDmg.update(dt); Ruin.tick(dt); Quake.tick(dt); Bridge.tick(dt); GOpen.tick(dt); Daily.tick(dt); if (Fly.on) Fly.camera(dt); else if (Park.ride) Park.camera(dt); else if (Para.on) Para.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); AF.camera(dt); if (Foot.on) Foot.camera(dt); Pale.tick(dt);   /* (after the camera and the car's body have moved, so it rides on the car without lagging behind) */ Grap.tick(dt); Net.label();   /* (after the camera, so the crosshair and a shot see the same view) */ if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam(); Bridge.cam(dt);
     if (!Cam.dragging) { Cam.lookYaw *= Math.exp(-dt * 4); Cam.lookPitch *= Math.exp(-dt * 4); }
   } else { updateTraffic(dt); updatePeds(dt); Rail.update(dt); if (App.mode === 'cut') Cut.frame(dt); else titleCamera(dt); }
   updateMarkerVis(dt, App.time); Story.visual(dt); Phone.tick(); Shop.visual(dt, App.time); Wk.visual(dt, App.time); Ven.visual(dt, App.time); Col.update(dt, App.time); Dunes.visual(dt); Gorge.visual(dt); Bots.visual(dt); updateParticles(dt); if (Rally.on) Rally.visual(dt); if (Drag.on) Drag.visual(dt); if (Derby.on) Derby.visual(dt); Home.visual(dt); Fly.visual(dt); Boat.visual(dt); VM.visual(dt);

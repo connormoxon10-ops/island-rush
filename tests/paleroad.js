@@ -14,7 +14,7 @@ const OUT = process.env.OUT || '';
   await page.waitForFunction(() => window.__ready || window.__bootError, null, { timeout: 600000 });
   let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
   const shot = async (name) => { if (!OUT) return; const img = await page.evaluate(() => { const g = window.__game; g.renderNow(); return g.renderer.domElement.toDataURL('image/jpeg', 0.85); }); fs.writeFileSync(path.join(OUT, name + '.jpg'), Buffer.from(img.split(',')[1], 'base64')); };
-  await page.evaluate(() => { const g = window.__game; g.App.start(); window.requestAnimationFrame = () => 0; window.__now = performance.now(); g.App.tod = 22; window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 33; g.frame(window.__now); } };
+  await page.evaluate(() => { const g = window.__game; g.App.start(); g.save.set.dev = true; g.Dev.paleOut = 'win'; window.requestAnimationFrame = () => 0; window.__now = performance.now(); g.App.tod = 22; window.__run = (n) => { for (let i = 0; i < n; i++) { window.__now += 33; g.frame(window.__now); } };
     /* the long flat runway: up to speed, then coast */
     window.__go = (view) => { const P = g.Pale; P.stop(); P.cool = 1e9; g.Cam.view = view; const x = g.Air.s.cx - 420, z = g.Air.s.cz - 30; g.loadAround(x, z, 60); g.spawnAt(x, z, Math.PI / 2); g.car.lights = true; window.__run(10); g.key('KeyW', true); window.__run(75); g.key('KeyW', false); };
     /* run until a phase (or a frame budget); returns what happened */
@@ -27,23 +27,23 @@ const OUT = process.env.OUT || '';
   const r1b = await page.evaluate(() => { const g = window.__game, hp = g.car.health; const u = window.__until((s) => !s.on, 400); return Object.assign(u, { hp0: hp, hp: g.car.health }); });
   console.log(JSON.stringify(r1b.seen)); ok(r1b.seen.aside > 0 && !r1b.s.on, 'at the last moment it steps aside and watches you pass'); ok(r1b.hp === r1b.hp0, '...and nothing is harmed');
   /* 2. in the road, then leaps onto the roof (first person) */
-  const r2 = await page.evaluate(() => { const g = window.__game, P = g.Pale; window.__go(0); const okF = P.force('road'); if (!okF) return { okF }; P.R.leap = true; return Object.assign(window.__until((s) => s.ph === 'ride', 400), { okF }); });
-  console.log(JSON.stringify(r2.seen)); ok(r2.okF && r2.seen.leap > 0 && r2.s.ph === 'ride', 'or it leaps onto your roof at the last moment');
+  const r2 = await page.evaluate(() => { const g = window.__game, P = g.Pale; window.__go(0); const okF = P.force('road'); if (!okF) return { okF }; P.R.leap = true; return Object.assign(window.__until((s) => s.ph === 'qte', 400), { okF }); });
+  console.log(JSON.stringify(r2.seen)); ok(r2.okF && r2.seen.leap > 0 && r2.s.ph === 'qte', 'or it leaps onto your roof at the last moment (and the quicktime starts)');
   await page.evaluate(() => window.__run(25)); const n2 = await near(); console.log(JSON.stringify(n2));
-  ok(n2 && n2.cam < 2.2, 'first person: its head hangs down over the windscreen, right in front of you (' + (n2 && n2.cam) + ' m)');
+  ok(n2 && n2.cam < 2.2, 'first person: its head is right there at your window (' + (n2 && n2.cam) + ' m)');
   await shot('roof_fp');
-  const r2b = await page.evaluate(() => window.__until((s) => !s.on, 500)); console.log(JSON.stringify(r2b.seen)); ok(r2b.seen.off > 0 && !r2b.s.on, 'it rides a few seconds, then springs off and is left behind');
+  const r2b = await page.evaluate(() => window.__until((s) => !s.on, 500)); console.log(JSON.stringify(r2b.seen)); ok(r2b.seen.thrown > 0 && !r2b.s.on, 'win the quicktime and it is thrown off and left behind');
   /* 3. the chase (third person) */
   const r3 = await page.evaluate(() => { const g = window.__game, P = g.Pale; window.__go(2); const okF = P.force('chase'); if (!okF) return { okF }; return Object.assign(window.__until((s) => s.ph === 'beside', 300), { okF }); });
   console.log(JSON.stringify(r3.seen)); ok(r3.okF && r3.s.ph === 'beside', 'it gallops up behind the car on all fours and keeps up');
   await page.evaluate(() => window.__run(15)); const n3 = await near(); console.log(JSON.stringify(n3)); ok(n3 && n3.car > 2 && n3.car < 7, 'it runs right beside the car (' + (n3 && n3.car) + ' m), head turned to look at you');
   await shot('chase_beside');
-  const r3b = await page.evaluate(() => window.__until((s) => s.ph === 'ride', 200)); ok(r3b.s.ph === 'ride', 'then it leaps onto the roof');
-  await page.evaluate(() => window.__run(25)); const n3b = await near(); console.log(JSON.stringify(n3b)); ok(n3b && n3b.car < 3 && n3b.up > 1, 'third person: it clings on top of the car, head lifted to stare back at you');
+  const r3b = await page.evaluate(() => window.__until((s) => s.ph === 'qte', 200)); ok(r3b.s.ph === 'qte', 'then it leaps onto the roof');
+  await page.evaluate(() => window.__run(25)); const n3b = await near(); console.log(JSON.stringify(n3b)); ok(n3b && n3b.car < 4 && n3b.up > 0.8, 'third person: it hangs over the side of the car, its head at your window');
   await shot('roof_tp');
   /* 4. the drop onto the roof */
-  const r4 = await page.evaluate(() => { const g = window.__game, P = g.Pale; window.__go(2); const okF = P.force('roof'); if (!okF) return { okF }; return Object.assign(window.__until((s) => s.ph === 'ride', 300), { okF }); });
-  console.log(JSON.stringify(r4.seen)); ok(r4.okF && r4.seen.drop > 0 && r4.s.ph === 'ride', 'it drops onto your roof from above');
+  const r4 = await page.evaluate(() => { const g = window.__game, P = g.Pale; window.__go(2); const okF = P.force('roof'); if (!okF) return { okF }; return Object.assign(window.__until((s) => s.ph === 'qte', 300), { okF }); });
+  console.log(JSON.stringify(r4.seen)); ok(r4.okF && r4.seen.drop > 0 && r4.s.ph === 'qte', 'it drops onto your roof from above');
   console.log(logs.length ? logs.join('\n') : 'no page errors'); if (logs.length) fails++;
   console.log(fails ? fails + ' FAILED' : 'ALL OK'); await browser.close(); process.exit(fails ? 1 : 0);
 })();

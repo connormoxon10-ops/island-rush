@@ -37,7 +37,7 @@ const save = { money: 600, rep: 0, law: { won: 0, part: 0, lost: 0, settled: 0, 
   tokens: 0, stolen: {}, jack: null, jn: 0, heist: { prev: null, done: 0 }, int: { apts: {}, fit: 0, gym: 0, meals: 0, swims: 0, jail: 0, nights: 0, rooms: 0, banks: {}, acct: 0 }, surf: { best: 0, sessions: 0 }, dune: { races: 0, wins: 0, best: 0 }, mech: { jobs: 0, sum: 0, rush: 0, best: 0, saved: 0 }, wk: { slots: [null, null, null], cur: null, flights: 0, done: {}, best: { alt: 0, spd: 0 } },
   set: { quality: 'high', autoq: true, autoPick: null, traffic: 'high', music: true, vol: 0.8, units: 'kmh', fov: 76, cycle: 1, shake: true, hud: true, dev: false, suits: 'on', finv: false, fassist: true } };
 /* developer mode: session-only cheat/debug state (only active while save.set.dev is on) */
-const Dev = { god: false, nit: false, power: 1, grip: 1, ts: 1, hud: false, hbox: false, free: false, fx: 0, fy: 0, fz: 0, fyaw: 0, fpitch: 0, ema: 0.016, t: 0 };
+const Dev = { paleRate: 1, paleOut: 'auto', god: false, nit: false, power: 1, grip: 1, ts: 1, hud: false, hbox: false, free: false, fx: 0, fy: 0, fz: 0, fyaw: 0, fpitch: 0, ema: 0.016, t: 0 };
 const devOn = (k) => !!(save.set.dev && Dev[k]);
 save.story = { ch: 0, st: 0, base: {}, fin: 0 };   /* Story Mode's progress (only used in the story save) */
 function loadSave() {
@@ -48,6 +48,7 @@ function loadSave() {
         save.orbit = { trips: o.trips | 0, docks: o.docks | 0, salvage: o.salvage | 0, bio: o.bio === true, liv: o.liv === 'bio' ? 'bio' : 'pearl', sta: st ? { cp: clamp(st.cp | 0, 0, 3), won: st.won === true, tries: st.tries | 0 } : undefined }; if (!save.orbit.sta) delete save.orbit.sta; else if (save.orbit.sta.won && save.owned) save.owned.brood = true; }
       if (s.gar) { const g = s.gar, d = save.gar; for (const k of ['wall', 'ext', 'trim', 'floor', 'light', 'neon']) if (Number.isInteger(g[k]) && g[k] >= 0) d[k] = g[k]; if (typeof g.sign === 'string' && g.sign) d.sign = g.sign.slice(0, 16); if (g.bays === 6 || g.bays === 8) d.bays = g.bays; d.seen = g.seen ? 1 : 0; Object.assign(d.decor, g.decor || {}); d.slots = Object.assign({}, g.slots || {}); }
       Object.assign(save.owned, s.owned || {}); save.owned.rook = true;
+      save.pale = { esc: s.pale && isFinite(s.pale.esc) ? clamp(s.pale.esc | 0, 0, 99) : 0 };   /* how many times you've thrown the pale thing off (15_secretpale.js) */
       /* the biolab under Fairhaven (15_secretlab.js): where the Anomaly is got now. Anyone who had it before it was moved there loses it once */
       { const L = s.lab && typeof s.lab === 'object' ? s.lab : null; save.lab = { puz: L ? clamp(L.puz | 0, 0, 3) : 0, cp: L ? clamp(L.cp | 0, 0, 3) : 0, core: !!(L && L.core === true), done: !!(L && L.done === true), rifle: !!(L && L.rifle === true), tries: L ? Math.max(0, L.tries | 0) : 0, lost: !!(L && L.lost === true) };
         if (save.owned.anomaly && !save.lab.done) { delete save.owned.anomaly; save.lab.lost = true; } } Object.assign(save.cc, s.cc || {}); if (!s.cc && s.color) save.cc.rook = s.color;
