@@ -256,7 +256,7 @@ const Pale = (function () {
     const R = P.R, v = Math.abs(car.speed), look = camera.position; P.gph += dt * Math.min(17, 7 + v * 0.25);
     if (P.mode === 'roof') {   /* it drops from a tree you pass under (or out of the dark above) */
       if (R.ph === 'wait') { const T = R.tree; let go = lt > 6; if (T) { const f = fwdOf(), along = (T.x - car.x) * f.x + (T.z - car.z) * f.z; go = go || along < 2; } else go = lt > 0.3; if (go) { R.ph = 'drop'; R.t0 = lt; R.from = T ? V(T.x, T.y + (T.can ? T.can[2] - T.y + 0.5 : 5), T.z) : null; } return true; }
-      if (R.ph === 'drop') { const u = (lt - R.t0) / 0.55, C = Jcling(); if (u >= 1) { R.ph = 'ride'; R.t0 = lt; land(); rig(C); return true; }
+      if (R.ph === 'drop') { const u = (lt - R.t0) / 0.55, C = Jcling(); if (u >= 1) { qteBegin(R, lt); rig(C); return true; }
         const top = car.body.localToWorld(V(0, (CUR.top || 1.46), 0)), from = R.from || top.clone().add(V(0, 7, 0)), p = arcP(from, top, u, R.from ? 1.5 : 0), J = Jgallop(p.x, p.y - 1.1 * K, p.z, car.yaw + Math.PI, 0, { ext: true, look });
         rig(blend(J, C, sm(0.35, 1, u))); return true; }
     }
@@ -266,7 +266,7 @@ const Pale = (function () {
         if (along < -4 || lt > 14) return false;
         if (ttr < (R.leap ? 0.38 : 0.42) || along < (R.leap ? 5 : 6)) { R.ph = R.leap ? 'leap' : 'aside'; R.t0 = lt; R.from = J; R.side = Math.sign(((R.x - car.x) * rightOf().x + (R.z - car.z) * rightOf().z)) || 1; R.sx = R.x; R.sz = R.z; } return true; }   /* it steps away from your line */
       if (R.ph === 'aside') { const u = sm(0, 0.3, lt - R.t0), r = rightOf(), x = R.sx + r.x * R.side * 3.2 * u, z = R.sz + r.z * R.side * 3.2 * u; rig(Jstand(x, z, Math.atan2(car.x - x, car.z - z), { look, hunch: 0.4 + 0.3 * u, roll: 0.3, jaw: 0.5 })); return lt - R.t0 < 4 && Math.hypot(x - car.x, z - car.z) < 60; }
-      if (R.ph === 'leap') { const u = (lt - R.t0) / 0.5, C = Jcling(); if (u >= 1) { R.ph = 'ride'; R.t0 = lt; land(); rig(C); return true; }
+      if (R.ph === 'leap') { const u = (lt - R.t0) / 0.5, C = Jcling(); if (u >= 1) { qteBegin(R, lt); rig(C); return true; }
         const lift = 2.4 * 4 * u * (1 - u) * 0.6; rig(shift(blend(R.from, C, sm(0.15, 1, u)), V(0, lift, 0))); return true; }
     }
     if (P.mode === 'chase') {   /* galloping on all fours behind you, then alongside your window, then onto the roof */
@@ -275,20 +275,162 @@ const Pale = (function () {
       const bz = Cam.view === 0 ? 8.5 : 3, bx = Cam.view === 0 ? 3.4 : 3.2;   /* in first person a little further ahead, where you can see it through the windscreen */
       if (R.ph === 'beside') { const p = rel(bx, bz + 0.3 * Math.sin(lt * 1.3)), jw = 0.4 + 0.4 * sm(1, 2.5, lt - R.t0); rig(Cam.view === 0 ? blend(Jgallop(p.x, p.y, p.z, car.yaw, P.gph, { look, jaw: jw }), Jrun(p.x, p.z, car.yaw, P.gph * 0.6, { look, jaw: jw }), sm(0, 0.5, lt - R.t0)) : Jgallop(p.x, p.y, p.z, car.yaw, P.gph, { look, jaw: jw })); if (lt - R.t0 > 3) { R.ph = roofy() ? 'leap' : 'drop back'; R.t0 = lt; R.from = p; } return true; }
       if (R.ph === 'drop back') { const u = lt - R.t0, p = rel(bx + u, bz - u * u * 9); if (u > 2) return false; rig(Jgallop(p.x, p.y, p.z, car.yaw, P.gph, { look, jaw: 0.6 })); return true; }
-      if (R.ph === 'leap') { const u = (lt - R.t0) / 0.5, from = rel(bx, bz), top = car.body.localToWorld(V(0, (CUR.top || 1.46), 0)), p = arcP(from, top, u, 1.6), C = Jcling(); if (u >= 1) { R.ph = 'ride'; R.t0 = lt; land(); rig(C); return true; }
+      if (R.ph === 'leap') { const u = (lt - R.t0) / 0.5, from = rel(bx, bz), top = car.body.localToWorld(V(0, (CUR.top || 1.46), 0)), p = arcP(from, top, u, 1.6), C = Jcling(); if (u >= 1) { qteBegin(R, lt); rig(C); return true; }
         rig(blend(Jgallop(p.x, p.y - u * (CUR.top || 1.46), p.z, car.yaw, P.gph, { ext: true, look }), C, sm(0.2, 1, u))); return true; }
     }
+    if (R.ph === 'qte') return qteTick(R, dt, lt);
+    if (R.ph === 'thrown') return thrownTick(R, dt, lt);
     if (R.ph === 'ride') { rig(Jcling({ jaw: sm(1.5, 4, lt - R.t0) })); if (lt - R.t0 > R.ride) { R.ph = 'off'; R.off = lt; } return true; }
     if (R.ph === 'off') return leapOff(R, lt);
     return false;
   }
+  /* ========== the quicktime: when it lands on your roof it reaches in through your window. Mash Space (or tap) to fill your bar before
+     its bar fills. Win and you throw it off. Lose and it pulls you out, flings you down the road and drags you off into the dark; you come to
+     by the road, and it's watching you from the trees before it bounds away. Each escape makes it stronger. ========== */
+  const SPV = () => save.pale || (save.pale = { esc: 0 });
+  let UIQ = null;
+  function qteUI(show, you, it, a, b) {
+    if (!UIQ) {
+      UIQ = document.createElement('div'); UIQ.id = 'paleQte'; UIQ.style.cssText = 'position:fixed;left:50%;bottom:20%;transform:translateX(-50%);z-index:45;width:min(86vw,460px);text-align:center;font:800 26px Rajdhani,system-ui,sans-serif;color:#fff;text-shadow:0 2px 8px #000;display:none;touch-action:none;cursor:pointer;user-select:none';
+      UIQ.innerHTML = '<div style="font-size:30px;letter-spacing:.08em">MASH <span style="border:2px solid #fff;border-radius:8px;padding:0 14px">SPACE</span></div><div style="font:600 14px system-ui;opacity:.8;margin:2px 0 10px">(or tap here)</div>' +
+        '<div style="display:flex;gap:10px;align-items:center;font:700 13px system-ui"><span id="pqA" style="width:48px;text-align:left">YOU</span><div style="flex:1;height:16px;background:#0008;border:1px solid #fff6;border-radius:8px;overflow:hidden"><div id="pqY" style="height:100%;width:0;background:#7dffb0"></div></div></div>' +
+        '<div style="display:flex;gap:10px;align-items:center;font:700 13px system-ui;margin-top:6px"><span id="pqB" style="width:48px;text-align:left">IT</span><div style="flex:1;height:16px;background:#0008;border:1px solid #fff6;border-radius:8px;overflow:hidden"><div id="pqI" style="height:100%;width:0;background:#ff4a4a"></div></div></div>';
+      document.body.appendChild(UIQ); UIQ.addEventListener('pointerdown', (e) => { e.preventDefault(); P.press(); });
+    }
+    UIQ.style.display = show ? 'block' : 'none'; if (!show) return;
+    UIQ.querySelector('#pqY').style.width = (you * 100) + '%'; UIQ.querySelector('#pqI').style.width = (it * 100) + '%'; UIQ.querySelector('#pqA').textContent = a || 'YOU'; UIQ.querySelector('#pqB').textContent = b || 'IT';
+  }
+  P.qteUI = qteUI;
+  let BLK = null; function black(o, txt) { if (!BLK) { BLK = document.createElement('div'); BLK.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:44;display:flex;align-items:center;justify-content:center;font:600 20px system-ui;color:#8a9692'; document.body.appendChild(BLK); } BLK.style.opacity = o; BLK.textContent = txt || ''; }
+  P.black = black;
+  /* is something waiting for Space? */
+  P.mashing = () => (P.on && P.R && P.R.ph === 'qte') || (typeof Lab !== 'undefined' && Sta.on && Sta.lv === 'lab' && !!Lab.tube);
+  P.press = function () { if (Sta.on && Sta.lv === 'lab' && Lab.tube) { Lab.mash(); return; } if (P.on && P.R && P.R.ph === 'qte') { P.Q.you = Math.min(1, P.Q.you + 0.075); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.04, 0.08, 400, 2500, Snd.sfx); } };
+  /* the forced outcome from the dev panel: mash for you, or don't */
+  P.autoMash = (Q, dt) => { const o = save.set.dev && Dev.paleOut; if (o === 'win') { Q.am = (Q.am || 0) + dt; if (Q.am > 0.1) { Q.am = 0; return true; } } return false; };
+  /* where things are on the car: right-hand drive, so your window is on the right (-x); half the car's width, its roof, your eye */
+  function carFrame() { const b = car.body, hw = ((CUR.body && CUR.body.W) || 1.9) / 2, top = CUR.top || 1.46; return { b, hw, top, l: (x, y, z) => b.localToWorld(V(x, y, z)) }; }
+  /* it hangs over the side of the roof, its head upside down at your window, one arm reaching in for you */
+  function Jgrab(prog) {
+    const { l, hw, top } = carFrame(), E = EYE, br = 0.015 * Math.sin(App.time * 3), sl = (CUR.hl || 2.2) / 2.2;
+    const reach = l(-(hw + 0.15), E.y + 0.02, E.z + 0.1).lerp(l(E.x + 0.05, E.y + 0.03, E.z + 0.08), prog); reach.x += 0.03 * Math.sin(App.time * 13); reach.y += 0.03 * Math.sin(App.time * 11);
+    return { side: l(-1, 0, 0).sub(l(0, 0, 0)), spine: [l(-0.1, top + 0.08, -0.85 * sl), l(-0.2, top + 0.12 + br, -0.45 * sl), l(-0.32, top + 0.16 + br, -0.05 * sl), l(-0.45, top + 0.2, 0.25 * sl), l(-(hw - 0.1), top + 0.22, 0.4 * sl)],
+      sh: [l(-0.3, top + 0.22, 0.45 * sl), l(-(hw + 0.05), top + 0.2, 0.3 * sl)], el: [l(0.3, top + 0.5, 0.7 * sl), l(-(hw + 0.75), top - 0.1, E.z + 0.3)], wr: [l(0.55, top - 0.05, 0.9 * sl), reach], hd: [l(0, -0.55, 0.45).sub(l(0, 0, 0)), l(1, -0.2, 0).sub(l(0, 0, 0))],
+      hip: [l(-0.02, top + 0.08, -0.85 * sl), l(-0.27, top + 0.08, -0.85 * sl)], kn: [l(0.7, top + 0.48, -1.1 * sl), l(-(hw + 0.3), top + 0.43, -1.0 * sl)], an: [l(0.75, top - 0.47, -1.5 * sl), l(-(hw + 0.1), top - 0.52, -1.45 * sl)], toe: [l(0.7, top - 0.62, -1.65 * sl), l(-(hw + 0.05), top - 0.64, -1.6 * sl)],
+      curl: 0.35 + 0.4 * prog, nk: [l(-(hw + 0.2), top - 0.1, E.z + 0.45), l(-(hw + 0.3), E.y + 0.55, E.z + 0.35)], hp: l(-(hw + 0.28), E.y + 0.16, E.z + 0.25), roll: Math.PI, look: camera.position.clone(), jaw: 0.5 + 0.5 * prog, jk: 1.4 };
+  }
+  function rotJ(J, c, ax, ang) { const q = new THREE.Quaternion().setFromAxisAngle(ax, ang), f = (p) => p.clone().sub(c).applyQuaternion(q).add(c), o = Object.assign({}, J); for (const key of JK) o[key] = J[key].map(f); o.hp = f(J.hp); o.side = J.side.clone().applyQuaternion(q); o.hd = J.hd.map((d) => d.clone().applyQuaternion(q)); return o; }
+  function qteBegin(R, lt) { R.ph = 'qte'; R.t0 = lt; P.Q = { you: 0, it: 0, rate: Math.min(0.6, 0.2 + 0.06 * SPV().esc) }; land(); }
+  /* the camera swings round to your window (first person: you turn to look; otherwise a view from beside the car) */
+  function qteCam(k) { const { l, hw } = carFrame(); if (Cam.view === 0) { camera.rotateY(-1.05 * k); camera.rotateX(0.08 * k); return; }
+    const p = camera.position.clone().lerp(l(-(hw + 3.2), EYE.y + 0.6, EYE.z + 1.8), k); camera.position.copy(p); const q = camera.quaternion.clone(); camera.lookAt(l(-hw, EYE.y + 0.15, EYE.z)); camera.quaternion.copy(q.slerp(camera.quaternion, k)); }
+  function qteTick(R, dt, lt) {
+    const Q = P.Q, pt = lt - R.t0; if (P.autoMash(Q, dt)) Q.you = Math.min(1, Q.you + 0.075);
+    const won = Q.you >= 1; if (!won) Q.you = Math.max(0, Q.you - dt * 0.06); Q.it = Math.min(1, Q.it + dt * Q.rate * (save.set.dev && Dev.paleOut === 'lose' ? 1.6 : 1)); qteUI(true, Q.you, Q.it); Cam.shake = Math.max(Cam.shake, 0.15 + 0.4 * Q.it);
+    rig(Jgrab(sm(0, 1, Q.it))); qteCam(sm(0, 0.5, pt));
+    if (won) { qteUI(false); SPV().esc++; writeSave(); R.ph = 'thrown'; R.t0 = lt; R.from = Jgrab(0); const { l, hw } = carFrame(); R.to = l(hw + 5, 0, -6); R.to.y = gy(R.to.x, R.to.z); R.spinAx = l(0, 0, 1).sub(l(0, 0, 0)).normalize(); UI.toast('You threw it off!', 'good'); if (Snd.ok) Sta.screech(1); }
+    else if (Q.it >= 1) { qteUI(false); startCut('roof'); }
+    return true;
+  }
+  function thrownTick(R, dt, lt) {   /* flung off the car, tumbling away behind you */
+    const pt = lt - R.t0, u = Math.min(1, pt / 1.0), from = R.from.spine[2], p = arcP(from, R.to, u, 3); if (pt > 2.6) return false;
+    let G = Jgallop(p.x, p.y - 0.9 * K * (1 - u), p.z, car.yaw + 2.4, App.time * 20, { ext: true, look: camera.position, jk: 0 }); G = rotJ(G, G.spine[2], R.spinAx, pt * 9);
+    rig(blend(R.from, G, sm(0, 0.25, u))); return true;
+  }
+
+  /* ---------- cutscenes: the world holds still while it happens ---------- */
+  let ME = null;   /* a stand-in for you, for when it pulls you out of the car */
+  function mkMe() {
+    const g = new THREE.Group(), cloth = new THREE.MeshStandardMaterial({ color: lc(0x3a5a8c), roughness: 0.8 }), skin = new THREE.MeshStandardMaterial({ color: lc(0xc8987a), roughness: 0.6 }), pants = new THREE.MeshStandardMaterial({ color: lc(0x23262c), roughness: 0.8 }), hairM = new THREE.MeshStandardMaterial({ color: lc(0x2a1a10), roughness: 0.9 });
+    const cyl = (r1, r2, h, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 10), m); o.castShadow = true; return o; }, Me = { g, sh: [], el: [], hp: [], kn: [], ft: [] }; scene.add(g);
+    const t = cyl(0.17, 0.14, 0.52, cloth); t.position.y = 0.26; g.add(t); const chest = Me.chest = new THREE.Group(); chest.position.y = 0.5; g.add(chest);
+    const hd = Me.head = new THREE.Group(); hd.position.y = 0.12; chest.add(hd); const h = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), skin); h.position.y = 0.1; hd.add(h); const hr = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 10, 0, TAU, 0, 1.4), hairM); hr.position.y = 0.12; hd.add(hr);
+    for (const sd of [-1, 1]) { const s = new THREE.Group(); s.position.set(sd * 0.2, 0.05, 0); chest.add(s); const u = cyl(0.055, 0.048, 0.3, cloth); u.position.y = -0.15; s.add(u); const e = new THREE.Group(); e.position.y = -0.3; s.add(e); const f = cyl(0.045, 0.04, 0.28, cloth); f.position.y = -0.14; e.add(f);
+      const hn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), skin); hn.position.y = -0.31; e.add(hn); Me.sh.push(s); Me.el.push(e);
+      const p = new THREE.Group(); p.position.set(sd * 0.09, 0, 0); g.add(p); const th = cyl(0.075, 0.06, 0.42, pants); th.position.y = -0.21; p.add(th); const k = new THREE.Group(); k.position.y = -0.42; p.add(k); const sn = cyl(0.055, 0.045, 0.42, pants); sn.position.y = -0.21; k.add(sn);
+      const ft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.24), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 })); ft.position.set(0, -0.44, 0.06); k.add(ft); Me.hp.push(p); Me.kn.push(k); Me.ft.push(ft); }
+    g.visible = false; return Me;
+  }
+  /* the stand-in faces +z (as the car does): its limbs swing forward with negative x rotations */
+  function bendMe(a) { ME.chest.rotation.set(-(a.c || 0), 0, a.cz || 0); ME.head.rotation.set(-(a.h || 0), 0, a.hz || 0); for (let k = 0; k < 2; k++) { const sd = k ? 1 : -1; ME.sh[k].rotation.set(-a.s[k][0], 0, sd * a.s[k][1]); ME.el[k].rotation.x = -a.e[k]; ME.hp[k].rotation.set(-a.p[k][0], 0, sd * a.p[k][1]); ME.kn[k].rotation.x = -a.k[k]; } }
+  const T_ = () => App.time;
+  const flail = () => { const T = T_(); return { c: 0.5 * Math.sin(T * 9), h: 0.6 * Math.sin(T * 11), s: [[2.2 * Math.sin(T * 7), 0.6 + 0.8 * Math.sin(T * 5)], [2.2 * Math.sin(T * 7 + 2), 0.6 + 0.8 * Math.sin(T * 6 + 1)]], e: [-1.2 * Math.abs(Math.sin(T * 8)), -1.2 * Math.abs(Math.sin(T * 9 + 1))], p: [[1.2 * Math.sin(T * 6), 0.3 + 0.3 * Math.sin(T * 7)], [1.2 * Math.sin(T * 6 + 2.5), 0.3 + 0.3 * Math.sin(T * 5)]], k: [-1.3 * Math.abs(Math.sin(T * 8)), -1.3 * Math.abs(Math.sin(T * 7 + 1))] }; };
+  const SEATED = { c: 0.15, h: 0, s: [[1.0, 0.1], [1.0, 0.1]], e: [0.5, 0.5], p: [[1.5, 0.08], [1.5, 0.08]], k: [-1.5, -1.5] }, SPRAWL = { c: 0.1, h: 0.5, hz: 0.4, s: [[-0.4, 1.3], [0.3, 1.0]], e: [-0.4, -0.9], p: [[0.15, 0.35], [-0.1, 0.2]], k: [-0.3, -0.5] };
+  const DRAGGED = () => { const T = T_(); return { c: 0.15 * Math.sin(T * 4), h: 0.3 + 0.2 * Math.sin(T * 3), s: [[-2.7, 0.4 + 0.1 * Math.sin(T * 5)], [-2.6, 0.5]], e: [-0.3, -0.2], p: [[1.25, 0.05], [0.2, 0.35 + 0.1 * Math.sin(T * 4)]], k: [-0.05, -0.6] }; };
+  P.cut = null;
+  function startCut(kind) {
+    build(); if (!ME) ME = mkMe(); P.cut = { kind, t: 0, fp: kind === 'grab' ? !Foot.tp : Cam.view === 0 };
+    const C = P.cut; App.mode = 'pale'; for (const k in Keys) Keys[k] = false; qteUI(false);
+    if (kind === 'roof') { const F = carFrame(); C.F = F; C.rest = F.l(-(F.hw + 6.5), 0, -7); C.rest.y = gy(C.rest.x, C.rest.z); C.out = F.l(-1, 0, 0).sub(F.l(0, 0, 0)).setY(0).normalize(); car.vx = car.vz = car.speed = 0; car.w = 0; if (Snd.ok) Sta.screech(1.2); }
+    if (kind === 'grab') { const p = V(Foot.x, Foot.y, Foot.z), bk = camera.position.clone().sub(p).setY(0); if (bk.lengthSq() < 0.01) bk.set(0, 0, 1); bk.normalize(); if (!Foot.tp) { const f = V(0, 0, 0); camera.getWorldDirection(f); bk.set(-f.x, 0, -f.z).normalize(); }
+      C.p = p; C.bk = bk; C.sd = V(bk.z, 0, -bk.x); C.cam0 = camera.position.clone(); C.q0 = camera.quaternion.clone(); if (Snd.ok) { Sta.scratch(); } }
+  }
+  P.cutFrame = function (dt) {
+    dt = Math.min(dt, 0.05); App.time += dt; const C = P.cut; C.t += dt; const t = C.t; let J = null; P.lamp.intensity = 0; layer(false);
+    if (C.kind === 'roof') {   /* pulled out, flung down the road, dragged into the dark */
+      const F = C.F, l = F.l, side = l(-(F.hw + 4.2), EYE.y + 0.8, EYE.z - 2.6);
+      if (t < 0.5) { J = Jgrab(1); camera.position.copy(side); camera.lookAt(l(-F.hw, EYE.y + 0.1, EYE.z)); ME.g.visible = true; ME.g.position.copy(l(EYE.x, EYE.y - 0.5, EYE.z)); ME.g.quaternion.copy(car.body.quaternion); bendMe(SEATED); }
+      else if (t < 1.1) { const u = (t - 0.5) / 0.6, a = l(EYE.x, EYE.y - 0.5, EYE.z), b = l(-(F.hw + 0.1), EYE.y, EYE.z), c = l(-(F.hw - 0.2), F.top + 0.5, EYE.z), me = u < 0.5 ? a.lerp(b, u * 2) : b.lerp(c, (u - 0.5) * 2);
+        ME.g.visible = true; ME.g.position.copy(me); ME.g.quaternion.copy(car.body.quaternion); ME.g.rotateZ(1.2 * u); bendMe(flail()); J = Jgrab(1); J.wr[1] = me.clone().add(V(0, 0.55, 0)); camera.position.copy(side); camera.lookAt(me); }
+      else if (t < 2.3) { const u = (t - 1.1) / 1.2, p = arcP(l(-(F.hw - 0.2), F.top + 0.5, EYE.z), C.rest.clone().setY(C.rest.y + 0.14), u, 2.2); ME.g.visible = true; ME.g.position.copy(p); ME.g.rotation.set(t * 7, t * 3, t * 5); bendMe(flail());
+        J = Jcling({ jaw: 0.9 }); J.look = p; camera.position.copy(C.rest.clone().add(C.out.clone().multiplyScalar(-2)).add(V(0, 2.2, 0)).add(l(0, 0, 4).sub(l(0, 0, 0)))); camera.lookAt(p); }
+      else if (t < 3.0) { const u = (t - 2.3) / 0.7, p = C.rest.clone().add(C.out.clone().multiplyScalar(1.2 * u)).add(V(0, 0.14 + Math.abs(Math.sin(u * Math.PI * 2)) * 0.35 * (1 - u), 0)); ME.g.visible = true; ME.g.position.copy(p);
+        ME.g.rotation.set(-Math.PI / 2 * sm(0.5, 1, u) + (1 - u) * t * 4, (1 - u) * t * 2, 0); bendMe(u < 0.6 ? flail() : SPRAWL); C.lie = p.clone();
+        const lp = arcP(l(-0.3, F.top, 0), p.clone().add(C.out.clone().multiplyScalar(2.4)).setY(gy(p.x, p.z)), u, 2.5); J = blend(Jcling({}), Jgallop(lp.x, lp.y, lp.z, Math.atan2(-C.out.x, -C.out.z), 0, { ext: true, look: p, jk: 0 }), sm(0, 0.3, u));
+        camera.position.copy(p.clone().add(C.out.clone().multiplyScalar(-5)).add(V(0, 2.2, 0))); camera.lookAt(p); }
+      else if (t < 5.4) { const u = t - 3.0, d = Math.min(u * 3.4, 8), p = C.lie.clone().add(C.out.clone().multiplyScalar(d)); p.y = gy(p.x, p.z) + 0.14; ME.g.visible = true; ME.g.position.copy(p); ME.g.rotation.set(0, Math.atan2(C.out.x, C.out.z), 0); ME.g.rotateX(-Math.PI / 2); bendMe(DRAGGED()); ME.g.updateMatrixWorld();
+        const ank = ME.ft[0].getWorldPosition(V(0, 0, 0)), cx = p.clone().add(C.out.clone().multiplyScalar(1.15 + 1.6 * K * 0.55)); J = Jgallop(cx.x, gy(cx.x, cx.z), cx.z, Math.atan2(C.out.x, C.out.z), App.time * 7, { look: camera.position, jaw: 0.5 }); J.wr[0] = ank; J.hd[0] = C.out.clone().negate();
+        camera.position.copy(p.clone().add(C.out.clone().multiplyScalar(-1.5)).add(V(0, 1.6, 0)).add(V(C.out.z, 0, -C.out.x).multiplyScalar(4))); camera.lookAt(p.clone().add(C.out.clone().multiplyScalar(1.6)).add(V(0, 0.5, 0))); black(sm(4.5, 5.4, t)); C.drag = p.clone(); }
+      else { black(1, '…'); ME.g.visible = false; hideAll(); if (t > 6.4) { endRoofCut(); return; } }
+    } else if (C.kind === 'grab') {   /* from behind: long fingers close over your face, you're lifted, darkness */
+      const p = C.p, bk = C.bk, sd = C.sd, face = p.clone().add(V(0, 1.62, 0)).addScaledVector(bk, -0.12), u = sm(0, 1.1, t), root = p.clone().addScaledVector(bk, 0.75 + 0.3 * (1 - u)); root.y = gy(root.x, root.z);
+      const yaw = Math.atan2(p.x - root.x, p.z - root.z), low = Jgallop(root.x, root.y - 0.45 * K, root.z, yaw, 0, { look: face, jaw: 0.3 }), hi = Jstand(root.x, root.z, yaw, { look: face, hunch: 1.2, jaw: 0.4 + 0.5 * sm(0.8, 1.6, t) });
+      hi.wr = [face.clone().addScaledVector(sd, -0.07), face.clone().addScaledVector(sd, 0.07)]; hi.el = [p.clone().add(V(0, 2.3, 0)).addScaledVector(sd, -0.55).addScaledVector(bk, 0.2), p.clone().add(V(0, 2.3, 0)).addScaledVector(sd, 0.55).addScaledVector(bk, 0.2)]; hi.hd = [bk.clone().negate().add(V(0, -0.4, 0)), bk.clone().negate().add(V(0, -0.4, 0))]; hi.curl = 0.9;
+      hi.hp = p.clone().add(V(0, 2.35 + 0.1 * u, 0)).addScaledVector(bk, 0.15); hi.roll = 0.6; J = blend(low, hi, u);
+      if (C.fp) { const eye = p.clone().add(V(0, 1.6, 0)), f = bk.clone().negate(); camera.position.copy(eye).add(V((Math.random() - 0.5) * 0.02 * u, 0.15 * sm(1.2, 2, t), 0)); camera.lookAt(eye.clone().add(f).add(V(0, 1.6 * sm(1.0, 1.8, t), 0)));
+        hi.wr = [eye.clone().addScaledVector(f, 0.22 - 0.08 * u).addScaledVector(sd, -0.35 + 0.28 * u), eye.clone().addScaledVector(f, 0.22 - 0.08 * u).addScaledVector(sd, 0.35 - 0.28 * u)]; J = blend(low, hi, u); }
+      else { const cp = p.clone().addScaledVector(sd, 3.0).addScaledVector(bk, -1.2).add(V(0, 1.7, 0)); camera.position.copy(C.cam0.clone().lerp(cp, sm(0, 0.8, t))); camera.lookAt(p.clone().add(V(0, 1.5, 0))); }
+      black(sm(1.8, 2.5, t), t > 2.5 ? '…' : ''); if (t > 2.5) hideAll(); if (t > 3.6) { endGrabCut(); return; }
+    }
+    if (J) rig(J);
+    scene.updateMatrixWorld(); renderFrame(Fx, App.time);
+  };
+  /* put you on foot (lying down if knocked), facing yaw */
+  function footAt(x, z, yaw, knocked) {
+    const c = car; if (!Foot.ped) Foot.ped = footNewPed(); Foot.ped.app = footApp(); Foot.on = true; Foot.x = x; Foot.z = z; Foot.y = gy(x, z); Foot.vx = Foot.vz = Foot.vy = 0; Foot.air = false; Foot.state = 'walk'; Foot.speed = 0; Foot.dip = 0; Foot.hitCool = 3;
+    Foot.prevView = Cam.view; Foot.tp = Cam.view === 2; Foot.yaw = yaw; Foot.body = yaw; Foot.dir = yaw; Foot.mv = 0; Foot.pitch = 0; Foot.camD = 3.4; c.thr = c.brk = 0; c.hand = 1; c.nit = false; c.steerIn = 0; Cam.lookYaw = Cam.lookPitch = 0;
+    syncPl(); UI.footMode(true); if (knocked) { const cr = Snd.crash; Snd.crash = () => {}; try { Foot.knock({ vx: 0, vz: 0 }, 'pale'); } finally { Snd.crash = cr; } }
+  }
+  function endRoofCut() {   /* you come to where you fell, by the road; it's watching from the trees */
+    const C = P.cut; P.cut = null; App.mode = 'play'; black(1); const lie = C.lie || C.rest; car.vx = car.vz = car.speed = 0; car.w = 0;
+    footAt(lie.x, lie.z, Math.atan2(C.out.x, C.out.z), true); P.on = true; P.mode = 'wake'; P.lt = 0; P.R = null; P.site = null;
+    const w = lie.clone().add(C.out.clone().multiplyScalar(12)); w.y = gy(w.x, w.z); P.W = { at: w, from: lie.clone(), out: C.out.clone() };
+  }
+  function wakeTick(dt, lt) {
+    const W = P.W, eye = V(Foot.x, Foot.y + 0.4, Foot.z); black(1 - sm(0, 1.4, lt)); let J;
+    if (lt < 6.2) J = Jstand(W.at.x, W.at.z, Math.atan2(eye.x - W.at.x, eye.z - W.at.z), { look: eye, roll: 0.3 + 0.2 * Math.sin(App.time * 0.7), jaw: 0.3, hunch: 0.5, sway: Math.sin(App.time * 0.6) });
+    else if (lt < 8.4) { const u = lt - 6.2, p = W.at.clone().add(W.out.clone().multiplyScalar(u * 9)); J = Jgallop(p.x, gy(p.x, p.z), p.z, Math.atan2(W.out.x, W.out.z), App.time * 14, { look: eye, jaw: 0.3 }); }
+    else return false;
+    rig(J);
+    /* the camera finds it: from the sky as you come to, round to the trees */
+    const k = sm(1.2, 3.2, lt) * (1 - sm(7.6, 8.4, lt)); if (k > 0) { const q = camera.quaternion.clone(), tgt = head.g.position.clone(); camera.lookAt(tgt); camera.quaternion.copy(q.slerp(camera.quaternion, k)); }
+    return true;
+  }
+  /* taken on foot: you wake in a tube in the biolab. Meanwhile the Anomaly is left parked by the fountain, where you'll climb out */
+  function endGrabCut() { P.cut = null; hideAll(); P.on = false; P.mode = null; App.mode = 'play'; P.toLab(); }
+  P.toLab = function () {
+    const S = Fount.site(); if (S) { const c = car; c.x = S.x - 17; c.z = S.z; c.yaw = Math.PI / 2; c.y = gy(c.x, c.z); c.vx = c.vz = c.speed = 0; c.w = 0; c.pitch = c.roll = 0; Foot.x = S.x - 8; Foot.z = S.z + 2; Foot.y = gy(Foot.x, Foot.z); Foot.vx = Foot.vz = Foot.vy = 0; Foot.state = 'walk'; }
+    if (!Foot.on && S) footAt(S.x - 8, S.z + 2, -Math.PI / 2, false);
+    loadAround(car.x, car.z, 60); black(0); Lab.captive = true; Sta.enter('lab'); P.cool = (60 + Math.random() * 60);
+  };
+
   /* where each one starts */
   function startRoad(mode) {
     const f = fwdOf(), v = Math.abs(car.speed), R = { ph: null, ride: 4 + Math.random() * 2, side: Math.random() < 0.5 ? -1 : 1 };
     if (mode === 'roof') { if (!roofy()) return null; R.ph = 'wait'; R.tree = null; let best = 1e9;   /* a tree close beside the road, a little way ahead */
       for (const ch of Chunks.map.values()) if (ch.trees) for (const t of ch.trees) { if (t.dead || !t.can) continue; const dx = t.x - car.x, dz = t.z - car.z, along = dx * f.x + dz * f.z, lat = Math.abs(dx * f.z - dz * f.x); if (along < 12 + v * 0.6 || along > 30 + v * 2.5 || lat > 7 || Math.abs(t.y - car.y) > 4) continue; if (along < best) { best = along; R.tree = t; } } }
-    if (mode === 'road') { if (v < 4) return null; const d = clamp(v * 3.2, 25, 140), r = rightOf(), off = (Math.random() < 0.5 ? -1 : 1) * 2.2, x = car.x + f.x * d + r.x * off, z = car.z + f.z * d + r.z * off;   /* a little off your line, so the car never hides it in third person */ if (solidAt(x, z)) return null; R.ph = 'stand'; R.x = x; R.z = z; R.leap = roofy() && Math.random() < 0.5; }
-    if (mode === 'chase') { if (v < 6) return null; R.ph = 'run'; }
+    if (mode === 'road') { if (v < 4 && !P.devForce) return null; const d = clamp(v * 3.2, 25, 140), r = rightOf(), off = (Math.random() < 0.5 ? -1 : 1) * 2.2, x = car.x + f.x * d + r.x * off, z = car.z + f.z * d + r.z * off;   /* a little off your line, so the car never hides it in third person */ if (solidAt(x, z)) return null; R.ph = 'stand'; R.x = x; R.z = z; R.leap = roofy() && Math.random() < 0.5; }
+    if (mode === 'chase') { if (v < 6 && !P.devForce) return null; R.ph = 'run'; }
     return R;
   }
 
@@ -313,18 +455,24 @@ const Pale = (function () {
     return s;
   }
   function start(mode) {
+    if (mode === 'grab') { build(); P.sightings++; startCut('grab'); return true; }   /* on foot: it takes you */
     build(); const road = mode === 'roof' || mode === 'road' || mode === 'chase', site = mode === 'jump' ? {} : road ? {} : findSite(mode); if (!site) return false;
     P.R = road ? startRoad(mode) : null; if (road && !P.R) return false; if (mode === 'chase' && Cam.view === 0) P.R.side = 1;   /* in first person it runs up beside your window */
     P.on = true; P.home = null; P.mode = mode; P.site = site; P.lt = mode === 'peek' && Math.abs(car.speed) > 6 ? 4.4 : 0;   /* at speed it's already looking out when you see it */
     P.rt = null; P.seen = 0; P.sightings++; P.flashed = false; hideAll(); return true;
   }
-  function stop() { if (P.built) head.g.scale.setScalar(K); P.on = false; P.mode = null; P.site = null; P.R = null; hideAll(); P.cool = (60 + Math.random() * 60) * (night() ? 0.7 : 1); }
+  function stop() { if (P.built) head.g.scale.setScalar(K); qteUI(false); if (BLK) black(0); P.Q = null; P.W = null; P.on = false; P.mode = null; P.site = null; P.R = null; hideAll(); P.cool = (60 + Math.random() * 60) * (night() ? 0.7 : 1); }
   P.force = (mode) => { if (!P.eligible()) return false; P.cool = 0; return start(mode || 'peek'); };
   P.stop = stop;
 
+  const footOK = () => App.mode === 'play' && save.car === ANOM.ID && Foot.on && Foot.state === 'walk' && !Race.on && !Suit.on && !Mech.on && !Fly.on && !Mi && !(typeof Hatch !== 'undefined' && Hatch.on);
   P.tick = function (dt) {
+    if (P.cut) return;
+    if (P.on && P.mode === 'wake') { if (!Foot.on || App.mode !== 'play') { stop(); return; } P.lt += dt; if (!wakeTick(dt, P.lt)) stop(); return; }
     if (!P.on) {
-      if (!P.eligible()) return; P.cool -= dt; if (P.cool > 0) return; P.cool = 4;   /* nowhere to hide right now: look again in a moment */
+      const onFoot = footOK(); if (!P.eligible() && !onFoot) return; const rate = save.set.dev ? Dev.paleRate : 1; if (!(rate > 0)) return;
+      P.cool -= dt * rate; if (P.cool > 0) return; P.cool = 4;   /* nowhere to hide right now: look again in a moment */
+      if (onFoot) { start('grab'); return; }
       const slow = Math.abs(car.speed) < 2.5, r = Math.random(), mode = slow ? (r < 0.35 ? 'jump' : r < 0.6 ? 'roof' : r < 0.85 ? 'peek' : 'stand') : r < 0.25 ? 'roof' : r < 0.5 ? 'road' : r < 0.75 ? 'chase' : r < 0.88 ? 'peek' : 'stand';
       if (!start(mode) && mode !== 'peek') start('peek'); return;
     }
@@ -362,6 +510,18 @@ const Pale = (function () {
     if (P.mode === 'peek' && P.rt == null && lt > 6 && lt < 8.4 && Snd.ok && Math.random() < dt * 5) Snd.noiseHit(Snd.ctx.currentTime, 0.025, sndAt(0.04), 1800 + Math.random() * 1200, 6000, Snd.sfx);   /* wet clicks as the jaw unhinges */
     head.glint.forEach((m) => m.visible = !!car.lights || !night());
   };
-  P.st = () => ({ ph: P.R && P.R.ph, on: P.on, mode: P.mode, lt: P.lt, rt: P.rt, cool: P.cool, kind: P.site && P.site.kind, sightings: P.sightings, head: P.built && head.g.visible ? head.g.position.toArray() : null, fingers: P.built ? fingers.filter((f) => f.m.visible).length : 0, body: P.built && body.torso.m.visible });
+  /* the dev panel (11_ui.js, Dev tab): play any of its scares now, force the quicktimes, reset its strength */
+  P.dev = function (m) {
+    if (m === 'reset') { SPV().esc = 0; writeSave(); UI.toast('The pale thing is back to easy', 'info'); return; }
+    if (m.startsWith('out')) { Dev.paleOut = { outA: 'auto', outW: 'win', outL: 'lose' }[m] || 'auto'; return; }
+    if (App.mode === 'pause') UI.closeMenu();
+    if (m === 'tube') { stop(); P.toLab(); return; }
+    if (save.car !== ANOM.ID) { UI.toast('Your car has to be the Anomaly for this', 'bad'); return; }
+    if (m === 'grab') { if (!Foot.on) { UI.toast('Get out of the Anomaly first (F)', 'bad'); return; } stop(); start('grab'); return; }
+    if (Foot.on) { UI.toast('Get in the Anomaly first (F)', 'bad'); return; }
+    stop(); P.devForce = true; const mode = { roadA: 'road', roadL: 'road', qte: 'roof' }[m] || m; let ok = false; try { ok = P.force(mode); } finally { P.devForce = false; }
+    if (ok && m === 'roadA') P.R.leap = false; if (ok && m === 'roadL') P.R.leap = roofy(); if (!ok) UI.toast('Nowhere for it to do that here', 'bad');
+  };
+  P.st = () => ({ cut: P.cut && P.cut.kind, ct: P.cut && P.cut.t, q: P.Q && { you: P.Q.you, it: P.Q.it }, esc: SPV().esc, ph: P.R && P.R.ph, on: P.on, mode: P.mode, lt: P.lt, rt: P.rt, cool: P.cool, kind: P.site && P.site.kind, sightings: P.sightings, head: P.built && head.g.visible ? head.g.position.toArray() : null, fingers: P.built ? fingers.filter((f) => f.m.visible).length : 0, body: P.built && body.torso.m.visible });
   return P;
 })();

@@ -197,10 +197,10 @@ Sta.objective = function () { if (Sta.lv === 'lab') { Sta.obj = Lab.objective();
 /* ---------- every frame ---------- */
 Sta.frame = function (dt) {
   dt = Math.min(dt, 0.05); if (!Sta.paused) { App.time += dt; Sta.t = (Sta.t || 0) + dt;
-    if (Sta.dead) Sta.dying(dt); else { Sta.move(dt); Sta.weapons(dt); Sta.triggers(); }
+    if (Sta.dead) Sta.dying(dt); else if (Sta.lv === 'lab' && Lab.tube) Lab.tubeTick(dt); else { Sta.move(dt); Sta.weapons(dt); Sta.triggers(); }
     Sta.stepDoors(dt); Sta.flow(dt); for (const a of Sta.aliens) if (!a.dead) Sta.think(a, dt); if (Sta.lv === 'lab') Lab.brain(dt); else { Sta.hunterBrain(dt); if (Sta.queen) Sta.queenBrain(dt); } Sta.fx(dt); Sta.lights(dt); Sta.sounds(dt); }
   Sta.camera(dt); Sta.hud(); renderer.setRenderTarget(null); renderer.toneMappingExposure = 1.0; const ac = renderer.autoClear; renderer.autoClear = true; renderer.render(Sta.scene, camera);
-  if (!Sta.dead) { renderer.autoClear = false; renderer.clearDepth(); Sta.vmCam.aspect = camera.aspect; Sta.vmCam.updateProjectionMatrix(); renderer.render(Sta.vm, Sta.vmCam); } renderer.autoClear = ac;
+  if (!Sta.dead && !(Sta.lv === 'lab' && Lab.tube)) { renderer.autoClear = false; renderer.clearDepth(); Sta.vmCam.aspect = camera.aspect; Sta.vmCam.updateProjectionMatrix(); renderer.render(Sta.vm, Sta.vmCam); } renderer.autoClear = ac;
 };
 Sta.cell = (x, z) => [Math.floor(x / Sta.CELL), Math.floor(z / Sta.CELL)];
 /* can a body stand here? walls and shut doors block */

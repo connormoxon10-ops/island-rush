@@ -789,7 +789,7 @@ const save = { money: 600, rep: 0, law: { won: 0, part: 0, lost: 0, settled: 0, 
   tokens: 0, stolen: {}, jack: null, jn: 0, heist: { prev: null, done: 0 }, int: { apts: {}, fit: 0, gym: 0, meals: 0, swims: 0, jail: 0, nights: 0, rooms: 0, banks: {}, acct: 0 }, surf: { best: 0, sessions: 0 }, dune: { races: 0, wins: 0, best: 0 }, mech: { jobs: 0, sum: 0, rush: 0, best: 0, saved: 0 }, wk: { slots: [null, null, null], cur: null, flights: 0, done: {}, best: { alt: 0, spd: 0 } },
   set: { quality: 'high', autoq: true, autoPick: null, traffic: 'high', music: true, vol: 0.8, units: 'kmh', fov: 76, cycle: 1, shake: true, hud: true, dev: false, suits: 'on', finv: false, fassist: true } };
 /* developer mode: session-only cheat/debug state (only active while save.set.dev is on) */
-const Dev = { god: false, nit: false, power: 1, grip: 1, ts: 1, hud: false, hbox: false, free: false, fx: 0, fy: 0, fz: 0, fyaw: 0, fpitch: 0, ema: 0.016, t: 0 };
+const Dev = { paleRate: 1, paleOut: 'auto', god: false, nit: false, power: 1, grip: 1, ts: 1, hud: false, hbox: false, free: false, fx: 0, fy: 0, fz: 0, fyaw: 0, fpitch: 0, ema: 0.016, t: 0 };
 const devOn = (k) => !!(save.set.dev && Dev[k]);
 save.story = { ch: 0, st: 0, base: {}, fin: 0 };   /* Story Mode's progress (only used in the story save) */
 function loadSave() {
@@ -800,6 +800,7 @@ function loadSave() {
         save.orbit = { trips: o.trips | 0, docks: o.docks | 0, salvage: o.salvage | 0, bio: o.bio === true, liv: o.liv === 'bio' ? 'bio' : 'pearl', sta: st ? { cp: clamp(st.cp | 0, 0, 3), won: st.won === true, tries: st.tries | 0 } : undefined }; if (!save.orbit.sta) delete save.orbit.sta; else if (save.orbit.sta.won && save.owned) save.owned.brood = true; }
       if (s.gar) { const g = s.gar, d = save.gar; for (const k of ['wall', 'ext', 'trim', 'floor', 'light', 'neon']) if (Number.isInteger(g[k]) && g[k] >= 0) d[k] = g[k]; if (typeof g.sign === 'string' && g.sign) d.sign = g.sign.slice(0, 16); if (g.bays === 6 || g.bays === 8) d.bays = g.bays; d.seen = g.seen ? 1 : 0; Object.assign(d.decor, g.decor || {}); d.slots = Object.assign({}, g.slots || {}); }
       Object.assign(save.owned, s.owned || {}); save.owned.rook = true;
+      save.pale = { esc: s.pale && isFinite(s.pale.esc) ? clamp(s.pale.esc | 0, 0, 99) : 0 };   /* how many times you've thrown the pale thing off (15_secretpale.js) */
       /* the biolab under Fairhaven (15_secretlab.js): where the Anomaly is got now. Anyone who had it before it was moved there loses it once */
       { const L = s.lab && typeof s.lab === 'object' ? s.lab : null; save.lab = { puz: L ? clamp(L.puz | 0, 0, 3) : 0, cp: L ? clamp(L.cp | 0, 0, 3) : 0, core: !!(L && L.core === true), done: !!(L && L.done === true), rifle: !!(L && L.rifle === true), tries: L ? Math.max(0, L.tries | 0) : 0, lost: !!(L && L.lost === true) };
         if (save.owned.anomaly && !save.lab.done) { delete save.owned.anomaly; save.lab.lost = true; } } Object.assign(save.cc, s.cc || {}); if (!s.cc && s.color) save.cc.rook = s.color;
@@ -33989,6 +33990,7 @@ UI.devFree = function (on) {
 };
 UI.devAct = function (id) {
   const close = () => { if (App.mode === 'pause') UI.closeMenu(); };
+  if (id.startsWith('pale:')) { const m = id.slice(5); Pale.dev(m); if (m.startsWith('out') || m === 'reset') UI.renderPane(); return; }
   if (id === 'cash1') save.money += 1000; else if (id === 'cash10') save.money += 10000; else if (id === 'cash100') save.money += 100000;
   else if (id === 'unlock') { for (const d of CARS) if (!d.stolen && !d.kit && !d.service) save.owned[d.id] = true; UI.toast('All cars unlocked', 'good'); }
   else if (id === 'maxup') { for (const k in save.up) save.up[k] = 5; refreshTune(); car.nitro = tune.nitroMax; }
@@ -34261,6 +34263,11 @@ UI.renderPane0 = function () {
       row(HN + ': ' + (save.owned[HP.id] ? 'done · ' + HP.short + ' owned' : Heist.phase), grp(btn('hz:start', 'Start at the ramp'), btn('hz:cue', 'Bring the wagon round', Heist.phase !== 'armed'), btn('hz:board', 'Skip the jump (into the wagon)'), btn('hz:take', 'Take the ' + HP.short), btn('hz:home', 'Skip to the garage', Heist.phase !== 'escape' && Heist.phase !== 'ride'))) +
       row('Heist progress', grp(btn('hz:reset', 'Reset ' + HN), btn('hz:give', 'Give me the ' + HP.short))) + row('Train speed', grp(btn('hz:v0', 'Stop'), btn('hz:v8', 'Slow'), btn('hz:v16', 'Heist'), btn('hz:v22', 'Normal'), btn('hz:v40', 'Fast')));
     h += '<div class="sect">Missions</div>' + row('Current run', grp(btn('done', 'Complete run', !Mi && !VM.m))) + row('Progress', grp(btn('all3', 'All missions 3★'), btn('clrdone', 'Reset missions'))) + row('Friendships', grp(btn('relmax', 'Max all friends'), btn('relreset', 'Reset friends')));
+    const po = (k, l) => btn('pale:' + k, (Dev.paleOut === { outA: 'auto', outW: 'win', outL: 'lose' }[k] ? '● ' : '') + l);
+    h += '<div class="sect">The pale thing</div>' + row('Spawn rate', sl('dPale', 'dpale', 0, 10, 0.5, Dev.paleRate), 'dpale') +
+      row('Play now (in the Anomaly)', grp(btn('pale:peek', 'Peek'), btn('pale:stand', 'Far watcher'), btn('pale:roof', 'Roof drop'), btn('pale:roadA', 'Road · steps aside'), btn('pale:roadL', 'Road · leaps on'), btn('pale:chase', 'Chase'), btn('pale:qte', 'Roof quicktime'), btn('pale:jump', 'Jump scare'))) +
+      row('On foot', grp(btn('pale:grab', 'Grab me'), btn('pale:tube', 'Wake in the tube'))) + row('Quicktimes', grp(po('outA', 'Normal'), po('outW', 'Always win'), po('outL', 'Always lose'))) +
+      row('Strength', grp(btn('pale:reset', 'Reset to easy (escapes: ' + ((save.pale && save.pale.esc) || 0) + ')')));
     h += '<div class="sect">Debug</div>' + row('Stats overlay ( ` )', dseg('hud', Dev.hud)) + row('Show hitboxes ( Y )', dseg('hbox', Dev.hbox)) + (Dev.hbox ? '<div class="note">Green trunks · cyan tree crowns (planes only) · magenta rocks · yellow poles and tanks · red buildings and roofs · blue cars · white you · orange plane and boat test points. Drawn see-through around you.</div>' : '') + row('Free camera ( V )', dseg('free', Dev.free)) + row('Free camera tools', grp(btn('drop', 'Drop car at camera', !Dev.free))) +
       '<div class="note">Free camera: WASD fly · Space / Z up / down · Shift fast · drag to look. Resume to use it.</div>' + row('Developer mode', grp(btn('off', 'Turn off')));
   } else if (App.tab === 'collection') {
@@ -34302,7 +34309,7 @@ UI.renderPane = function () {
   try { UI.renderPane0(); } catch (e) { console.error(e); E.pane.innerHTML = '<div class="sect">This page could not be drawn</div><p>Something in this save tripped it up. The rest of the menu still works.</p><p class="hint" style="opacity:.7;font-size:12px">' + esc(String(e && e.message || e)).slice(0, 200) + '</p>'; E.pane.scrollTop = 0; }
 };
 UI.sliderLabel = function (k, el) {
-  el.textContent = k === 'fov' ? save.set.fov + '°' : k === 'vol' ? Math.round(save.set.vol * 100) + '%' : k === 'dpower' ? '×' + Dev.power.toFixed(2) : k === 'dgrip' ? '×' + Dev.grip.toFixed(2) : k === 'dts' ? '×' + Dev.ts.toFixed(2) : todStr(App.tod);
+  el.textContent = k === 'dpale' ? (Dev.paleRate > 0 ? '×' + Dev.paleRate : 'off') : k === 'fov' ? save.set.fov + '°' : k === 'vol' ? Math.round(save.set.vol * 100) + '%' : k === 'dpower' ? '×' + Dev.power.toFixed(2) : k === 'dgrip' ? '×' + Dev.grip.toFixed(2) : k === 'dts' ? '×' + Dev.ts.toFixed(2) : todStr(App.tod);
 };
 /* the map canvas is rebuilt every time the Map tab is drawn, so look it up fresh: E caches the first element it finds and would hand back a detached canvas from the second visit on */
 UI.mapDraw = function () { const cv = document.getElementById('fmap'); if (cv && App.mode === 'pause' && App.tab === 'map') WorldMap.drawFull(cv); };
@@ -34349,7 +34356,7 @@ function bindUI() {
   E.pane.addEventListener('input', (e) => {
     const s = e.target.getAttribute && e.target.getAttribute('data-slider'); if (!s) return; const v = +e.target.value;
     if (s.slice(0, 3) === 'tu:') { Setup.onSlider(s.slice(3), v); return; }
-    if (s === 'fov') save.set.fov = v; else if (s === 'vol') { save.set.vol = v; if (App.onSetting) App.onSetting('vol'); } else if (s === 'tod') App.tod = v; else if (s === 'dpower') { Dev.power = v; refreshTune(); } else if (s === 'dgrip') { Dev.grip = v; refreshTune(); } else if (s === 'dts') Dev.ts = v;
+    if (s === 'dpale') Dev.paleRate = v; else if (s === 'fov') save.set.fov = v; else if (s === 'vol') { save.set.vol = v; if (App.onSetting) App.onSetting('vol'); } else if (s === 'tod') App.tod = v; else if (s === 'dpower') { Dev.power = v; refreshTune(); } else if (s === 'dgrip') { Dev.grip = v; refreshTune(); } else if (s === 'dts') Dev.ts = v;
     const lab = e.target.parentNode.querySelector('[data-val]'); if (lab) UI.sliderLabel(s, lab);
   });
   E.tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) UI.tabTo(b.dataset.tab); });
@@ -34395,6 +34402,7 @@ function onKey(code) {
   if (GOpen.key(code)) return;   /* the grand-opening banner (14_gopen.js) */
   if (App.mode === 'title') { if (code === 'Enter' || code === 'Space') App.start(); return; }
   if (App.mode === 'cut' || Cut.on) { Cut.key(code); return; }
+  if (App.mode === 'pale') return;   /* the pale thing has you: no menus mid-scene (15_secretpale.js) */
   if (App.mode === 'court') { Court.key(code); return; }
   if (App.mode === 'shop') { Shop.key(code); return; }
   if (App.mode === 'vm') { VM.key(code); return; }
@@ -34466,6 +34474,7 @@ function bindInput() {
     if (Gate.lock) { if (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Shift|Control|Alt|Meta|CapsLock|Tab)/.test(e.code)) return; e.preventDefault(); if (!e.repeat) Gate.key(e.code); return; }   /* the password lock takes every key (11_gate.js) */
     if (News.open && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(F\d+|Shift|Control|Alt|Meta|CapsLock|Tab)/.test(e.code)) { e.preventDefault(); if (!e.repeat) News.key(e.code); return; }   /* what's new takes the keys while it is up (11_news.js) */
     if (Bust.on) { e.preventDefault(); if (!e.repeat) Bust.key(e.code); return; }
+    if (e.code === 'Space' && Pale.mashing()) { e.preventDefault(); if (!e.repeat) Pale.press(); return; }   /* a quicktime takes Space (15_secretpale.js) */
     if (App.mode === 'wk') { if (/^(Arrow|Space|Tab|Key|Digit|Backspace|Delete|Comma|Period|Shift)/.test(e.code) && (!(e.ctrlKey || e.metaKey) || /^Key[ZY]$/.test(e.code))) e.preventDefault(); } else if (game(e.code)) e.preventDefault(); if (e.repeat) return; Keys[e.code] = true; onKey(e.code);
   });
   window.addEventListener('keyup', (e) => { Keys[e.code] = false; });
@@ -40429,7 +40438,7 @@ Lab.tex = function (kind) {
 };
 Lab.mats = function () { if (Lab.M) return Lab.M; const s = (c, r, m, o) => new THREE.MeshStandardMaterial(Object.assign({ color: lc(c), roughness: r, metalness: m || 0 }, o || {}));
   return (Lab.M = { pale: s(0xe8e4dc, 0.55), paleD: s(0xa9a29a, 0.6), flesh: s(0x8f8680, 0.4), red: s(0xb5121b, 0.3, 0, { emissive: lc(0x2a0004) }), black: s(0x050505, 0.1, 0.6), tooth: s(0xf4f0e4, 0.3), shell: s(0xe9e4ea, 0.35, 0.15), vio: s(0x9a7fb0, 0.3, 0.2, { emissive: lc(0x241830) }),
-    metal: s(0x8a9095, 0.45, 0.6), desk: s(0x5c6266, 0.6, 0.4), screen: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.9, 0.75) }), glass: s(0x9fc8c0, 0.05, 0.1, { transparent: true, opacity: 0.28, depthWrite: false }), fluid: s(0x4a6a58, 0.2, 0, { transparent: true, opacity: 0.55, emissive: lc(0x0c2a1c) }),
+    metal: s(0x8a9095, 0.45, 0.6), desk: s(0x5c6266, 0.6, 0.4), screen: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.9, 0.75) }), glass: s(0x9fc8c0, 0.05, 0.1, { transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }), fluid: s(0x4a6a58, 0.2, 0, { transparent: true, opacity: 0.55, emissive: lc(0x0c2a1c), side: THREE.DoubleSide }),
     pearl: s(0xf1ece4, 0.2, 0.15, { emissive: lc(0x302a24) }), bars: s(0x3a3f42, 0.5, 0.7), paper: s(0xe8e6de, 0.9) }); };
 /* the props: desks and screens, a weapons locker, cages, the tanks (some hold failed copies that break out), pipes, the control room and its core */
 Lab.props = function (S, P, floors, room) {
@@ -40444,8 +40453,8 @@ Lab.props = function (S, P, floors, room) {
   TP.forEach(([i, j], k) => { const g = new THREE.Group(); g.position.set(cx(i), 0, cz(j)); S.add(g); const gl = new THREE.Mesh(cyl(0.95, 2.7), M.glass); gl.position.y = 1.45; g.add(gl); const fl = new THREE.Mesh(cyl(0.9, 2.4), M.fluid); fl.position.y = 1.35; g.add(fl);
     const base = new THREE.Mesh(cyl(1.05, 0.25), M.metal); base.position.y = 0.12; g.add(base); const top = new THREE.Mesh(cyl(1.05, 0.2), M.metal); top.position.y = 2.85; g.add(top); let who = null;
     if (k % 2 === 0) { who = Lab.mk('y'); who.scale.setScalar(0.62); who.position.y = 0.45; who.rotation.y = Math.random() * TAU; g.add(who); }
-    else { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), M.flesh); b.scale.set(0.35, 0.55, 0.3); b.position.y = 1.3; g.add(b); }
-    Lab.tanks.push({ g, gl, fl, who, i, j, broke: false, copy: k % 2 === 0 }); });
+    let blob = null; if (!who) { blob = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), M.flesh); blob.scale.set(0.35, 0.55, 0.3); blob.position.y = 1.3; g.add(blob); }
+    Lab.tanks.push({ g, gl, fl, who, blob, i, j, broke: false, copy: k % 2 === 0 }); });
   Sta.tanks = []; /* (the station's tanks: none here) */
   /* the ducts: pipes along the walls */
   for (const [x0, x1, z] of [[cx(4) - 1.3, cx(14) + 1.3, cz(15) - 1.25], [cx(4) - 1.3, cx(14) + 1.3, cz(15) + 1.25]]) { const p = P(cyl(0.12, x1 - x0), M.metal, (x0 + x1) / 2, 2.6, z); p.rotation.z = Math.PI / 2; }
@@ -40521,12 +40530,14 @@ Lab.hurtPale = function (a, dmg, at, dir) { a.stag = Math.min(1.2, (a.stag || 0)
 
 /* ---------- entering, leaving, checkpoints ---------- */
 Lab.enter = function (sv) {
+  if (Lab.captive) { sv.won = false; Lab.lock = null; Lab.carry = false; Lab.tubeDone = false; Sta.reset(0); UI.toast('…where are you?', 'bad'); Sta.say('You\'re in a tank, under fluid. Break the glass: mash Space!'); return; }
   sv.won = !!(sv.core || sv.done); Lab.lock = null; Lab.carry = false; Sta.reset(sv.won ? 0 : Math.min(3, sv.cp));
   UI.toast(sv.won ? 'The lab is silent now' : sv.cp ? 'Back in the lab · checkpoint ' + sv.cp : 'THE LAB UNDER FAIRHAVEN · click to look with the mouse · find the main control room', sv.won ? 'info' : 'good');
   Sta.say(sv.won ? 'Whatever was here is gone. Climb back up the stairs (E) whenever you like.' : 'This is where they made it. Something is breathing in the dark.');
 };
 Lab.exited = function () {
   const sv = Lab.SV(); if (Snd.ok) Snd.loopSet('labSiren', 600, 0);
+  if (Lab.captive) { Lab.captive = false; Lab.tubeDone = false; Lab.tube = null; Lab.lock = null; Lab.tubeUI(false); sv.won = !!(sv.core || sv.done); UI.toast('You got out. The Anomaly is parked by the fountain.', 'good'); return; }
   if (Lab.carry) { sv.core = true; sv.cp = 0; Lab.carry = false; Lab.lock = null; writeSave(); UI.toast('🥚 YOU GOT OUT WITH THE CORE · it\'s in your Inventory · put it in the INCUBATOR in your garage', 'good'); Lab.hint = 1; }
   else UI.toast(sv.core ? 'You have the core · take it to your garage' : 'Back up in the park', 'info');
 };
@@ -40534,6 +40545,7 @@ Lab.reset = function (cp) {
   const sv = Lab.SV(), won = sv.won, cx = Sta.cx, cz = Sta.cz; Lab.lock = null; Lab.carry = false; Lab.wakeT = 0; Lab.spawnT = 6; Lab.toldP = false;
   for (const T of Lab.tanks) { T.broke = false; T.gl.visible = T.fl.visible = true; if (T.who) T.who.visible = true; }
   if (Lab.coreM) Lab.coreM.visible = cp < 4 && !won; if (Lab.coreL) Lab.coreL.visible = cp < 4 && !won;
+  if (Lab.tanks[Lab.TK] && Lab.tanks[Lab.TK].blob) Lab.tanks[Lab.TK].blob.visible = true; if (Lab.captive) { Lab.resetCaptive(); return; }
   if (won) { Sta.hunter = null; Lab.pale = null; return; }
   const lurk = [['f', 20, 3, 0], ['f', 23, 5, 0], ['w', 16, 2, 0, 1], ['f', 8, 23, 2], ['w', 7, 15, 2, 1], ['w', 11, 15, 2, 1], ['w', 4, 18, 2, 1], ['y', 18, 25, 3], ['y', 24, 21, 3], ['f', 22, 26, 3]];
   if (cp < 4) for (const [k, i, j, sec, ceil] of lurk) if (sec >= cp) Sta.spawn(k, cx(i), cz(j), { state: 'idle', sec, ceil: !!ceil });
@@ -40544,7 +40556,7 @@ Lab.reset = function (cp) {
   else { Lab.carry = true; Lab.lock = { t: 150 }; if (cell) { cell.lock = 0; cell.forced = true; } P.x = cx(25); P.z = cz(25); P.state = 'chase'; Sta.hp = 100; Sta.hasRifle = true; Sta.wep = 'rifle'; Sta.res = Math.max(Sta.res, 60);
     for (const [i, j] of [[17, 21], [13, 22], [9, 21], [4, 20], [8, 15]]) { const g = new THREE.Group(); g.position.set(cx(i) + 0.4, 0.35, cz(j) - 0.3); const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.36), Sta.pickM.H); g.add(b); Sta.scene.add(g); Sta.picks.push({ k: 'H', m: g, x: g.position.x, z: g.position.z }); } }
 };
-Lab.objective = function () { const sv = Lab.SV(); return sv.won ? 'The lab is empty · climb back up the stairs (E)' : Lab.lock ? 'LOCKDOWN · get back to the stairwell with the core' : !Sta.hasRifle ? 'Search the security room for a weapon' : Sta.cp >= 3 ? 'Take the core from the main control room' : 'Find the main control room, deep in the lab'; };
+Lab.objective = function () { const sv = Lab.SV(); if (Lab.captive) return Lab.tube ? 'Break out of the tank · mash Space' : 'LOCKDOWN · get back up the stairs to the park'; return sv.won ? 'The lab is empty · climb back up the stairs (E)' : Lab.lock ? 'LOCKDOWN · get back to the stairwell with the core' : !Sta.hasRifle ? 'Search the security room for a weapon' : Sta.cp >= 3 ? 'Take the core from the main control room' : 'Find the main control room, deep in the lab'; };
 Lab.nearCore = () => Lab.coreM && Lab.coreM.visible && Math.hypot(Sta.p.x - Sta.cx(Lab.CORE.i), Sta.p.z - Sta.cz(Lab.CORE.j)) < 2.4;
 Lab.prompt = () => Lab.nearCore() ? 'E · take the core' : '';
 Lab.use = function () { if (Lab.nearCore()) { Lab.take(); return true; } return false; };
@@ -40554,6 +40566,50 @@ Lab.take = function () {
   Lab.lock = { t: 150 }; Lab.wakeT = 2.6; Lab.spawnT = 8; Sta.blackout = 1.6; Sta.shake = 0.8; Sta.objective();
   if (Snd.ok) { Sta.roar(0.7); const t = Snd.ctx.currentTime; for (let k = 0; k < 4; k++) Snd.tone(t + k * 0.5, 880, 0.35, 'square', 0.05, 2400, 0.01, Snd.sfx); }
   Sta.say('LOCKDOWN. Something in the containment cell is waking up. Get back to the stairwell. RUN.'); UI.toast('🚨 LOCKDOWN · 2:30 to get out', 'bad');
+};
+/* ---------- taken: the pale thing grabbed you out in the world (15_secretpale.js) and you wake in one of the specimen tanks. Mash Space to
+   crack the glass before the fluid fills it (too slow and you black out, and come to for another go). Break out and the lab locks down: the
+   pale thing is loose. Get back up the stairs to the park, where the Anomaly is parked by the fountain. ---------- */
+Lab.TK = 7;   /* the tank at (18,16): no failed copy in it */
+Lab.resetCaptive = function () {
+  const cx = Sta.cx, cz = Sta.cz, T = Lab.tanks[Lab.TK]; if (T.blob) T.blob.visible = false;
+  if (!Lab.tubeDone) { Sta.p.set(cx(T.i), 0, cz(T.j)); Lab.tube = { you: 0, air: 1, out: 0 }; }
+  else { T.broke = true; T.gl.visible = T.fl.visible = false; Sta.p.set(cx(T.i) + 1.6, 0, cz(T.j) - 1.4); Lab.tube = null; }
+  const dx = cx(21) - Sta.p.x, dz = cz(14) - Sta.p.z; Sta.yaw = Math.atan2(-dx, -dz); Sta.pitch = 0; Sta.vel.x = Sta.vel.z = 0;
+  Sta.hp = 100; Sta.hasRifle = true; Sta.wep = 'rifle'; Sta.res = Math.max(Sta.res || 0, 60); Sta.mag = Math.max(Sta.mag || 0, 30);
+  for (const [k, i, j, ceil] of [['f', 20, 3], ['f', 23, 5], ['w', 16, 2, 1], ['y', 21, 10], ['f', 8, 2], ['w', 21, 8, 1]]) Sta.spawn(k, cx(i), cz(j), { state: 'idle', sec: 0, ceil: !!ceil });
+  const cell = Sta.doors.find((d) => d.i === Lab.CELLD.i && d.j === Lab.CELLD.j), P = Lab.pale = Sta.spawn('p', cx(28), cz(23), { state: 'sleep' }); P.yaw = -Math.PI / 2; Sta.hunter = P;
+  if (!Lab.tubeDone) { if (cell) cell.lock = 999; Lab.lock = null; }
+  else { if (cell) { cell.lock = 0; cell.forced = true; } P.x = cx(25); P.z = cz(25); P.state = 'chase'; Lab.lock = { t: 150 }; Lab.spawnT = 8; }
+};
+Lab.tubeUI = function (on) {
+  if (!Lab.tubeEl) { const el = Lab.tubeEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:30;display:none';
+    el.innerHTML = '<div id="tubeTint" style="position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(40,90,60,.18),rgba(10,40,25,.65))"></div><svg id="tubeCrack" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0"><g stroke="rgba(230,245,240,.85)" stroke-width=".35" fill="none">' +
+      '<path d="M50 48 L38 30 L33 12 M38 30 L22 26 M50 48 L68 34 L80 18 M68 34 L86 40 M50 48 L44 70 L36 92 M44 70 L24 78 M50 48 L64 66 L72 88 M64 66 L88 70 M50 48 L30 50 L8 46 M50 48 L74 52 L96 56"/></g></svg>' +
+      '<div id="tubeFill" style="position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(rgba(70,140,100,.35),rgba(20,70,45,.75));border-top:2px solid rgba(160,230,190,.4)"></div><div id="tubeOut" style="position:absolute;inset:0;background:#000;opacity:0"></div>';
+    document.body.appendChild(el); }
+  Lab.tubeEl.style.display = on ? 'block' : 'none'; if (!on) Pale.qteUI(false);
+};
+/* each frame in the tube: the fluid rises; you can look about but not move */
+Lab.tubeTick = function (dt) {
+  const U = Lab.tube; Lab.tubeUI(true); Sta.vel.x = Sta.vel.z = 0; Sta.speed = 0; Sta.bob = Sta.bob || 0;
+  if (U.out > 0) { U.out -= dt; Lab.tubeEl.querySelector('#tubeOut').style.opacity = clamp(U.out > 1 ? 2.2 - U.out : U.out, 0, 1); if (U.out <= 0) { U.you = 0; U.air = 1; Sta.say('You come to. Still in the tube. Break the glass!'); } Pale.qteUI(false); return; }
+  if (Pale.autoMash(U, dt)) Lab.mash(); if (!Lab.tube) return; U.you = Math.max(0, U.you - dt * 0.04); U.air -= dt * (save.set.dev && Dev.paleOut === 'lose' ? 0.25 : 0.11);
+  if (U.air <= 0) { U.out = 2.2; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 1.2, 0.12, 80, 500, Snd.sfx); return; }
+  Pale.qteUI(true, U.you, 1 - U.air, 'GLASS', 'FLUID'); Lab.tubeEl.querySelector('#tubeCrack').style.opacity = U.you; Lab.tubeEl.querySelector('#tubeFill').style.height = ((1 - U.air) * 100) + '%';
+  Sta.pitch = clamp(Sta.pitch, -0.9, 0.9); Sta.shake = Math.max(Sta.shake, 0.08);
+};
+Lab.mash = function () {
+  const U = Lab.tube; if (!U || U.out > 0) return; U.you = Math.min(1, U.you + 0.065); Sta.shake = Math.max(Sta.shake, 0.3);
+  if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.05, 0.12 + 0.2 * U.you, 1200, 7000, Snd.sfx); if (U.you >= 1) Lab.breakOut();
+};
+/* the glass gives: out you fall, the alarms start, and the thing in containment wakes */
+Lab.breakOut = function () {
+  const T = Lab.tanks[Lab.TK], cx = Sta.cx, cz = Sta.cz; T.broke = true; T.gl.visible = T.fl.visible = false; Lab.tube = null; Lab.tubeDone = true; Lab.tubeUI(false);
+  Sta.splash(new THREE.Vector3(cx(T.i), 1.2, cz(T.j)), 18, 1.2); Sta.shake = 1; Sta.blackout = 0.6; Sta.p.x += 1.2; Sta.p.z -= 1.0;
+  if (Snd.ok) { Snd.noiseHit(Snd.ctx.currentTime, 0.6, 0.5, 1500, 9000, Snd.sfx); Sta.roar(0.6); const t = Snd.ctx.currentTime; for (let k = 0; k < 4; k++) Snd.tone(t + 0.6 + k * 0.5, 880, 0.35, 'square', 0.05, 2400, 0.01, Snd.sfx); }
+  Lab.lock = { t: 150 }; Lab.wakeT = 2.6; Lab.spawnT = 8; Sta.objective();
+  Sta.say('LOCKDOWN. Something in the containment cell is waking up. Get back up the stairs to the park. RUN.'); UI.toast('🚨 LOCKDOWN · 2:30 to get out', 'bad');
 };
 /* every frame in the lab: the pale thing, the lockdown, the tanks */
 Lab.brain = function (dt) {
@@ -41299,7 +41355,7 @@ const Pale = (function () {
     const R = P.R, v = Math.abs(car.speed), look = camera.position; P.gph += dt * Math.min(17, 7 + v * 0.25);
     if (P.mode === 'roof') {   /* it drops from a tree you pass under (or out of the dark above) */
       if (R.ph === 'wait') { const T = R.tree; let go = lt > 6; if (T) { const f = fwdOf(), along = (T.x - car.x) * f.x + (T.z - car.z) * f.z; go = go || along < 2; } else go = lt > 0.3; if (go) { R.ph = 'drop'; R.t0 = lt; R.from = T ? V(T.x, T.y + (T.can ? T.can[2] - T.y + 0.5 : 5), T.z) : null; } return true; }
-      if (R.ph === 'drop') { const u = (lt - R.t0) / 0.55, C = Jcling(); if (u >= 1) { R.ph = 'ride'; R.t0 = lt; land(); rig(C); return true; }
+      if (R.ph === 'drop') { const u = (lt - R.t0) / 0.55, C = Jcling(); if (u >= 1) { qteBegin(R, lt); rig(C); return true; }
         const top = car.body.localToWorld(V(0, (CUR.top || 1.46), 0)), from = R.from || top.clone().add(V(0, 7, 0)), p = arcP(from, top, u, R.from ? 1.5 : 0), J = Jgallop(p.x, p.y - 1.1 * K, p.z, car.yaw + Math.PI, 0, { ext: true, look });
         rig(blend(J, C, sm(0.35, 1, u))); return true; }
     }
@@ -41309,7 +41365,7 @@ const Pale = (function () {
         if (along < -4 || lt > 14) return false;
         if (ttr < (R.leap ? 0.38 : 0.42) || along < (R.leap ? 5 : 6)) { R.ph = R.leap ? 'leap' : 'aside'; R.t0 = lt; R.from = J; R.side = Math.sign(((R.x - car.x) * rightOf().x + (R.z - car.z) * rightOf().z)) || 1; R.sx = R.x; R.sz = R.z; } return true; }   /* it steps away from your line */
       if (R.ph === 'aside') { const u = sm(0, 0.3, lt - R.t0), r = rightOf(), x = R.sx + r.x * R.side * 3.2 * u, z = R.sz + r.z * R.side * 3.2 * u; rig(Jstand(x, z, Math.atan2(car.x - x, car.z - z), { look, hunch: 0.4 + 0.3 * u, roll: 0.3, jaw: 0.5 })); return lt - R.t0 < 4 && Math.hypot(x - car.x, z - car.z) < 60; }
-      if (R.ph === 'leap') { const u = (lt - R.t0) / 0.5, C = Jcling(); if (u >= 1) { R.ph = 'ride'; R.t0 = lt; land(); rig(C); return true; }
+      if (R.ph === 'leap') { const u = (lt - R.t0) / 0.5, C = Jcling(); if (u >= 1) { qteBegin(R, lt); rig(C); return true; }
         const lift = 2.4 * 4 * u * (1 - u) * 0.6; rig(shift(blend(R.from, C, sm(0.15, 1, u)), V(0, lift, 0))); return true; }
     }
     if (P.mode === 'chase') {   /* galloping on all fours behind you, then alongside your window, then onto the roof */
@@ -41318,20 +41374,162 @@ const Pale = (function () {
       const bz = Cam.view === 0 ? 8.5 : 3, bx = Cam.view === 0 ? 3.4 : 3.2;   /* in first person a little further ahead, where you can see it through the windscreen */
       if (R.ph === 'beside') { const p = rel(bx, bz + 0.3 * Math.sin(lt * 1.3)), jw = 0.4 + 0.4 * sm(1, 2.5, lt - R.t0); rig(Cam.view === 0 ? blend(Jgallop(p.x, p.y, p.z, car.yaw, P.gph, { look, jaw: jw }), Jrun(p.x, p.z, car.yaw, P.gph * 0.6, { look, jaw: jw }), sm(0, 0.5, lt - R.t0)) : Jgallop(p.x, p.y, p.z, car.yaw, P.gph, { look, jaw: jw })); if (lt - R.t0 > 3) { R.ph = roofy() ? 'leap' : 'drop back'; R.t0 = lt; R.from = p; } return true; }
       if (R.ph === 'drop back') { const u = lt - R.t0, p = rel(bx + u, bz - u * u * 9); if (u > 2) return false; rig(Jgallop(p.x, p.y, p.z, car.yaw, P.gph, { look, jaw: 0.6 })); return true; }
-      if (R.ph === 'leap') { const u = (lt - R.t0) / 0.5, from = rel(bx, bz), top = car.body.localToWorld(V(0, (CUR.top || 1.46), 0)), p = arcP(from, top, u, 1.6), C = Jcling(); if (u >= 1) { R.ph = 'ride'; R.t0 = lt; land(); rig(C); return true; }
+      if (R.ph === 'leap') { const u = (lt - R.t0) / 0.5, from = rel(bx, bz), top = car.body.localToWorld(V(0, (CUR.top || 1.46), 0)), p = arcP(from, top, u, 1.6), C = Jcling(); if (u >= 1) { qteBegin(R, lt); rig(C); return true; }
         rig(blend(Jgallop(p.x, p.y - u * (CUR.top || 1.46), p.z, car.yaw, P.gph, { ext: true, look }), C, sm(0.2, 1, u))); return true; }
     }
+    if (R.ph === 'qte') return qteTick(R, dt, lt);
+    if (R.ph === 'thrown') return thrownTick(R, dt, lt);
     if (R.ph === 'ride') { rig(Jcling({ jaw: sm(1.5, 4, lt - R.t0) })); if (lt - R.t0 > R.ride) { R.ph = 'off'; R.off = lt; } return true; }
     if (R.ph === 'off') return leapOff(R, lt);
     return false;
   }
+  /* ========== the quicktime: when it lands on your roof it reaches in through your window. Mash Space (or tap) to fill your bar before
+     its bar fills. Win and you throw it off. Lose and it pulls you out, flings you down the road and drags you off into the dark; you come to
+     by the road, and it's watching you from the trees before it bounds away. Each escape makes it stronger. ========== */
+  const SPV = () => save.pale || (save.pale = { esc: 0 });
+  let UIQ = null;
+  function qteUI(show, you, it, a, b) {
+    if (!UIQ) {
+      UIQ = document.createElement('div'); UIQ.id = 'paleQte'; UIQ.style.cssText = 'position:fixed;left:50%;bottom:20%;transform:translateX(-50%);z-index:45;width:min(86vw,460px);text-align:center;font:800 26px Rajdhani,system-ui,sans-serif;color:#fff;text-shadow:0 2px 8px #000;display:none;touch-action:none;cursor:pointer;user-select:none';
+      UIQ.innerHTML = '<div style="font-size:30px;letter-spacing:.08em">MASH <span style="border:2px solid #fff;border-radius:8px;padding:0 14px">SPACE</span></div><div style="font:600 14px system-ui;opacity:.8;margin:2px 0 10px">(or tap here)</div>' +
+        '<div style="display:flex;gap:10px;align-items:center;font:700 13px system-ui"><span id="pqA" style="width:48px;text-align:left">YOU</span><div style="flex:1;height:16px;background:#0008;border:1px solid #fff6;border-radius:8px;overflow:hidden"><div id="pqY" style="height:100%;width:0;background:#7dffb0"></div></div></div>' +
+        '<div style="display:flex;gap:10px;align-items:center;font:700 13px system-ui;margin-top:6px"><span id="pqB" style="width:48px;text-align:left">IT</span><div style="flex:1;height:16px;background:#0008;border:1px solid #fff6;border-radius:8px;overflow:hidden"><div id="pqI" style="height:100%;width:0;background:#ff4a4a"></div></div></div>';
+      document.body.appendChild(UIQ); UIQ.addEventListener('pointerdown', (e) => { e.preventDefault(); P.press(); });
+    }
+    UIQ.style.display = show ? 'block' : 'none'; if (!show) return;
+    UIQ.querySelector('#pqY').style.width = (you * 100) + '%'; UIQ.querySelector('#pqI').style.width = (it * 100) + '%'; UIQ.querySelector('#pqA').textContent = a || 'YOU'; UIQ.querySelector('#pqB').textContent = b || 'IT';
+  }
+  P.qteUI = qteUI;
+  let BLK = null; function black(o, txt) { if (!BLK) { BLK = document.createElement('div'); BLK.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:44;display:flex;align-items:center;justify-content:center;font:600 20px system-ui;color:#8a9692'; document.body.appendChild(BLK); } BLK.style.opacity = o; BLK.textContent = txt || ''; }
+  P.black = black;
+  /* is something waiting for Space? */
+  P.mashing = () => (P.on && P.R && P.R.ph === 'qte') || (typeof Lab !== 'undefined' && Sta.on && Sta.lv === 'lab' && !!Lab.tube);
+  P.press = function () { if (Sta.on && Sta.lv === 'lab' && Lab.tube) { Lab.mash(); return; } if (P.on && P.R && P.R.ph === 'qte') { P.Q.you = Math.min(1, P.Q.you + 0.075); if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.04, 0.08, 400, 2500, Snd.sfx); } };
+  /* the forced outcome from the dev panel: mash for you, or don't */
+  P.autoMash = (Q, dt) => { const o = save.set.dev && Dev.paleOut; if (o === 'win') { Q.am = (Q.am || 0) + dt; if (Q.am > 0.1) { Q.am = 0; return true; } } return false; };
+  /* where things are on the car: right-hand drive, so your window is on the right (-x); half the car's width, its roof, your eye */
+  function carFrame() { const b = car.body, hw = ((CUR.body && CUR.body.W) || 1.9) / 2, top = CUR.top || 1.46; return { b, hw, top, l: (x, y, z) => b.localToWorld(V(x, y, z)) }; }
+  /* it hangs over the side of the roof, its head upside down at your window, one arm reaching in for you */
+  function Jgrab(prog) {
+    const { l, hw, top } = carFrame(), E = EYE, br = 0.015 * Math.sin(App.time * 3), sl = (CUR.hl || 2.2) / 2.2;
+    const reach = l(-(hw + 0.15), E.y + 0.02, E.z + 0.1).lerp(l(E.x + 0.05, E.y + 0.03, E.z + 0.08), prog); reach.x += 0.03 * Math.sin(App.time * 13); reach.y += 0.03 * Math.sin(App.time * 11);
+    return { side: l(-1, 0, 0).sub(l(0, 0, 0)), spine: [l(-0.1, top + 0.08, -0.85 * sl), l(-0.2, top + 0.12 + br, -0.45 * sl), l(-0.32, top + 0.16 + br, -0.05 * sl), l(-0.45, top + 0.2, 0.25 * sl), l(-(hw - 0.1), top + 0.22, 0.4 * sl)],
+      sh: [l(-0.3, top + 0.22, 0.45 * sl), l(-(hw + 0.05), top + 0.2, 0.3 * sl)], el: [l(0.3, top + 0.5, 0.7 * sl), l(-(hw + 0.75), top - 0.1, E.z + 0.3)], wr: [l(0.55, top - 0.05, 0.9 * sl), reach], hd: [l(0, -0.55, 0.45).sub(l(0, 0, 0)), l(1, -0.2, 0).sub(l(0, 0, 0))],
+      hip: [l(-0.02, top + 0.08, -0.85 * sl), l(-0.27, top + 0.08, -0.85 * sl)], kn: [l(0.7, top + 0.48, -1.1 * sl), l(-(hw + 0.3), top + 0.43, -1.0 * sl)], an: [l(0.75, top - 0.47, -1.5 * sl), l(-(hw + 0.1), top - 0.52, -1.45 * sl)], toe: [l(0.7, top - 0.62, -1.65 * sl), l(-(hw + 0.05), top - 0.64, -1.6 * sl)],
+      curl: 0.35 + 0.4 * prog, nk: [l(-(hw + 0.2), top - 0.1, E.z + 0.45), l(-(hw + 0.3), E.y + 0.55, E.z + 0.35)], hp: l(-(hw + 0.28), E.y + 0.16, E.z + 0.25), roll: Math.PI, look: camera.position.clone(), jaw: 0.5 + 0.5 * prog, jk: 1.4 };
+  }
+  function rotJ(J, c, ax, ang) { const q = new THREE.Quaternion().setFromAxisAngle(ax, ang), f = (p) => p.clone().sub(c).applyQuaternion(q).add(c), o = Object.assign({}, J); for (const key of JK) o[key] = J[key].map(f); o.hp = f(J.hp); o.side = J.side.clone().applyQuaternion(q); o.hd = J.hd.map((d) => d.clone().applyQuaternion(q)); return o; }
+  function qteBegin(R, lt) { R.ph = 'qte'; R.t0 = lt; P.Q = { you: 0, it: 0, rate: Math.min(0.6, 0.2 + 0.06 * SPV().esc) }; land(); }
+  /* the camera swings round to your window (first person: you turn to look; otherwise a view from beside the car) */
+  function qteCam(k) { const { l, hw } = carFrame(); if (Cam.view === 0) { camera.rotateY(-1.05 * k); camera.rotateX(0.08 * k); return; }
+    const p = camera.position.clone().lerp(l(-(hw + 3.2), EYE.y + 0.6, EYE.z + 1.8), k); camera.position.copy(p); const q = camera.quaternion.clone(); camera.lookAt(l(-hw, EYE.y + 0.15, EYE.z)); camera.quaternion.copy(q.slerp(camera.quaternion, k)); }
+  function qteTick(R, dt, lt) {
+    const Q = P.Q, pt = lt - R.t0; if (P.autoMash(Q, dt)) Q.you = Math.min(1, Q.you + 0.075);
+    const won = Q.you >= 1; if (!won) Q.you = Math.max(0, Q.you - dt * 0.06); Q.it = Math.min(1, Q.it + dt * Q.rate * (save.set.dev && Dev.paleOut === 'lose' ? 1.6 : 1)); qteUI(true, Q.you, Q.it); Cam.shake = Math.max(Cam.shake, 0.15 + 0.4 * Q.it);
+    rig(Jgrab(sm(0, 1, Q.it))); qteCam(sm(0, 0.5, pt));
+    if (won) { qteUI(false); SPV().esc++; writeSave(); R.ph = 'thrown'; R.t0 = lt; R.from = Jgrab(0); const { l, hw } = carFrame(); R.to = l(hw + 5, 0, -6); R.to.y = gy(R.to.x, R.to.z); R.spinAx = l(0, 0, 1).sub(l(0, 0, 0)).normalize(); UI.toast('You threw it off!', 'good'); if (Snd.ok) Sta.screech(1); }
+    else if (Q.it >= 1) { qteUI(false); startCut('roof'); }
+    return true;
+  }
+  function thrownTick(R, dt, lt) {   /* flung off the car, tumbling away behind you */
+    const pt = lt - R.t0, u = Math.min(1, pt / 1.0), from = R.from.spine[2], p = arcP(from, R.to, u, 3); if (pt > 2.6) return false;
+    let G = Jgallop(p.x, p.y - 0.9 * K * (1 - u), p.z, car.yaw + 2.4, App.time * 20, { ext: true, look: camera.position, jk: 0 }); G = rotJ(G, G.spine[2], R.spinAx, pt * 9);
+    rig(blend(R.from, G, sm(0, 0.25, u))); return true;
+  }
+
+  /* ---------- cutscenes: the world holds still while it happens ---------- */
+  let ME = null;   /* a stand-in for you, for when it pulls you out of the car */
+  function mkMe() {
+    const g = new THREE.Group(), cloth = new THREE.MeshStandardMaterial({ color: lc(0x3a5a8c), roughness: 0.8 }), skin = new THREE.MeshStandardMaterial({ color: lc(0xc8987a), roughness: 0.6 }), pants = new THREE.MeshStandardMaterial({ color: lc(0x23262c), roughness: 0.8 }), hairM = new THREE.MeshStandardMaterial({ color: lc(0x2a1a10), roughness: 0.9 });
+    const cyl = (r1, r2, h, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 10), m); o.castShadow = true; return o; }, Me = { g, sh: [], el: [], hp: [], kn: [], ft: [] }; scene.add(g);
+    const t = cyl(0.17, 0.14, 0.52, cloth); t.position.y = 0.26; g.add(t); const chest = Me.chest = new THREE.Group(); chest.position.y = 0.5; g.add(chest);
+    const hd = Me.head = new THREE.Group(); hd.position.y = 0.12; chest.add(hd); const h = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), skin); h.position.y = 0.1; hd.add(h); const hr = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 10, 0, TAU, 0, 1.4), hairM); hr.position.y = 0.12; hd.add(hr);
+    for (const sd of [-1, 1]) { const s = new THREE.Group(); s.position.set(sd * 0.2, 0.05, 0); chest.add(s); const u = cyl(0.055, 0.048, 0.3, cloth); u.position.y = -0.15; s.add(u); const e = new THREE.Group(); e.position.y = -0.3; s.add(e); const f = cyl(0.045, 0.04, 0.28, cloth); f.position.y = -0.14; e.add(f);
+      const hn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), skin); hn.position.y = -0.31; e.add(hn); Me.sh.push(s); Me.el.push(e);
+      const p = new THREE.Group(); p.position.set(sd * 0.09, 0, 0); g.add(p); const th = cyl(0.075, 0.06, 0.42, pants); th.position.y = -0.21; p.add(th); const k = new THREE.Group(); k.position.y = -0.42; p.add(k); const sn = cyl(0.055, 0.045, 0.42, pants); sn.position.y = -0.21; k.add(sn);
+      const ft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.24), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 })); ft.position.set(0, -0.44, 0.06); k.add(ft); Me.hp.push(p); Me.kn.push(k); Me.ft.push(ft); }
+    g.visible = false; return Me;
+  }
+  /* the stand-in faces +z (as the car does): its limbs swing forward with negative x rotations */
+  function bendMe(a) { ME.chest.rotation.set(-(a.c || 0), 0, a.cz || 0); ME.head.rotation.set(-(a.h || 0), 0, a.hz || 0); for (let k = 0; k < 2; k++) { const sd = k ? 1 : -1; ME.sh[k].rotation.set(-a.s[k][0], 0, sd * a.s[k][1]); ME.el[k].rotation.x = -a.e[k]; ME.hp[k].rotation.set(-a.p[k][0], 0, sd * a.p[k][1]); ME.kn[k].rotation.x = -a.k[k]; } }
+  const T_ = () => App.time;
+  const flail = () => { const T = T_(); return { c: 0.5 * Math.sin(T * 9), h: 0.6 * Math.sin(T * 11), s: [[2.2 * Math.sin(T * 7), 0.6 + 0.8 * Math.sin(T * 5)], [2.2 * Math.sin(T * 7 + 2), 0.6 + 0.8 * Math.sin(T * 6 + 1)]], e: [-1.2 * Math.abs(Math.sin(T * 8)), -1.2 * Math.abs(Math.sin(T * 9 + 1))], p: [[1.2 * Math.sin(T * 6), 0.3 + 0.3 * Math.sin(T * 7)], [1.2 * Math.sin(T * 6 + 2.5), 0.3 + 0.3 * Math.sin(T * 5)]], k: [-1.3 * Math.abs(Math.sin(T * 8)), -1.3 * Math.abs(Math.sin(T * 7 + 1))] }; };
+  const SEATED = { c: 0.15, h: 0, s: [[1.0, 0.1], [1.0, 0.1]], e: [0.5, 0.5], p: [[1.5, 0.08], [1.5, 0.08]], k: [-1.5, -1.5] }, SPRAWL = { c: 0.1, h: 0.5, hz: 0.4, s: [[-0.4, 1.3], [0.3, 1.0]], e: [-0.4, -0.9], p: [[0.15, 0.35], [-0.1, 0.2]], k: [-0.3, -0.5] };
+  const DRAGGED = () => { const T = T_(); return { c: 0.15 * Math.sin(T * 4), h: 0.3 + 0.2 * Math.sin(T * 3), s: [[-2.7, 0.4 + 0.1 * Math.sin(T * 5)], [-2.6, 0.5]], e: [-0.3, -0.2], p: [[1.25, 0.05], [0.2, 0.35 + 0.1 * Math.sin(T * 4)]], k: [-0.05, -0.6] }; };
+  P.cut = null;
+  function startCut(kind) {
+    build(); if (!ME) ME = mkMe(); P.cut = { kind, t: 0, fp: kind === 'grab' ? !Foot.tp : Cam.view === 0 };
+    const C = P.cut; App.mode = 'pale'; for (const k in Keys) Keys[k] = false; qteUI(false);
+    if (kind === 'roof') { const F = carFrame(); C.F = F; C.rest = F.l(-(F.hw + 6.5), 0, -7); C.rest.y = gy(C.rest.x, C.rest.z); C.out = F.l(-1, 0, 0).sub(F.l(0, 0, 0)).setY(0).normalize(); car.vx = car.vz = car.speed = 0; car.w = 0; if (Snd.ok) Sta.screech(1.2); }
+    if (kind === 'grab') { const p = V(Foot.x, Foot.y, Foot.z), bk = camera.position.clone().sub(p).setY(0); if (bk.lengthSq() < 0.01) bk.set(0, 0, 1); bk.normalize(); if (!Foot.tp) { const f = V(0, 0, 0); camera.getWorldDirection(f); bk.set(-f.x, 0, -f.z).normalize(); }
+      C.p = p; C.bk = bk; C.sd = V(bk.z, 0, -bk.x); C.cam0 = camera.position.clone(); C.q0 = camera.quaternion.clone(); if (Snd.ok) { Sta.scratch(); } }
+  }
+  P.cutFrame = function (dt) {
+    dt = Math.min(dt, 0.05); App.time += dt; const C = P.cut; C.t += dt; const t = C.t; let J = null; P.lamp.intensity = 0; layer(false);
+    if (C.kind === 'roof') {   /* pulled out, flung down the road, dragged into the dark */
+      const F = C.F, l = F.l, side = l(-(F.hw + 4.2), EYE.y + 0.8, EYE.z - 2.6);
+      if (t < 0.5) { J = Jgrab(1); camera.position.copy(side); camera.lookAt(l(-F.hw, EYE.y + 0.1, EYE.z)); ME.g.visible = true; ME.g.position.copy(l(EYE.x, EYE.y - 0.5, EYE.z)); ME.g.quaternion.copy(car.body.quaternion); bendMe(SEATED); }
+      else if (t < 1.1) { const u = (t - 0.5) / 0.6, a = l(EYE.x, EYE.y - 0.5, EYE.z), b = l(-(F.hw + 0.1), EYE.y, EYE.z), c = l(-(F.hw - 0.2), F.top + 0.5, EYE.z), me = u < 0.5 ? a.lerp(b, u * 2) : b.lerp(c, (u - 0.5) * 2);
+        ME.g.visible = true; ME.g.position.copy(me); ME.g.quaternion.copy(car.body.quaternion); ME.g.rotateZ(1.2 * u); bendMe(flail()); J = Jgrab(1); J.wr[1] = me.clone().add(V(0, 0.55, 0)); camera.position.copy(side); camera.lookAt(me); }
+      else if (t < 2.3) { const u = (t - 1.1) / 1.2, p = arcP(l(-(F.hw - 0.2), F.top + 0.5, EYE.z), C.rest.clone().setY(C.rest.y + 0.14), u, 2.2); ME.g.visible = true; ME.g.position.copy(p); ME.g.rotation.set(t * 7, t * 3, t * 5); bendMe(flail());
+        J = Jcling({ jaw: 0.9 }); J.look = p; camera.position.copy(C.rest.clone().add(C.out.clone().multiplyScalar(-2)).add(V(0, 2.2, 0)).add(l(0, 0, 4).sub(l(0, 0, 0)))); camera.lookAt(p); }
+      else if (t < 3.0) { const u = (t - 2.3) / 0.7, p = C.rest.clone().add(C.out.clone().multiplyScalar(1.2 * u)).add(V(0, 0.14 + Math.abs(Math.sin(u * Math.PI * 2)) * 0.35 * (1 - u), 0)); ME.g.visible = true; ME.g.position.copy(p);
+        ME.g.rotation.set(-Math.PI / 2 * sm(0.5, 1, u) + (1 - u) * t * 4, (1 - u) * t * 2, 0); bendMe(u < 0.6 ? flail() : SPRAWL); C.lie = p.clone();
+        const lp = arcP(l(-0.3, F.top, 0), p.clone().add(C.out.clone().multiplyScalar(2.4)).setY(gy(p.x, p.z)), u, 2.5); J = blend(Jcling({}), Jgallop(lp.x, lp.y, lp.z, Math.atan2(-C.out.x, -C.out.z), 0, { ext: true, look: p, jk: 0 }), sm(0, 0.3, u));
+        camera.position.copy(p.clone().add(C.out.clone().multiplyScalar(-5)).add(V(0, 2.2, 0))); camera.lookAt(p); }
+      else if (t < 5.4) { const u = t - 3.0, d = Math.min(u * 3.4, 8), p = C.lie.clone().add(C.out.clone().multiplyScalar(d)); p.y = gy(p.x, p.z) + 0.14; ME.g.visible = true; ME.g.position.copy(p); ME.g.rotation.set(0, Math.atan2(C.out.x, C.out.z), 0); ME.g.rotateX(-Math.PI / 2); bendMe(DRAGGED()); ME.g.updateMatrixWorld();
+        const ank = ME.ft[0].getWorldPosition(V(0, 0, 0)), cx = p.clone().add(C.out.clone().multiplyScalar(1.15 + 1.6 * K * 0.55)); J = Jgallop(cx.x, gy(cx.x, cx.z), cx.z, Math.atan2(C.out.x, C.out.z), App.time * 7, { look: camera.position, jaw: 0.5 }); J.wr[0] = ank; J.hd[0] = C.out.clone().negate();
+        camera.position.copy(p.clone().add(C.out.clone().multiplyScalar(-1.5)).add(V(0, 1.6, 0)).add(V(C.out.z, 0, -C.out.x).multiplyScalar(4))); camera.lookAt(p.clone().add(C.out.clone().multiplyScalar(1.6)).add(V(0, 0.5, 0))); black(sm(4.5, 5.4, t)); C.drag = p.clone(); }
+      else { black(1, '…'); ME.g.visible = false; hideAll(); if (t > 6.4) { endRoofCut(); return; } }
+    } else if (C.kind === 'grab') {   /* from behind: long fingers close over your face, you're lifted, darkness */
+      const p = C.p, bk = C.bk, sd = C.sd, face = p.clone().add(V(0, 1.62, 0)).addScaledVector(bk, -0.12), u = sm(0, 1.1, t), root = p.clone().addScaledVector(bk, 0.75 + 0.3 * (1 - u)); root.y = gy(root.x, root.z);
+      const yaw = Math.atan2(p.x - root.x, p.z - root.z), low = Jgallop(root.x, root.y - 0.45 * K, root.z, yaw, 0, { look: face, jaw: 0.3 }), hi = Jstand(root.x, root.z, yaw, { look: face, hunch: 1.2, jaw: 0.4 + 0.5 * sm(0.8, 1.6, t) });
+      hi.wr = [face.clone().addScaledVector(sd, -0.07), face.clone().addScaledVector(sd, 0.07)]; hi.el = [p.clone().add(V(0, 2.3, 0)).addScaledVector(sd, -0.55).addScaledVector(bk, 0.2), p.clone().add(V(0, 2.3, 0)).addScaledVector(sd, 0.55).addScaledVector(bk, 0.2)]; hi.hd = [bk.clone().negate().add(V(0, -0.4, 0)), bk.clone().negate().add(V(0, -0.4, 0))]; hi.curl = 0.9;
+      hi.hp = p.clone().add(V(0, 2.35 + 0.1 * u, 0)).addScaledVector(bk, 0.15); hi.roll = 0.6; J = blend(low, hi, u);
+      if (C.fp) { const eye = p.clone().add(V(0, 1.6, 0)), f = bk.clone().negate(); camera.position.copy(eye).add(V((Math.random() - 0.5) * 0.02 * u, 0.15 * sm(1.2, 2, t), 0)); camera.lookAt(eye.clone().add(f).add(V(0, 1.6 * sm(1.0, 1.8, t), 0)));
+        hi.wr = [eye.clone().addScaledVector(f, 0.22 - 0.08 * u).addScaledVector(sd, -0.35 + 0.28 * u), eye.clone().addScaledVector(f, 0.22 - 0.08 * u).addScaledVector(sd, 0.35 - 0.28 * u)]; J = blend(low, hi, u); }
+      else { const cp = p.clone().addScaledVector(sd, 3.0).addScaledVector(bk, -1.2).add(V(0, 1.7, 0)); camera.position.copy(C.cam0.clone().lerp(cp, sm(0, 0.8, t))); camera.lookAt(p.clone().add(V(0, 1.5, 0))); }
+      black(sm(1.8, 2.5, t), t > 2.5 ? '…' : ''); if (t > 2.5) hideAll(); if (t > 3.6) { endGrabCut(); return; }
+    }
+    if (J) rig(J);
+    scene.updateMatrixWorld(); renderFrame(Fx, App.time);
+  };
+  /* put you on foot (lying down if knocked), facing yaw */
+  function footAt(x, z, yaw, knocked) {
+    const c = car; if (!Foot.ped) Foot.ped = footNewPed(); Foot.ped.app = footApp(); Foot.on = true; Foot.x = x; Foot.z = z; Foot.y = gy(x, z); Foot.vx = Foot.vz = Foot.vy = 0; Foot.air = false; Foot.state = 'walk'; Foot.speed = 0; Foot.dip = 0; Foot.hitCool = 3;
+    Foot.prevView = Cam.view; Foot.tp = Cam.view === 2; Foot.yaw = yaw; Foot.body = yaw; Foot.dir = yaw; Foot.mv = 0; Foot.pitch = 0; Foot.camD = 3.4; c.thr = c.brk = 0; c.hand = 1; c.nit = false; c.steerIn = 0; Cam.lookYaw = Cam.lookPitch = 0;
+    syncPl(); UI.footMode(true); if (knocked) { const cr = Snd.crash; Snd.crash = () => {}; try { Foot.knock({ vx: 0, vz: 0 }, 'pale'); } finally { Snd.crash = cr; } }
+  }
+  function endRoofCut() {   /* you come to where you fell, by the road; it's watching from the trees */
+    const C = P.cut; P.cut = null; App.mode = 'play'; black(1); const lie = C.lie || C.rest; car.vx = car.vz = car.speed = 0; car.w = 0;
+    footAt(lie.x, lie.z, Math.atan2(C.out.x, C.out.z), true); P.on = true; P.mode = 'wake'; P.lt = 0; P.R = null; P.site = null;
+    const w = lie.clone().add(C.out.clone().multiplyScalar(12)); w.y = gy(w.x, w.z); P.W = { at: w, from: lie.clone(), out: C.out.clone() };
+  }
+  function wakeTick(dt, lt) {
+    const W = P.W, eye = V(Foot.x, Foot.y + 0.4, Foot.z); black(1 - sm(0, 1.4, lt)); let J;
+    if (lt < 6.2) J = Jstand(W.at.x, W.at.z, Math.atan2(eye.x - W.at.x, eye.z - W.at.z), { look: eye, roll: 0.3 + 0.2 * Math.sin(App.time * 0.7), jaw: 0.3, hunch: 0.5, sway: Math.sin(App.time * 0.6) });
+    else if (lt < 8.4) { const u = lt - 6.2, p = W.at.clone().add(W.out.clone().multiplyScalar(u * 9)); J = Jgallop(p.x, gy(p.x, p.z), p.z, Math.atan2(W.out.x, W.out.z), App.time * 14, { look: eye, jaw: 0.3 }); }
+    else return false;
+    rig(J);
+    /* the camera finds it: from the sky as you come to, round to the trees */
+    const k = sm(1.2, 3.2, lt) * (1 - sm(7.6, 8.4, lt)); if (k > 0) { const q = camera.quaternion.clone(), tgt = head.g.position.clone(); camera.lookAt(tgt); camera.quaternion.copy(q.slerp(camera.quaternion, k)); }
+    return true;
+  }
+  /* taken on foot: you wake in a tube in the biolab. Meanwhile the Anomaly is left parked by the fountain, where you'll climb out */
+  function endGrabCut() { P.cut = null; hideAll(); P.on = false; P.mode = null; App.mode = 'play'; P.toLab(); }
+  P.toLab = function () {
+    const S = Fount.site(); if (S) { const c = car; c.x = S.x - 17; c.z = S.z; c.yaw = Math.PI / 2; c.y = gy(c.x, c.z); c.vx = c.vz = c.speed = 0; c.w = 0; c.pitch = c.roll = 0; Foot.x = S.x - 8; Foot.z = S.z + 2; Foot.y = gy(Foot.x, Foot.z); Foot.vx = Foot.vz = Foot.vy = 0; Foot.state = 'walk'; }
+    if (!Foot.on && S) footAt(S.x - 8, S.z + 2, -Math.PI / 2, false);
+    loadAround(car.x, car.z, 60); black(0); Lab.captive = true; Sta.enter('lab'); P.cool = (60 + Math.random() * 60);
+  };
+
   /* where each one starts */
   function startRoad(mode) {
     const f = fwdOf(), v = Math.abs(car.speed), R = { ph: null, ride: 4 + Math.random() * 2, side: Math.random() < 0.5 ? -1 : 1 };
     if (mode === 'roof') { if (!roofy()) return null; R.ph = 'wait'; R.tree = null; let best = 1e9;   /* a tree close beside the road, a little way ahead */
       for (const ch of Chunks.map.values()) if (ch.trees) for (const t of ch.trees) { if (t.dead || !t.can) continue; const dx = t.x - car.x, dz = t.z - car.z, along = dx * f.x + dz * f.z, lat = Math.abs(dx * f.z - dz * f.x); if (along < 12 + v * 0.6 || along > 30 + v * 2.5 || lat > 7 || Math.abs(t.y - car.y) > 4) continue; if (along < best) { best = along; R.tree = t; } } }
-    if (mode === 'road') { if (v < 4) return null; const d = clamp(v * 3.2, 25, 140), r = rightOf(), off = (Math.random() < 0.5 ? -1 : 1) * 2.2, x = car.x + f.x * d + r.x * off, z = car.z + f.z * d + r.z * off;   /* a little off your line, so the car never hides it in third person */ if (solidAt(x, z)) return null; R.ph = 'stand'; R.x = x; R.z = z; R.leap = roofy() && Math.random() < 0.5; }
-    if (mode === 'chase') { if (v < 6) return null; R.ph = 'run'; }
+    if (mode === 'road') { if (v < 4 && !P.devForce) return null; const d = clamp(v * 3.2, 25, 140), r = rightOf(), off = (Math.random() < 0.5 ? -1 : 1) * 2.2, x = car.x + f.x * d + r.x * off, z = car.z + f.z * d + r.z * off;   /* a little off your line, so the car never hides it in third person */ if (solidAt(x, z)) return null; R.ph = 'stand'; R.x = x; R.z = z; R.leap = roofy() && Math.random() < 0.5; }
+    if (mode === 'chase') { if (v < 6 && !P.devForce) return null; R.ph = 'run'; }
     return R;
   }
 
@@ -41356,18 +41554,24 @@ const Pale = (function () {
     return s;
   }
   function start(mode) {
+    if (mode === 'grab') { build(); P.sightings++; startCut('grab'); return true; }   /* on foot: it takes you */
     build(); const road = mode === 'roof' || mode === 'road' || mode === 'chase', site = mode === 'jump' ? {} : road ? {} : findSite(mode); if (!site) return false;
     P.R = road ? startRoad(mode) : null; if (road && !P.R) return false; if (mode === 'chase' && Cam.view === 0) P.R.side = 1;   /* in first person it runs up beside your window */
     P.on = true; P.home = null; P.mode = mode; P.site = site; P.lt = mode === 'peek' && Math.abs(car.speed) > 6 ? 4.4 : 0;   /* at speed it's already looking out when you see it */
     P.rt = null; P.seen = 0; P.sightings++; P.flashed = false; hideAll(); return true;
   }
-  function stop() { if (P.built) head.g.scale.setScalar(K); P.on = false; P.mode = null; P.site = null; P.R = null; hideAll(); P.cool = (60 + Math.random() * 60) * (night() ? 0.7 : 1); }
+  function stop() { if (P.built) head.g.scale.setScalar(K); qteUI(false); if (BLK) black(0); P.Q = null; P.W = null; P.on = false; P.mode = null; P.site = null; P.R = null; hideAll(); P.cool = (60 + Math.random() * 60) * (night() ? 0.7 : 1); }
   P.force = (mode) => { if (!P.eligible()) return false; P.cool = 0; return start(mode || 'peek'); };
   P.stop = stop;
 
+  const footOK = () => App.mode === 'play' && save.car === ANOM.ID && Foot.on && Foot.state === 'walk' && !Race.on && !Suit.on && !Mech.on && !Fly.on && !Mi && !(typeof Hatch !== 'undefined' && Hatch.on);
   P.tick = function (dt) {
+    if (P.cut) return;
+    if (P.on && P.mode === 'wake') { if (!Foot.on || App.mode !== 'play') { stop(); return; } P.lt += dt; if (!wakeTick(dt, P.lt)) stop(); return; }
     if (!P.on) {
-      if (!P.eligible()) return; P.cool -= dt; if (P.cool > 0) return; P.cool = 4;   /* nowhere to hide right now: look again in a moment */
+      const onFoot = footOK(); if (!P.eligible() && !onFoot) return; const rate = save.set.dev ? Dev.paleRate : 1; if (!(rate > 0)) return;
+      P.cool -= dt * rate; if (P.cool > 0) return; P.cool = 4;   /* nowhere to hide right now: look again in a moment */
+      if (onFoot) { start('grab'); return; }
       const slow = Math.abs(car.speed) < 2.5, r = Math.random(), mode = slow ? (r < 0.35 ? 'jump' : r < 0.6 ? 'roof' : r < 0.85 ? 'peek' : 'stand') : r < 0.25 ? 'roof' : r < 0.5 ? 'road' : r < 0.75 ? 'chase' : r < 0.88 ? 'peek' : 'stand';
       if (!start(mode) && mode !== 'peek') start('peek'); return;
     }
@@ -41405,7 +41609,19 @@ const Pale = (function () {
     if (P.mode === 'peek' && P.rt == null && lt > 6 && lt < 8.4 && Snd.ok && Math.random() < dt * 5) Snd.noiseHit(Snd.ctx.currentTime, 0.025, sndAt(0.04), 1800 + Math.random() * 1200, 6000, Snd.sfx);   /* wet clicks as the jaw unhinges */
     head.glint.forEach((m) => m.visible = !!car.lights || !night());
   };
-  P.st = () => ({ ph: P.R && P.R.ph, on: P.on, mode: P.mode, lt: P.lt, rt: P.rt, cool: P.cool, kind: P.site && P.site.kind, sightings: P.sightings, head: P.built && head.g.visible ? head.g.position.toArray() : null, fingers: P.built ? fingers.filter((f) => f.m.visible).length : 0, body: P.built && body.torso.m.visible });
+  /* the dev panel (11_ui.js, Dev tab): play any of its scares now, force the quicktimes, reset its strength */
+  P.dev = function (m) {
+    if (m === 'reset') { SPV().esc = 0; writeSave(); UI.toast('The pale thing is back to easy', 'info'); return; }
+    if (m.startsWith('out')) { Dev.paleOut = { outA: 'auto', outW: 'win', outL: 'lose' }[m] || 'auto'; return; }
+    if (App.mode === 'pause') UI.closeMenu();
+    if (m === 'tube') { stop(); P.toLab(); return; }
+    if (save.car !== ANOM.ID) { UI.toast('Your car has to be the Anomaly for this', 'bad'); return; }
+    if (m === 'grab') { if (!Foot.on) { UI.toast('Get out of the Anomaly first (F)', 'bad'); return; } stop(); start('grab'); return; }
+    if (Foot.on) { UI.toast('Get in the Anomaly first (F)', 'bad'); return; }
+    stop(); P.devForce = true; const mode = { roadA: 'road', roadL: 'road', qte: 'roof' }[m] || m; let ok = false; try { ok = P.force(mode); } finally { P.devForce = false; }
+    if (ok && m === 'roadA') P.R.leap = false; if (ok && m === 'roadL') P.R.leap = roofy(); if (!ok) UI.toast('Nowhere for it to do that here', 'bad');
+  };
+  P.st = () => ({ cut: P.cut && P.cut.kind, ct: P.cut && P.cut.t, q: P.Q && { you: P.Q.you, it: P.Q.it }, esc: SPV().esc, ph: P.R && P.R.ph, on: P.on, mode: P.mode, lt: P.lt, rt: P.rt, cool: P.cool, kind: P.site && P.site.kind, sightings: P.sightings, head: P.built && head.g.visible ? head.g.position.toArray() : null, fingers: P.built ? fingers.filter((f) => f.m.visible).length : 0, body: P.built && body.torso.m.visible });
   return P;
 })();
 
@@ -41609,10 +41825,10 @@ Sta.objective = function () { if (Sta.lv === 'lab') { Sta.obj = Lab.objective();
 /* ---------- every frame ---------- */
 Sta.frame = function (dt) {
   dt = Math.min(dt, 0.05); if (!Sta.paused) { App.time += dt; Sta.t = (Sta.t || 0) + dt;
-    if (Sta.dead) Sta.dying(dt); else { Sta.move(dt); Sta.weapons(dt); Sta.triggers(); }
+    if (Sta.dead) Sta.dying(dt); else if (Sta.lv === 'lab' && Lab.tube) Lab.tubeTick(dt); else { Sta.move(dt); Sta.weapons(dt); Sta.triggers(); }
     Sta.stepDoors(dt); Sta.flow(dt); for (const a of Sta.aliens) if (!a.dead) Sta.think(a, dt); if (Sta.lv === 'lab') Lab.brain(dt); else { Sta.hunterBrain(dt); if (Sta.queen) Sta.queenBrain(dt); } Sta.fx(dt); Sta.lights(dt); Sta.sounds(dt); }
   Sta.camera(dt); Sta.hud(); renderer.setRenderTarget(null); renderer.toneMappingExposure = 1.0; const ac = renderer.autoClear; renderer.autoClear = true; renderer.render(Sta.scene, camera);
-  if (!Sta.dead) { renderer.autoClear = false; renderer.clearDepth(); Sta.vmCam.aspect = camera.aspect; Sta.vmCam.updateProjectionMatrix(); renderer.render(Sta.vm, Sta.vmCam); } renderer.autoClear = ac;
+  if (!Sta.dead && !(Sta.lv === 'lab' && Lab.tube)) { renderer.autoClear = false; renderer.clearDepth(); Sta.vmCam.aspect = camera.aspect; Sta.vmCam.updateProjectionMatrix(); renderer.render(Sta.vm, Sta.vmCam); } renderer.autoClear = ac;
 };
 Sta.cell = (x, z) => [Math.floor(x / Sta.CELL), Math.floor(z / Sta.CELL)];
 /* can a body stand here? walls and shut doors block */
@@ -41948,7 +42164,7 @@ function applyQuality() {
   Post.dyn = 1; Adapt.cool = 5; resizeRenderer(); setupMirrorRT(); Env.t = 99;
 }
 function devReset() {
-  Dev.god = Dev.nit = Dev.hud = Dev.hbox = Dev.free = false; Dev.power = Dev.grip = Dev.ts = 1; refreshTune();
+  Dev.god = Dev.nit = Dev.hud = Dev.hbox = Dev.free = false; Dev.power = Dev.grip = Dev.ts = 1; Dev.paleRate = 1; Dev.paleOut = 'auto'; refreshTune();
 }
 App.onSetting = function (k) {
   if (k === 'season') Season.apply();
@@ -42113,7 +42329,8 @@ function frame(now) {
   if (App.mode === 'dive') { Dive.frame(dt); return; }
   if (App.mode === 'space') { Orbit.frame(dt); return; }
   if (App.mode === 'station') { Sta.frame(dt); return; }
-  if (App.mode === 'hatch') { Hatch.frame(dt); return; }   /* the core hatching in your garage (15_secretlab.js) */
+  if (App.mode === 'hatch') { Hatch.frame(dt); return; }
+  if (App.mode === 'pale') { Pale.cutFrame(dt); return; }   /* the pale thing has you (15_secretpale.js) */   /* the core hatching in your garage (15_secretlab.js) */
   if (App.mode === 'puzzle') return;   /* the fountain's lock is open on screen */   /* inside the station (15_secretsta.js) */   /* The Anomaly in orbit (15_secretorb.js) */
   if (App.mode === 'ruin' || App.mode === 'rebuild') { Ruin.frame(dt); return; }   /* a claim from the city, or rebuilding what you knocked down (07_ruin.js) */   /* under water (08_dive.js) */
   syncPl();
@@ -42127,7 +42344,7 @@ function frame(now) {
   if (save.set.cycle) App.tod = (App.tod + dt * 0.02 * save.set.cycle) % 24;
   App.dmg = Math.max(0, App.dmg - dt * 1.1);
   if (App.mode === 'play') {
-    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); Dive.tick(dt); Fount.tick(dt); WxEv.tick(dt); Ghost.tick(dt); Season.tick(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); BDmg.update(dt); Ruin.tick(dt); Quake.tick(dt); Bridge.tick(dt); GOpen.tick(dt); Daily.tick(dt); if (Fly.on) Fly.camera(dt); else if (Park.ride) Park.camera(dt); else if (Para.on) Para.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); AF.camera(dt); Pale.tick(dt); if (Foot.on) Foot.camera(dt);   /* (after the camera and the car's body have moved, so it rides on the car without lagging behind) */ Grap.tick(dt); Net.label();   /* (after the camera, so the crosshair and a shot see the same view) */ if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam(); Bridge.cam(dt);
+    step(dt * (save.set.dev ? Dev.ts : 1)); Dmg.update(dt); Birds.update(dt); Deer.update(dt); Dolph.update(dt); Dive.tick(dt); Fount.tick(dt); WxEv.tick(dt); Ghost.tick(dt); Season.tick(dt); Duty.update(dt); if (car.siren && Duty.on && !Foot.on) Snd.siren(0.5); BDmg.update(dt); Ruin.tick(dt); Quake.tick(dt); Bridge.tick(dt); GOpen.tick(dt); Daily.tick(dt); if (Fly.on) Fly.camera(dt); else if (Park.ride) Park.camera(dt); else if (Para.on) Para.camera(dt); else if (Boat.on) Boat.camera(dt); else if (Surf.on) Surf.camera(dt); else updateCamera(dt, Foot.on ? Foot.fovAdd : 0); AF.camera(dt); if (Foot.on) Foot.camera(dt); Pale.tick(dt);   /* (after the camera and the car's body have moved, so it rides on the car without lagging behind) */ Grap.tick(dt); Net.label();   /* (after the camera, so the crosshair and a shot see the same view) */ if (GAR.edit) Home.camera(dt); Tow.camera(dt); Bust.camera(dt); Vit.cam(); Bridge.cam(dt);
     if (!Cam.dragging) { Cam.lookYaw *= Math.exp(-dt * 4); Cam.lookPitch *= Math.exp(-dt * 4); }
   } else { updateTraffic(dt); updatePeds(dt); Rail.update(dt); if (App.mode === 'cut') Cut.frame(dt); else titleCamera(dt); }
   updateMarkerVis(dt, App.time); Story.visual(dt); Phone.tick(); Shop.visual(dt, App.time); Wk.visual(dt, App.time); Ven.visual(dt, App.time); Col.update(dt, App.time); Dunes.visual(dt); Gorge.visual(dt); Bots.visual(dt); updateParticles(dt); if (Rally.on) Rally.visual(dt); if (Drag.on) Drag.visual(dt); if (Derby.on) Derby.visual(dt); Home.visual(dt); Fly.visual(dt); Boat.visual(dt); VM.visual(dt);

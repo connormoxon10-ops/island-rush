@@ -85,6 +85,7 @@ UI.devFree = function (on) {
 };
 UI.devAct = function (id) {
   const close = () => { if (App.mode === 'pause') UI.closeMenu(); };
+  if (id.startsWith('pale:')) { const m = id.slice(5); Pale.dev(m); if (m.startsWith('out') || m === 'reset') UI.renderPane(); return; }
   if (id === 'cash1') save.money += 1000; else if (id === 'cash10') save.money += 10000; else if (id === 'cash100') save.money += 100000;
   else if (id === 'unlock') { for (const d of CARS) if (!d.stolen && !d.kit && !d.service) save.owned[d.id] = true; UI.toast('All cars unlocked', 'good'); }
   else if (id === 'maxup') { for (const k in save.up) save.up[k] = 5; refreshTune(); car.nitro = tune.nitroMax; }
@@ -357,6 +358,11 @@ UI.renderPane0 = function () {
       row(HN + ': ' + (save.owned[HP.id] ? 'done · ' + HP.short + ' owned' : Heist.phase), grp(btn('hz:start', 'Start at the ramp'), btn('hz:cue', 'Bring the wagon round', Heist.phase !== 'armed'), btn('hz:board', 'Skip the jump (into the wagon)'), btn('hz:take', 'Take the ' + HP.short), btn('hz:home', 'Skip to the garage', Heist.phase !== 'escape' && Heist.phase !== 'ride'))) +
       row('Heist progress', grp(btn('hz:reset', 'Reset ' + HN), btn('hz:give', 'Give me the ' + HP.short))) + row('Train speed', grp(btn('hz:v0', 'Stop'), btn('hz:v8', 'Slow'), btn('hz:v16', 'Heist'), btn('hz:v22', 'Normal'), btn('hz:v40', 'Fast')));
     h += '<div class="sect">Missions</div>' + row('Current run', grp(btn('done', 'Complete run', !Mi && !VM.m))) + row('Progress', grp(btn('all3', 'All missions 3★'), btn('clrdone', 'Reset missions'))) + row('Friendships', grp(btn('relmax', 'Max all friends'), btn('relreset', 'Reset friends')));
+    const po = (k, l) => btn('pale:' + k, (Dev.paleOut === { outA: 'auto', outW: 'win', outL: 'lose' }[k] ? '● ' : '') + l);
+    h += '<div class="sect">The pale thing</div>' + row('Spawn rate', sl('dPale', 'dpale', 0, 10, 0.5, Dev.paleRate), 'dpale') +
+      row('Play now (in the Anomaly)', grp(btn('pale:peek', 'Peek'), btn('pale:stand', 'Far watcher'), btn('pale:roof', 'Roof drop'), btn('pale:roadA', 'Road · steps aside'), btn('pale:roadL', 'Road · leaps on'), btn('pale:chase', 'Chase'), btn('pale:qte', 'Roof quicktime'), btn('pale:jump', 'Jump scare'))) +
+      row('On foot', grp(btn('pale:grab', 'Grab me'), btn('pale:tube', 'Wake in the tube'))) + row('Quicktimes', grp(po('outA', 'Normal'), po('outW', 'Always win'), po('outL', 'Always lose'))) +
+      row('Strength', grp(btn('pale:reset', 'Reset to easy (escapes: ' + ((save.pale && save.pale.esc) || 0) + ')')));
     h += '<div class="sect">Debug</div>' + row('Stats overlay ( ` )', dseg('hud', Dev.hud)) + row('Show hitboxes ( Y )', dseg('hbox', Dev.hbox)) + (Dev.hbox ? '<div class="note">Green trunks · cyan tree crowns (planes only) · magenta rocks · yellow poles and tanks · red buildings and roofs · blue cars · white you · orange plane and boat test points. Drawn see-through around you.</div>' : '') + row('Free camera ( V )', dseg('free', Dev.free)) + row('Free camera tools', grp(btn('drop', 'Drop car at camera', !Dev.free))) +
       '<div class="note">Free camera: WASD fly · Space / Z up / down · Shift fast · drag to look. Resume to use it.</div>' + row('Developer mode', grp(btn('off', 'Turn off')));
   } else if (App.tab === 'collection') {
@@ -398,7 +404,7 @@ UI.renderPane = function () {
   try { UI.renderPane0(); } catch (e) { console.error(e); E.pane.innerHTML = '<div class="sect">This page could not be drawn</div><p>Something in this save tripped it up. The rest of the menu still works.</p><p class="hint" style="opacity:.7;font-size:12px">' + esc(String(e && e.message || e)).slice(0, 200) + '</p>'; E.pane.scrollTop = 0; }
 };
 UI.sliderLabel = function (k, el) {
-  el.textContent = k === 'fov' ? save.set.fov + '°' : k === 'vol' ? Math.round(save.set.vol * 100) + '%' : k === 'dpower' ? '×' + Dev.power.toFixed(2) : k === 'dgrip' ? '×' + Dev.grip.toFixed(2) : k === 'dts' ? '×' + Dev.ts.toFixed(2) : todStr(App.tod);
+  el.textContent = k === 'dpale' ? (Dev.paleRate > 0 ? '×' + Dev.paleRate : 'off') : k === 'fov' ? save.set.fov + '°' : k === 'vol' ? Math.round(save.set.vol * 100) + '%' : k === 'dpower' ? '×' + Dev.power.toFixed(2) : k === 'dgrip' ? '×' + Dev.grip.toFixed(2) : k === 'dts' ? '×' + Dev.ts.toFixed(2) : todStr(App.tod);
 };
 /* the map canvas is rebuilt every time the Map tab is drawn, so look it up fresh: E caches the first element it finds and would hand back a detached canvas from the second visit on */
 UI.mapDraw = function () { const cv = document.getElementById('fmap'); if (cv && App.mode === 'pause' && App.tab === 'map') WorldMap.drawFull(cv); };
@@ -445,7 +451,7 @@ function bindUI() {
   E.pane.addEventListener('input', (e) => {
     const s = e.target.getAttribute && e.target.getAttribute('data-slider'); if (!s) return; const v = +e.target.value;
     if (s.slice(0, 3) === 'tu:') { Setup.onSlider(s.slice(3), v); return; }
-    if (s === 'fov') save.set.fov = v; else if (s === 'vol') { save.set.vol = v; if (App.onSetting) App.onSetting('vol'); } else if (s === 'tod') App.tod = v; else if (s === 'dpower') { Dev.power = v; refreshTune(); } else if (s === 'dgrip') { Dev.grip = v; refreshTune(); } else if (s === 'dts') Dev.ts = v;
+    if (s === 'dpale') Dev.paleRate = v; else if (s === 'fov') save.set.fov = v; else if (s === 'vol') { save.set.vol = v; if (App.onSetting) App.onSetting('vol'); } else if (s === 'tod') App.tod = v; else if (s === 'dpower') { Dev.power = v; refreshTune(); } else if (s === 'dgrip') { Dev.grip = v; refreshTune(); } else if (s === 'dts') Dev.ts = v;
     const lab = e.target.parentNode.querySelector('[data-val]'); if (lab) UI.sliderLabel(s, lab);
   });
   E.tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) UI.tabTo(b.dataset.tab); });
@@ -491,6 +497,7 @@ function onKey(code) {
   if (GOpen.key(code)) return;   /* the grand-opening banner (14_gopen.js) */
   if (App.mode === 'title') { if (code === 'Enter' || code === 'Space') App.start(); return; }
   if (App.mode === 'cut' || Cut.on) { Cut.key(code); return; }
+  if (App.mode === 'pale') return;   /* the pale thing has you: no menus mid-scene (15_secretpale.js) */
   if (App.mode === 'court') { Court.key(code); return; }
   if (App.mode === 'shop') { Shop.key(code); return; }
   if (App.mode === 'vm') { VM.key(code); return; }
@@ -562,6 +569,7 @@ function bindInput() {
     if (Gate.lock) { if (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Shift|Control|Alt|Meta|CapsLock|Tab)/.test(e.code)) return; e.preventDefault(); if (!e.repeat) Gate.key(e.code); return; }   /* the password lock takes every key (11_gate.js) */
     if (News.open && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(F\d+|Shift|Control|Alt|Meta|CapsLock|Tab)/.test(e.code)) { e.preventDefault(); if (!e.repeat) News.key(e.code); return; }   /* what's new takes the keys while it is up (11_news.js) */
     if (Bust.on) { e.preventDefault(); if (!e.repeat) Bust.key(e.code); return; }
+    if (e.code === 'Space' && Pale.mashing()) { e.preventDefault(); if (!e.repeat) Pale.press(); return; }   /* a quicktime takes Space (15_secretpale.js) */
     if (App.mode === 'wk') { if (/^(Arrow|Space|Tab|Key|Digit|Backspace|Delete|Comma|Period|Shift)/.test(e.code) && (!(e.ctrlKey || e.metaKey) || /^Key[ZY]$/.test(e.code))) e.preventDefault(); } else if (game(e.code)) e.preventDefault(); if (e.repeat) return; Keys[e.code] = true; onKey(e.code);
   });
   window.addEventListener('keyup', (e) => { Keys[e.code] = false; });

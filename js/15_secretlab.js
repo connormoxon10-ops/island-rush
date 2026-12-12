@@ -31,7 +31,7 @@ Lab.tex = function (kind) {
 };
 Lab.mats = function () { if (Lab.M) return Lab.M; const s = (c, r, m, o) => new THREE.MeshStandardMaterial(Object.assign({ color: lc(c), roughness: r, metalness: m || 0 }, o || {}));
   return (Lab.M = { pale: s(0xe8e4dc, 0.55), paleD: s(0xa9a29a, 0.6), flesh: s(0x8f8680, 0.4), red: s(0xb5121b, 0.3, 0, { emissive: lc(0x2a0004) }), black: s(0x050505, 0.1, 0.6), tooth: s(0xf4f0e4, 0.3), shell: s(0xe9e4ea, 0.35, 0.15), vio: s(0x9a7fb0, 0.3, 0.2, { emissive: lc(0x241830) }),
-    metal: s(0x8a9095, 0.45, 0.6), desk: s(0x5c6266, 0.6, 0.4), screen: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.9, 0.75) }), glass: s(0x9fc8c0, 0.05, 0.1, { transparent: true, opacity: 0.28, depthWrite: false }), fluid: s(0x4a6a58, 0.2, 0, { transparent: true, opacity: 0.55, emissive: lc(0x0c2a1c) }),
+    metal: s(0x8a9095, 0.45, 0.6), desk: s(0x5c6266, 0.6, 0.4), screen: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.9, 0.75) }), glass: s(0x9fc8c0, 0.05, 0.1, { transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }), fluid: s(0x4a6a58, 0.2, 0, { transparent: true, opacity: 0.55, emissive: lc(0x0c2a1c), side: THREE.DoubleSide }),
     pearl: s(0xf1ece4, 0.2, 0.15, { emissive: lc(0x302a24) }), bars: s(0x3a3f42, 0.5, 0.7), paper: s(0xe8e6de, 0.9) }); };
 /* the props: desks and screens, a weapons locker, cages, the tanks (some hold failed copies that break out), pipes, the control room and its core */
 Lab.props = function (S, P, floors, room) {
@@ -46,8 +46,8 @@ Lab.props = function (S, P, floors, room) {
   TP.forEach(([i, j], k) => { const g = new THREE.Group(); g.position.set(cx(i), 0, cz(j)); S.add(g); const gl = new THREE.Mesh(cyl(0.95, 2.7), M.glass); gl.position.y = 1.45; g.add(gl); const fl = new THREE.Mesh(cyl(0.9, 2.4), M.fluid); fl.position.y = 1.35; g.add(fl);
     const base = new THREE.Mesh(cyl(1.05, 0.25), M.metal); base.position.y = 0.12; g.add(base); const top = new THREE.Mesh(cyl(1.05, 0.2), M.metal); top.position.y = 2.85; g.add(top); let who = null;
     if (k % 2 === 0) { who = Lab.mk('y'); who.scale.setScalar(0.62); who.position.y = 0.45; who.rotation.y = Math.random() * TAU; g.add(who); }
-    else { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), M.flesh); b.scale.set(0.35, 0.55, 0.3); b.position.y = 1.3; g.add(b); }
-    Lab.tanks.push({ g, gl, fl, who, i, j, broke: false, copy: k % 2 === 0 }); });
+    let blob = null; if (!who) { blob = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), M.flesh); blob.scale.set(0.35, 0.55, 0.3); blob.position.y = 1.3; g.add(blob); }
+    Lab.tanks.push({ g, gl, fl, who, blob, i, j, broke: false, copy: k % 2 === 0 }); });
   Sta.tanks = []; /* (the station's tanks: none here) */
   /* the ducts: pipes along the walls */
   for (const [x0, x1, z] of [[cx(4) - 1.3, cx(14) + 1.3, cz(15) - 1.25], [cx(4) - 1.3, cx(14) + 1.3, cz(15) + 1.25]]) { const p = P(cyl(0.12, x1 - x0), M.metal, (x0 + x1) / 2, 2.6, z); p.rotation.z = Math.PI / 2; }
@@ -123,12 +123,14 @@ Lab.hurtPale = function (a, dmg, at, dir) { a.stag = Math.min(1.2, (a.stag || 0)
 
 /* ---------- entering, leaving, checkpoints ---------- */
 Lab.enter = function (sv) {
+  if (Lab.captive) { sv.won = false; Lab.lock = null; Lab.carry = false; Lab.tubeDone = false; Sta.reset(0); UI.toast('…where are you?', 'bad'); Sta.say('You\'re in a tank, under fluid. Break the glass: mash Space!'); return; }
   sv.won = !!(sv.core || sv.done); Lab.lock = null; Lab.carry = false; Sta.reset(sv.won ? 0 : Math.min(3, sv.cp));
   UI.toast(sv.won ? 'The lab is silent now' : sv.cp ? 'Back in the lab · checkpoint ' + sv.cp : 'THE LAB UNDER FAIRHAVEN · click to look with the mouse · find the main control room', sv.won ? 'info' : 'good');
   Sta.say(sv.won ? 'Whatever was here is gone. Climb back up the stairs (E) whenever you like.' : 'This is where they made it. Something is breathing in the dark.');
 };
 Lab.exited = function () {
   const sv = Lab.SV(); if (Snd.ok) Snd.loopSet('labSiren', 600, 0);
+  if (Lab.captive) { Lab.captive = false; Lab.tubeDone = false; Lab.tube = null; Lab.lock = null; Lab.tubeUI(false); sv.won = !!(sv.core || sv.done); UI.toast('You got out. The Anomaly is parked by the fountain.', 'good'); return; }
   if (Lab.carry) { sv.core = true; sv.cp = 0; Lab.carry = false; Lab.lock = null; writeSave(); UI.toast('🥚 YOU GOT OUT WITH THE CORE · it\'s in your Inventory · put it in the INCUBATOR in your garage', 'good'); Lab.hint = 1; }
   else UI.toast(sv.core ? 'You have the core · take it to your garage' : 'Back up in the park', 'info');
 };
@@ -136,6 +138,7 @@ Lab.reset = function (cp) {
   const sv = Lab.SV(), won = sv.won, cx = Sta.cx, cz = Sta.cz; Lab.lock = null; Lab.carry = false; Lab.wakeT = 0; Lab.spawnT = 6; Lab.toldP = false;
   for (const T of Lab.tanks) { T.broke = false; T.gl.visible = T.fl.visible = true; if (T.who) T.who.visible = true; }
   if (Lab.coreM) Lab.coreM.visible = cp < 4 && !won; if (Lab.coreL) Lab.coreL.visible = cp < 4 && !won;
+  if (Lab.tanks[Lab.TK] && Lab.tanks[Lab.TK].blob) Lab.tanks[Lab.TK].blob.visible = true; if (Lab.captive) { Lab.resetCaptive(); return; }
   if (won) { Sta.hunter = null; Lab.pale = null; return; }
   const lurk = [['f', 20, 3, 0], ['f', 23, 5, 0], ['w', 16, 2, 0, 1], ['f', 8, 23, 2], ['w', 7, 15, 2, 1], ['w', 11, 15, 2, 1], ['w', 4, 18, 2, 1], ['y', 18, 25, 3], ['y', 24, 21, 3], ['f', 22, 26, 3]];
   if (cp < 4) for (const [k, i, j, sec, ceil] of lurk) if (sec >= cp) Sta.spawn(k, cx(i), cz(j), { state: 'idle', sec, ceil: !!ceil });
@@ -146,7 +149,7 @@ Lab.reset = function (cp) {
   else { Lab.carry = true; Lab.lock = { t: 150 }; if (cell) { cell.lock = 0; cell.forced = true; } P.x = cx(25); P.z = cz(25); P.state = 'chase'; Sta.hp = 100; Sta.hasRifle = true; Sta.wep = 'rifle'; Sta.res = Math.max(Sta.res, 60);
     for (const [i, j] of [[17, 21], [13, 22], [9, 21], [4, 20], [8, 15]]) { const g = new THREE.Group(); g.position.set(cx(i) + 0.4, 0.35, cz(j) - 0.3); const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.36), Sta.pickM.H); g.add(b); Sta.scene.add(g); Sta.picks.push({ k: 'H', m: g, x: g.position.x, z: g.position.z }); } }
 };
-Lab.objective = function () { const sv = Lab.SV(); return sv.won ? 'The lab is empty · climb back up the stairs (E)' : Lab.lock ? 'LOCKDOWN · get back to the stairwell with the core' : !Sta.hasRifle ? 'Search the security room for a weapon' : Sta.cp >= 3 ? 'Take the core from the main control room' : 'Find the main control room, deep in the lab'; };
+Lab.objective = function () { const sv = Lab.SV(); if (Lab.captive) return Lab.tube ? 'Break out of the tank · mash Space' : 'LOCKDOWN · get back up the stairs to the park'; return sv.won ? 'The lab is empty · climb back up the stairs (E)' : Lab.lock ? 'LOCKDOWN · get back to the stairwell with the core' : !Sta.hasRifle ? 'Search the security room for a weapon' : Sta.cp >= 3 ? 'Take the core from the main control room' : 'Find the main control room, deep in the lab'; };
 Lab.nearCore = () => Lab.coreM && Lab.coreM.visible && Math.hypot(Sta.p.x - Sta.cx(Lab.CORE.i), Sta.p.z - Sta.cz(Lab.CORE.j)) < 2.4;
 Lab.prompt = () => Lab.nearCore() ? 'E · take the core' : '';
 Lab.use = function () { if (Lab.nearCore()) { Lab.take(); return true; } return false; };
@@ -156,6 +159,50 @@ Lab.take = function () {
   Lab.lock = { t: 150 }; Lab.wakeT = 2.6; Lab.spawnT = 8; Sta.blackout = 1.6; Sta.shake = 0.8; Sta.objective();
   if (Snd.ok) { Sta.roar(0.7); const t = Snd.ctx.currentTime; for (let k = 0; k < 4; k++) Snd.tone(t + k * 0.5, 880, 0.35, 'square', 0.05, 2400, 0.01, Snd.sfx); }
   Sta.say('LOCKDOWN. Something in the containment cell is waking up. Get back to the stairwell. RUN.'); UI.toast('🚨 LOCKDOWN · 2:30 to get out', 'bad');
+};
+/* ---------- taken: the pale thing grabbed you out in the world (15_secretpale.js) and you wake in one of the specimen tanks. Mash Space to
+   crack the glass before the fluid fills it (too slow and you black out, and come to for another go). Break out and the lab locks down: the
+   pale thing is loose. Get back up the stairs to the park, where the Anomaly is parked by the fountain. ---------- */
+Lab.TK = 7;   /* the tank at (18,16): no failed copy in it */
+Lab.resetCaptive = function () {
+  const cx = Sta.cx, cz = Sta.cz, T = Lab.tanks[Lab.TK]; if (T.blob) T.blob.visible = false;
+  if (!Lab.tubeDone) { Sta.p.set(cx(T.i), 0, cz(T.j)); Lab.tube = { you: 0, air: 1, out: 0 }; }
+  else { T.broke = true; T.gl.visible = T.fl.visible = false; Sta.p.set(cx(T.i) + 1.6, 0, cz(T.j) - 1.4); Lab.tube = null; }
+  const dx = cx(21) - Sta.p.x, dz = cz(14) - Sta.p.z; Sta.yaw = Math.atan2(-dx, -dz); Sta.pitch = 0; Sta.vel.x = Sta.vel.z = 0;
+  Sta.hp = 100; Sta.hasRifle = true; Sta.wep = 'rifle'; Sta.res = Math.max(Sta.res || 0, 60); Sta.mag = Math.max(Sta.mag || 0, 30);
+  for (const [k, i, j, ceil] of [['f', 20, 3], ['f', 23, 5], ['w', 16, 2, 1], ['y', 21, 10], ['f', 8, 2], ['w', 21, 8, 1]]) Sta.spawn(k, cx(i), cz(j), { state: 'idle', sec: 0, ceil: !!ceil });
+  const cell = Sta.doors.find((d) => d.i === Lab.CELLD.i && d.j === Lab.CELLD.j), P = Lab.pale = Sta.spawn('p', cx(28), cz(23), { state: 'sleep' }); P.yaw = -Math.PI / 2; Sta.hunter = P;
+  if (!Lab.tubeDone) { if (cell) cell.lock = 999; Lab.lock = null; }
+  else { if (cell) { cell.lock = 0; cell.forced = true; } P.x = cx(25); P.z = cz(25); P.state = 'chase'; Lab.lock = { t: 150 }; Lab.spawnT = 8; }
+};
+Lab.tubeUI = function (on) {
+  if (!Lab.tubeEl) { const el = Lab.tubeEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:30;display:none';
+    el.innerHTML = '<div id="tubeTint" style="position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(40,90,60,.18),rgba(10,40,25,.65))"></div><svg id="tubeCrack" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;opacity:0"><g stroke="rgba(230,245,240,.85)" stroke-width=".35" fill="none">' +
+      '<path d="M50 48 L38 30 L33 12 M38 30 L22 26 M50 48 L68 34 L80 18 M68 34 L86 40 M50 48 L44 70 L36 92 M44 70 L24 78 M50 48 L64 66 L72 88 M64 66 L88 70 M50 48 L30 50 L8 46 M50 48 L74 52 L96 56"/></g></svg>' +
+      '<div id="tubeFill" style="position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(rgba(70,140,100,.35),rgba(20,70,45,.75));border-top:2px solid rgba(160,230,190,.4)"></div><div id="tubeOut" style="position:absolute;inset:0;background:#000;opacity:0"></div>';
+    document.body.appendChild(el); }
+  Lab.tubeEl.style.display = on ? 'block' : 'none'; if (!on) Pale.qteUI(false);
+};
+/* each frame in the tube: the fluid rises; you can look about but not move */
+Lab.tubeTick = function (dt) {
+  const U = Lab.tube; Lab.tubeUI(true); Sta.vel.x = Sta.vel.z = 0; Sta.speed = 0; Sta.bob = Sta.bob || 0;
+  if (U.out > 0) { U.out -= dt; Lab.tubeEl.querySelector('#tubeOut').style.opacity = clamp(U.out > 1 ? 2.2 - U.out : U.out, 0, 1); if (U.out <= 0) { U.you = 0; U.air = 1; Sta.say('You come to. Still in the tube. Break the glass!'); } Pale.qteUI(false); return; }
+  if (Pale.autoMash(U, dt)) Lab.mash(); if (!Lab.tube) return; U.you = Math.max(0, U.you - dt * 0.04); U.air -= dt * (save.set.dev && Dev.paleOut === 'lose' ? 0.25 : 0.11);
+  if (U.air <= 0) { U.out = 2.2; if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 1.2, 0.12, 80, 500, Snd.sfx); return; }
+  Pale.qteUI(true, U.you, 1 - U.air, 'GLASS', 'FLUID'); Lab.tubeEl.querySelector('#tubeCrack').style.opacity = U.you; Lab.tubeEl.querySelector('#tubeFill').style.height = ((1 - U.air) * 100) + '%';
+  Sta.pitch = clamp(Sta.pitch, -0.9, 0.9); Sta.shake = Math.max(Sta.shake, 0.08);
+};
+Lab.mash = function () {
+  const U = Lab.tube; if (!U || U.out > 0) return; U.you = Math.min(1, U.you + 0.065); Sta.shake = Math.max(Sta.shake, 0.3);
+  if (Snd.ok) Snd.noiseHit(Snd.ctx.currentTime, 0.05, 0.12 + 0.2 * U.you, 1200, 7000, Snd.sfx); if (U.you >= 1) Lab.breakOut();
+};
+/* the glass gives: out you fall, the alarms start, and the thing in containment wakes */
+Lab.breakOut = function () {
+  const T = Lab.tanks[Lab.TK], cx = Sta.cx, cz = Sta.cz; T.broke = true; T.gl.visible = T.fl.visible = false; Lab.tube = null; Lab.tubeDone = true; Lab.tubeUI(false);
+  Sta.splash(new THREE.Vector3(cx(T.i), 1.2, cz(T.j)), 18, 1.2); Sta.shake = 1; Sta.blackout = 0.6; Sta.p.x += 1.2; Sta.p.z -= 1.0;
+  if (Snd.ok) { Snd.noiseHit(Snd.ctx.currentTime, 0.6, 0.5, 1500, 9000, Snd.sfx); Sta.roar(0.6); const t = Snd.ctx.currentTime; for (let k = 0; k < 4; k++) Snd.tone(t + 0.6 + k * 0.5, 880, 0.35, 'square', 0.05, 2400, 0.01, Snd.sfx); }
+  Lab.lock = { t: 150 }; Lab.wakeT = 2.6; Lab.spawnT = 8; Sta.objective();
+  Sta.say('LOCKDOWN. Something in the containment cell is waking up. Get back up the stairs to the park. RUN.'); UI.toast('🚨 LOCKDOWN · 2:30 to get out', 'bad');
 };
 /* every frame in the lab: the pale thing, the lockdown, the tanks */
 Lab.brain = function (dt) {
