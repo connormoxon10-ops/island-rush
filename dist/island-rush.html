@@ -27446,11 +27446,28 @@ const TB = (function () {
 
   /* ---------- the sky world ---------- */
   function buildWorld() {
-    S = new THREE.Scene(); S.fog = new THREE.Fog(0xbfe4fb, 260, 900);
+    S = new THREE.Scene(); S.fog = new THREE.Fog(0xbfe4fb, 320, 1700);
     { const g = new THREE.SphereGeometry(1500, 32, 16), c = [], p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 1500, k = clamp(y * 1.6 + 0.35, 0, 1), m = new THREE.Color(0xe9f6ff).lerp(new THREE.Color(0x58aef0), k); c.push(m.r, m.g, m.b); }
       g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); S.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }))); }
     cam = new THREE.PerspectiveCamera(60, 1, 0.1, 3000);
     S.add(new THREE.HemisphereLight(0xffffff, 0x8fb3d0, 0.75)); sun = new THREE.DirectionalLight(0xffffff, 0.85); sun.position.set(120, 220, 80); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, far: 700 }); S.add(sun, sun.target);
+    /* the ground: a grassy field with the building grid marked faintly on it (you can drive on it, slowly), rolling hills and woods out to the horizon */
+    { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'), id = g.createImageData(128, 128);
+      for (let i = 0; i < 128 * 128; i++) { const v = 214 + Math.random() * 36; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; } g.putImageData(id, 0, 0);
+      g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(0, 0, 128, 2); g.fillRect(0, 0, 2, 128);
+      const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(400, 400); tx.offset.set(0.5, 0.5); tx.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      const geo = new THREE.PlaneGeometry(4000, 4000, 100, 100), pp = geo.attributes.position, col = [], h = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); },
+        vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v; };
+      const A = new THREE.Color(0x4a7c3e), B = new THREE.Color(0x5e9a4a), D = new THREE.Color(0x7d9450);   /* (the light here is bright: these come out a soft field green) */
+      for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i), n = vn(x / 260 + 7, y / 260 + 3) * 0.7 + vn(x / 70, y / 70) * 0.3, c = A.clone().lerp(B, n); if (vn(x / 150 + 40, y / 150) > 0.78) c.lerp(D, 0.5); col.push(c.r, c.g, c.b); }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      const gr = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tx, vertexColors: true, roughness: 1 })); gr.rotation.x = -Math.PI / 2; gr.position.set(195, -0.12, 195); gr.receiveShadow = true; gr.userData.drive = gr.userData.grass = true; S.add(gr); T.groundMesh = gr; }
+    { const hm = new THREE.MeshStandardMaterial({ color: 0x4f8346, roughness: 1, flatShading: true }), hg = new THREE.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2);
+      for (let k = 0; k < 30; k++) { const a = k / 30 * TAU + Math.sin(k * 7.3) * 0.08, r = 1150 + Math.sin(k * 3.7) * 180, m = new THREE.Mesh(hg, hm); m.position.set(195 + Math.cos(a) * r, -1, 195 + Math.sin(a) * r); m.scale.set(230 + 90 * Math.sin(k * 5.1), 70 + 45 * Math.abs(Math.sin(k * 2.3)), 200 + 80 * Math.cos(k * 4.4)); m.rotation.y = a; S.add(m); }
+      const tg = new THREE.CylinderGeometry(0.5, 0.7, 4, 5), lg = new THREE.IcosahedronGeometry(3.4, 0), N = 260, tr = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ color: 0x8a5e3c, roughness: 1, flatShading: true }), N), lf = new THREE.InstancedMesh(lg, new THREE.MeshStandardMaterial({ color: 0x3d7f45, roughness: 0.9, flatShading: true }), N), o = new THREE.Object3D();
+      for (let k = 0; k < N; k++) { const a = Math.random() * TAU, r = 480 + Math.pow(Math.random(), 0.7) * 620, sc = 0.8 + Math.random() * 0.9, x = 195 + Math.cos(a) * r, z = 195 + Math.sin(a) * r;
+        o.position.set(x, 2 * sc - 0.1, z); o.rotation.set(0, Math.random() * TAU, 0); o.scale.setScalar(sc); o.updateMatrix(); tr.setMatrixAt(k, o.matrix); o.position.y = 5.6 * sc; o.scale.set(sc, sc * (0.9 + Math.random() * 0.5), sc); o.updateMatrix(); lf.setMatrixAt(k, o.matrix); }
+      S.add(tr, lf); }
     grid = new THREE.GridHelper(400, 40, 0x7fa8c8, 0xa9c9e2); grid.position.set(195, 0, 195); grid.material.transparent = true; grid.material.opacity = 0.55; S.add(grid);
     lvlPlane = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0x2b7bd6, transparent: true, opacity: 0.06, depthWrite: false })); lvlPlane.rotation.x = -Math.PI / 2; lvlPlane.position.set(195, 0, 195); S.add(lvlPlane);
     const st = (c, r, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, flatShading: true }, o || {}));
@@ -27526,7 +27543,7 @@ const TB = (function () {
     const wp = path ? path.map((s) => ({ p: s.p.clone().applyMatrix4(G.matrixWorld), tan: s.tan.clone().transformDirection(G.matrixWorld), side: s.side.clone().transformDirection(G.matrixWorld), up: s.up.clone().transformDirection(G.matrixWorld) })) : null;
     const drive = []; G.traverse((o) => { if (o.userData.drive) { drive.push(o); if (pc.t === 'bank') o.userData.grip = 1.6; } });   /* a banked turn holds you in */ return { pc, G, wp, drive, D };
   }
-  function rebuild() { for (const b of built) S.remove(b.G); built = track.map(buildPiece); occ.clear(); track.forEach((pc, n) => { for (const [i, k] of cellsOf(pc)) occ.set(i + ',' + k + ',' + pc.h, n); }); drives = built.flatMap((b) => b.drive); status(); }
+  function rebuild() { for (const b of built) S.remove(b.G); built = track.map(buildPiece); occ.clear(); track.forEach((pc, n) => { for (const [i, k] of cellsOf(pc)) occ.set(i + ',' + k + ',' + pc.h, n); }); drives = built.flatMap((b) => b.drive).concat([T.groundMesh]); status(); }
   function edited() { rebuild(); const t = curTrack(); if (t) { t.c = code(); writeSave(); } }
   const SAMPLE = [['start', 0, 0, 0, 0], ['straight', 0, 1, 0, 0], ['straight', 0, 2, 0, 0], ['straight', 0, 3, 0, 0], ['up', 0, 4, 0, 0], ['straight', 0, 5, 1, 0], ['ramp', 0, 6, 1, 0], ['straight', 0, 8, 0, 0], ['straight', 0, 9, 0, 0], ['straight', 0, 10, 0, 0], ['straight', 0, 11, 0, 0], ['straight', 0, 12, 0, 0], ['straight', 0, 13, 0, 0],
     ['cp', 0, 14, 0, 0], ['wide', 0, 15, 0, 0], ['straight', 2, 16, 0, 1], ['boost', 3, 16, 0, 1], ['loop', 4, 16, 0, 1], ['straight', 7, 15, 0, 1], ['straight', 8, 15, 0, 1], ['bank', 9, 15, 0, 1], ['straight', 10, 13, 0, 2], ['cp', 10, 12, 0, 2], ['straight', 10, 11, 0, 2], ['straight', 10, 10, 0, 2], ['finish', 10, 9, 0, 2],
@@ -27548,7 +27565,7 @@ const TB = (function () {
   /* ---------- the page around it ---------- */
   function buildUI() {
     const st = document.createElement('style'); st.textContent = '#tb{position:fixed;inset:0;z-index:35;pointer-events:none;font:15px/1.35 system-ui,sans-serif;color:#16324a}#tb .pan{position:fixed;background:rgba(255,255,255,.93);border-radius:12px;box-shadow:0 4px 18px rgba(20,50,80,.18);pointer-events:auto}' +
-      '#tb [hidden]{display:none!important}#tb.drv .ed,#tb:not(.drv) .dr{display:none!important}#tb button{font:600 14px system-ui;border:1px solid #c9d9e6;background:#fff;color:#16324a;border-radius:9px;padding:7px 11px;min-height:38px;cursor:pointer}#tb button.on{background:#16324a;color:#fff;border-color:#16324a}#tb button.go{background:#ff5a36;color:#fff;border-color:#ff5a36}' +
+      '#tb [hidden]{display:none!important}body.touch #tb .tbHelp{display:none!important}#tb.drv .ed,#tb:not(.drv) .dr{display:none!important}#tb button{font:600 14px system-ui;border:1px solid #c9d9e6;background:#fff;color:#16324a;border-radius:9px;padding:7px 11px;min-height:38px;cursor:pointer}#tb button.on{background:#16324a;color:#fff;border-color:#16324a}#tb button.go{background:#ff5a36;color:#fff;border-color:#ff5a36}' +
       '#tbTop{left:12px;right:12px;top:12px;display:flex;gap:8px;align-items:center;padding:8px 10px;flex-wrap:wrap}#tbTop b{font-size:17px;margin-right:6px}#tb #tbName{font:600 15px system-ui;border:1px solid #c9d9e6;border-radius:8px;padding:6px 8px;width:170px;color:#16324a;background:#fff;box-shadow:none;text-transform:none;letter-spacing:0}' +
       '#tbPal{left:12px;top:76px;bottom:62px;width:196px;padding:10px;overflow-y:auto}#tbPal h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#5a7690;margin:10px 2px 6px}#tbPal .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}#tbPal button{padding:6px;min-height:52px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}#tbPal button span{font-size:20px;line-height:1}' +
       '#tbBot{left:220px;right:12px;bottom:12px;padding:8px 12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px;color:#46627a}#tbBot kbd{background:#eef4f9;border:1px solid #c9d9e6;border-radius:5px;padding:1px 6px;font:600 12px system-ui;color:#16324a}' +
@@ -27558,9 +27575,9 @@ const TB = (function () {
       '#tbTip{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:rgba(22,50,74,.9);color:#fff;padding:7px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s}#tbTouch button{position:fixed;bottom:18px;width:76px;height:76px;border-radius:50%!important;font-size:26px!important;pointer-events:auto;opacity:.85}' +
       '@media (max-width:700px){#tbPal{width:150px}#tbBot{left:170px}}body.tbon #hud,body.tbon #phBtn,body.tbon #orb,body.tbon #orbMk,body.tbon #toasts,body.tbon #touch{display:none!important}';
     document.head.appendChild(st); root = document.createElement('div'); root.id = 'tb'; root.hidden = true;
-    root.innerHTML = '<div id="tbTop" class="pan"><b>🏁 Track builder</b><input id="tbName" aria-label="Track name" maxlength="40"><button id="tbDrive" class="go ed">▶ Test drive</button><button id="tbRe" class="go dr">↻ Restart</button><button id="tbCk" class="dr">⟲ Checkpoint</button><button id="tbEd" class="dr">✎ Back to editor</button><button id="tbUndo" class="ed">↶ Undo</button><button id="tbClear" class="ed">Clear</button><button id="tbShare" class="ed">Share code</button><button id="tbMine" class="ed">My tracks</button><span class="dr" style="font-size:13px;color:#46627a">W/S or ↑/↓ drive · A/D steer · Space handbrake · R back to checkpoint · Enter restart · C camera · Esc editor</span><button id="tbExit">◀ Race office</button></div>' +
+    root.innerHTML = '<div id="tbTop" class="pan"><b>🏁 Track builder</b><input id="tbName" aria-label="Track name" maxlength="40"><button id="tbDrive" class="go ed">▶ Test drive</button><button id="tbRe" class="go dr">↻ Restart</button><button id="tbCk" class="dr">⟲ Checkpoint</button><button id="tbEd" class="dr">✎ Back to editor</button><button id="tbUndo" class="ed">↶ Undo</button><button id="tbClear" class="ed">Clear</button><button id="tbShare" class="ed">Share code</button><button id="tbMine" class="ed">My tracks</button><button id="tbExit">◀ Race office</button></div>' +
       '<div id="tbPal" class="pan"></div><div id="tbBot" class="pan"><button id="tbRot" title="Rotate (R)">⟳ Rotate</button><button id="tbUp" title="Higher (E)">▲</button><button id="tbDn" title="Lower (Q)">▼</button><button id="tbEr" title="Delete pieces by clicking them">🧽 Erase</button><button id="tbZi" title="Zoom in">＋</button><button id="tbZo" title="Zoom out">－</button><span id="tbStat"></span><span><kbd>Click</kbd> place</span><span><kbd>R</kbd> rotate</span><span><kbd>Q</kbd>/<kbd>E</kbd> height</span><span><kbd>Right-click</kbd> delete</span><span><kbd>Drag</kbd> orbit · <kbd>Shift-drag</kbd>/<kbd>WASD</kbd> pan · wheel zoom</span><span><kbd>Ctrl+Z</kbd> undo</span></div>' +
-      '<div id="tbHud" class="pan" hidden><div class="t" id="tbTm">0:00.000</div><div class="s" id="tbCp"></div></div><div id="tbSpd" class="pan" hidden>0 km/h</div>' +
+      '<div class="pan dr tbHelp" style="left:12px;bottom:12px;padding:7px 12px;font-size:13px;color:#46627a;max-width:calc(100vw - 200px)">W/S or ↑/↓ drive · A/D steer · Space handbrake · R back to checkpoint · Enter restart · C camera · Esc editor</div><div id="tbHud" class="pan" hidden><div class="t" id="tbTm">0:00.000</div><div class="s" id="tbCp"></div></div><div id="tbSpd" class="pan" hidden>0 km/h</div>' +
       '<div id="tbRes" class="pan" hidden><h2 id="tbRT">Finished!</h2><div id="tbRTime" style="font:800 30px system-ui"></div><div id="tbRBest" style="font-size:13px;color:#46627a"></div><div class="m" id="tbRMed"></div><button id="tbAgain" class="go">Drive again</button> <button id="tbBack">Back to editor</button></div>' +
       '<div id="tbModal" class="pan" hidden></div><div id="tbTip"></div><div id="tbTouch" hidden><button data-k="L" style="left:18px">◀</button><button data-k="R" style="left:104px">▶</button><button data-k="B" style="right:104px">▼</button><button data-k="G" style="right:18px">▲</button></div>';
     document.body.appendChild(root); root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) b.blur(); });   /* so Space/Enter don't press it again */
@@ -27624,11 +27641,11 @@ const TB = (function () {
   }
   function spawnAt(b) { const s = b.wp[Math.floor(b.wp.length / 2)]; cr = { p: s.p.clone().addScaledVector(s.up, 0.02), yaw: Math.atan2(s.tan.x, s.tan.z), v: 0, vy: 0, ground: true, q: new THREE.Quaternion(), guided: null }; }
   function startDrive() {
-    const st = built.find((b) => b.pc.t === 'start'); if (!st) { tip('Place a Start piece first'); return; } T.mode = 'drive'; root.classList.add('drv'); el.res.hidden = true; el.modal.hidden = true; el.pal.hidden = el.bot.hidden = true; el.hud.hidden = el.spd.hidden = false; if (ghost) ghost.visible = false;
+    const st = built.find((b) => b.pc.t === 'start'); if (!st) { tip('Place a Start piece first'); return; } T.mode = 'drive'; root.classList.add('drv'); grid.visible = lvlPlane.visible = false; el.res.hidden = true; el.modal.hidden = true; el.pal.hidden = el.bot.hidden = true; el.hud.hidden = el.spd.hidden = false; if (ghost) ghost.visible = false;
     el.touch.hidden = !TouchIn.on; makeCar(); CAR.visible = true; spawnAt(st); const R0 = rec(); best = R0; run = { t: 0, go: false, cps: new Set(), need: built.filter((b) => b.pc.t === 'cp').length, last: st, lastCp: null, rec: [], done: false };
     const g = ghosts()[(curTrack() || {}).id]; T.gh = R0.best && g ? g : null; GHO.visible = !!T.gh; T.stats = carStats(); for (const k in Keys) Keys[k] = false;
   }
-  function toEdit() { T.mode = 'edit'; root.classList.remove('drv'); engine(false); if (CAR) CAR.visible = GHO.visible = false; el.pal.hidden = el.bot.hidden = false; el.hud.hidden = el.spd.hidden = el.res.hidden = el.touch.hidden = true; if (ghost) ghost.visible = !T.erase; }
+  function toEdit() { T.mode = 'edit'; grid.visible = lvlPlane.visible = true; root.classList.remove('drv'); engine(false); if (CAR) CAR.visible = GHO.visible = false; el.pal.hidden = el.bot.hidden = false; el.hud.hidden = el.spd.hidden = el.res.hidden = el.touch.hidden = true; if (ghost) ghost.visible = !T.erase; }
   function respawn() { if (run) spawnAt(run.lastCp || run.last); }
   function ground(p) { dn.set(p.clone().add(V(0, 2.2, 0)), V(0, -1, 0)); dn.far = 4.5; const h = dn.intersectObjects(drives, false); return h[0] || null; }
   function guide(w, d) { const L = [0]; for (let i = 1; i < w.length; i++) L.push(L[i - 1] + w[i].p.distanceTo(w[i - 1].p)); return { w, L, i: 0, dist: 0, s: 0, d }; }
@@ -27644,13 +27661,14 @@ const TB = (function () {
         c.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, tan)); c.yaw = Math.atan2(tan.x, tan.z); return; }
     }
     const fwd = V(Math.sin(c.yaw), 0, Math.cos(c.yaw));
-    if (c.ground) { c.v += (thr * (c.v < ST.vmax ? ST.acc : 0) - brk * (c.v > 0 ? 32 : 12)) * dt; c.v *= 1 - 0.12 * dt; if (!thr && !brk) c.v *= 1 - 0.25 * dt; c.v = clamp(c.v, -12, ST.vmax * 1.4); const hb = (K.Space || tk.H) ? 1 : 0; if (hb) c.v *= 1 - 0.9 * dt;   /* Space: handbrake, to swing round the tight ones */
-      c.yaw += st * dt * (2.4 * ST.grip * Math.min(1, Math.abs(c.v) / 6)) * (1 + hb * 0.6) * (c.sg || 1) * (c.v < 0 ? -1 : 1) / (1 + Math.abs(c.v) / 90); }
+    const gv = c.grass ? ST.vmax * 0.4 : ST.vmax; if (c.ground) { c.v += (thr * (c.v < gv ? ST.acc * (c.grass ? 0.6 : 1) : 0) - brk * (c.v > 0 ? 32 : 12)) * dt; if (c.grass && c.v > gv) c.v *= 1 - 1.6 * dt;   /* off the road, on the grass: slow going */
+       c.v *= 1 - 0.12 * dt; if (!thr && !brk) c.v *= 1 - 0.25 * dt; c.v = clamp(c.v, -12, ST.vmax * 1.4); const hb = (K.Space || tk.H) ? 1 : 0; if (hb) c.v *= 1 - 0.9 * dt;   /* Space: handbrake, to swing round the tight ones */
+      c.yaw += st * dt * (2.4 * ST.grip * Math.min(1, Math.abs(c.v) / 6)) * (1 + hb * 0.6) * (c.sg || 1) * (c.grass ? 0.8 : 1) * (c.v < 0 ? -1 : 1) / (1 + Math.abs(c.v) / 90); }
     else c.yaw += st * dt * 0.6;
     const y0 = c.p.y; c.p.addScaledVector(fwd, c.v * dt); const hit = ground(c.p);
-    if (c.ground) { if (hit && hit.point.y > c.p.y - 1.4) { c.sg = hit.object.userData.grip || 1; c.vy = (hit.point.y - y0) / dt; c.p.y = hit.point.y; const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld), yq = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), c.yaw); c.q.slerp(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), n).multiply(yq), Math.min(1, dt * 12)); }
+    if (c.ground) { if (hit && hit.point.y > c.p.y - 1.4) { c.sg = hit.object.userData.grip || 1; c.grass = !!hit.object.userData.grass; c.vy = (hit.point.y - y0) / dt; c.p.y = hit.point.y; const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld), yq = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), c.yaw); c.q.slerp(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), n).multiply(yq), Math.min(1, dt * 12)); }
       else c.ground = false; }
-    else { c.vy -= 30 * dt; c.p.y += c.vy * dt; if (hit && c.vy < 0 && c.p.y <= hit.point.y + 0.05) { c.p.y = hit.point.y; c.ground = true; c.vy = 0; Snd.beep(160, 0.04); } c.q.slerp(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), c.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -clamp(c.vy / 40, -0.5, 0.5))), Math.min(1, dt * 3)); }
+    else { c.vy -= 30 * dt; c.p.y += c.vy * dt; if (hit && c.vy < 0 && c.p.y <= hit.point.y + 0.05) { c.p.y = hit.point.y; c.ground = true; c.vy = 0; c.grass = !!hit.object.userData.grass; c.sg = hit.object.userData.grip || 1; Snd.beep(160, 0.04); } c.q.slerp(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), c.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -clamp(c.vy / 40, -0.5, 0.5))), Math.min(1, dt * 3)); }
     if (c.p.y < -25) respawn();
     /* the special pieces: into a loop or wall turn (either way round), boosters, checkpoints, the finish */
     for (const b of built) { if (!b.D.guided || !b.wp || !c.ground) continue; const w = b.wp, s0 = w[0], s1 = w[w.length - 1];
@@ -27661,10 +27679,10 @@ const TB = (function () {
     const fin = built.find((b) => b.pc.t === 'finish' && b.G.position.distanceTo(c.p) < 5.5 && Math.abs(b.G.position.y - c.p.y) < 4); if (fin && run.go && !run.done) { if (run.cps.size < run.need) tip('You missed a checkpoint'); else finish(); }
   }
   function engine(on) {
-    if (!Snd.ok || !Snd.eng) return; const t = Snd.ctx.currentTime; if (!on || !cr) { Snd.eng.gain.setTargetAtTime(0, t, 0.05); Snd.wind.g.gain.setTargetAtTime(0, t, 0.05); return; }
+    if (!Snd.ok || !Snd.eng) return; const t = Snd.ctx.currentTime; if (!on || !cr) { Snd.eng.gain.setTargetAtTime(0, t, 0.05); Snd.wind.g.gain.setTargetAtTime(0, t, 0.05); Snd.rumble.g.gain.setTargetAtTime(0, t, 0.05); return; }
     const sn = (CUR && CUR.snd) || { f: 1, lp: 1 }, v = Math.abs(cr.v), r = clamp(v / T.stats.vmax, 0, 1.2) * 5, g = Math.min(4, Math.floor(r)), rpm = 1100 + (r - g) * 4600 + (g ? 900 : 0), f0 = rpm / 60 * 2 * sn.f, thr = (Keys.KeyW || Keys.ArrowUp || tk.G) ? 1 : 0;
     Snd.o1.frequency.setTargetAtTime(f0, t, 0.03); Snd.o2.frequency.setTargetAtTime(f0 * 0.5, t, 0.03); Snd.o3.frequency.setTargetAtTime(f0 * 1.007, t, 0.03); Snd.o4.frequency.setTargetAtTime(f0 * 0.25, t, 0.03);
-    Snd.lp.frequency.setTargetAtTime((380 + thr * 1500 + rpm * 0.28) * sn.lp, t, 0.05); Snd.eng.gain.setTargetAtTime(0.07 + 0.15 * thr, t, 0.04); Snd.wind.g.gain.setTargetAtTime(Math.pow(clamp(v / 70, 0, 1), 1.6) * 0.5, t, 0.1); Snd.wind.f.frequency.setTargetAtTime(350 + v * 18, t, 0.1);
+    Snd.lp.frequency.setTargetAtTime((380 + thr * 1500 + rpm * 0.28) * sn.lp, t, 0.05); Snd.eng.gain.setTargetAtTime(0.07 + 0.15 * thr, t, 0.04); Snd.wind.g.gain.setTargetAtTime(Math.pow(clamp(v / 70, 0, 1), 1.6) * 0.5, t, 0.1); Snd.wind.f.frequency.setTargetAtTime(350 + v * 18, t, 0.1); Snd.rumble.g.gain.setTargetAtTime((cr.grass ? 0.3 : 0.04) * clamp(v / 25, 0, 1) * (cr.ground ? 1 : 0), t, 0.1);
   }
   const MED = [['Author', 1], ['Gold', 1.1], ['Silver', 1.25], ['Bronze', 1.5]];
   function finish() {
@@ -27703,11 +27721,12 @@ const TB = (function () {
       const up = V(0, 1, 0).applyQuaternion(cr.q), f = V(0, 0, 1).applyQuaternion(cr.q), L = (CUR && CUR.hl) || 2.2, top = (CUR && CUR.top) || 1.4;
       if (fpView) { cam.position.copy(cr.p).addScaledVector(up, top * 0.8).addScaledVector(f, 0.3); cam.up.copy(up); cam.lookAt(cam.position.clone().add(f)); }
       else { const want = cr.guided ? cr.p.clone().addScaledVector(f, -(L * 2 + 5)).addScaledVector(up, top + 2.6) : cr.p.clone().addScaledVector(V(Math.sin(cr.yaw), 0, Math.cos(cr.yaw)), -(L * 2 + 5.5)).add(V(0, top + 2.8, 0)); cam.position.lerp(want, Math.min(1, dt * 6)); cam.up.lerp(cr.guided ? up : V(0, 1, 0), Math.min(1, dt * 4)); cam.lookAt(cr.p.clone().addScaledVector(up, top * 0.8).addScaledVector(f, 4)); }
+      if (cr.grass && cr.ground) cam.position.y += (Math.random() - 0.5) * 0.08 * Math.min(1, Math.abs(cr.v) / 10);   /* bumpy */
     }
     renderer.setRenderTarget(null); renderer.render(S, cam);
   };
   /* for the tests */
-  T.st = () => ({ on: T.on, mode: T.mode, pieces: track.length, cur: T.cur, car: cr && { p: cr.p.toArray(), v: cr.v, ground: cr.ground, guided: !!cr.guided, yaw: cr.yaw }, run: run && { t: run.t, cps: run.cps.size, need: run.need, done: run.done } });
+  T.st = () => ({ on: T.on, mode: T.mode, pieces: track.length, cur: T.cur, car: cr && { p: cr.p.toArray(), v: cr.v, ground: cr.ground, grass: !!cr.grass, guided: !!cr.guided, yaw: cr.yaw }, run: run && { t: run.t, cps: run.cps.size, need: run.need, done: run.done } });
   T.dbg = { built: () => built, stats: () => T.stats, place: (pc) => { if (!fits(pc)) return false; track.push(pc); undo.push({ a: 'add', pc }); edited(); return true; }, undo: doUndo, code, parse, setCar: (p, yaw, v) => { cr.p.set(p[0], p[1], p[2]); cr.yaw = yaw; cr.v = v; cr.guided = null; cr.ground = true; }, tk, startDrive, toEdit, orbit, rec, cam: () => cam };
   return T;
 })();

@@ -34,6 +34,10 @@ const OUT = process.env.OUT || '';
   console.log(JSON.stringify(d1.s1)); ok(d1.s0.mode === 'drive' && d1.s1.car.p[2] > 60 && d1.s1.run.t > 2, 'test drive: your car on the start; hold W and the clock runs as you go');
   await shot('tb_drive');
   const d2 = await page.evaluate(() => { const g = window.__game, T = g.TB; window.__run(60); return T.st(); }); console.log(JSON.stringify(d2.run)); ok(d2.run.cps >= 1, 'over the jump and through the first checkpoint');
+  /* off the road: real ground, grassy and slow */
+  const gr = await page.evaluate(() => { const g = window.__game, T = g.TB; T.dbg.setCar([40, 0, 40], 0, 45); g.Keys.KeyW = true; window.__run(90); const s = T.st(); g.Keys.KeyW = false; return s.car; });
+  console.log(JSON.stringify(gr)); ok(gr.ground && gr.grass && Math.abs(gr.p[1] + 0.12) < 0.05 && gr.v < 25, 'drive off the road and you\'re on grass, not falling: you can drive on it, but slowly (' + (gr.v * 3.6).toFixed(0) + ' km/h flat out)');
+  await shot('tb_grass');
   /* the loop: carried round it */
   const lp = await page.evaluate(() => { const g = window.__game, T = g.TB; T.dbg.setCar([22, 0, 160], Math.PI / 2, 34); let gd = 0, top = 0; for (let i = 0; i < 40; i++) { window.__run(1); const s = T.st(); if (s.car.guided) gd++; top = Math.max(top, s.car.p[1]); } return { gd, top, s: T.st() }; });
   console.log(JSON.stringify({ gd: lp.gd, top: lp.top })); ok(lp.gd > 5 && lp.top > 12, 'into the loop at speed: carried round it, upside down at the top (' + lp.top.toFixed(1) + ' m up)');
