@@ -44,6 +44,20 @@ const OUT = process.env.OUT || '';
   await shot('tb_finish');
   const gh = await page.evaluate(() => { const g = window.__game, T = g.TB; T.dbg.startDrive(); g.Keys.KeyW = true; window.__run(20); g.Keys.KeyW = false; let vis = false; g.scene.traverse(() => {}); return { ghosts: Object.keys(JSON.parse(localStorage.getItem('island-rush-tb-ghosts') || '{}')).length }; });
   ok(gh.ghosts === 1, 'your best run is kept as a ghost to race next time');
+  /* a whole lap with no cheating: an autopilot that only presses keys (steers at a point ahead, lifts and brakes for the turns) */
+  const ap = await page.evaluate(() => { const g = window.__game, T = g.TB; T.dbg.startDrive(); window.__run(2);
+    const B = T.dbg.built().filter((b) => b.wp), route = [], used = new Set(); let end = null, cur = B.find((b) => b.pc.t === 'start');
+    while (cur) { used.add(cur); let w = cur.wp; if (end && w[w.length - 1].p.distanceTo(end) < w[0].p.distanceTo(end)) w = w.slice().reverse(); for (const s of w) route.push(s.p.clone()); end = w[w.length - 1].p;
+      cur = B.filter((b) => !used.has(b)).map((b) => [b, Math.min(b.wp[0].p.distanceTo(end), b.wp[b.wp.length - 1].p.distanceTo(end))]).filter((x) => x[1] < 25).sort((a, b) => a[1] - b[1])[0]; cur = cur && cur[0]; }
+    let idx = 0, falls = 0; const K = g.Keys;
+    for (let f = 0; f < 1200; f++) { const s = T.st(); if (s.run.done) break; const c = s.car, p = new THREE.Vector3(...c.p); if (c.p[1] < -5) falls++;
+      let bi = idx, bd = 1e9; for (let i = idx; i < Math.min(route.length, idx + 60); i++) { const d = route[i].distanceTo(p); if (d < bd) { bd = d; bi = i; } } idx = bi;
+      let j = idx, acc = 0; while (j < route.length - 1 && acc < 6 + Math.abs(c.v) * 0.15) { acc += route[j + 1].distanceTo(route[j]); j++; } const tg = route[j]; let d = Math.atan2(tg.x - p.x, tg.z - p.z) - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+      let k2 = idx, a2 = 0, kap = 0; while (k2 < route.length - 3 && a2 < 30) { const u = route[k2 + 1].clone().sub(route[k2]), w2 = route[k2 + 2].clone().sub(route[k2 + 1]), l = u.length(); u.y = 0; w2.y = 0; if (u.length() > 0.1 && w2.length() > 0.1) kap = Math.max(kap, u.angleTo(w2) / Math.max(0.5, l)); a2 += l; k2++; }
+      const R = 1 / Math.max(kap, 1e-3); let vt = 60; for (let it = 0; it < 6; it++) vt = R * 2.4 * 1.15 / (1 + vt / 90); vt = Math.max(12, vt * 0.9);
+      K.KeyA = d > 0.03; K.KeyD = d < -0.03; K.KeyW = c.v < vt; K.KeyS = c.v > vt + 3; window.__run(1); }
+    for (const k of ['KeyA', 'KeyD', 'KeyW', 'KeyS']) K[k] = false; const s = T.st(); return { done: s.run.done, t: s.run.t, cps: s.run.cps, falls }; });
+  console.log(JSON.stringify(ap)); ok(ap.done && ap.cps === 2 && ap.falls === 0 && ap.t < 25, 'a whole lap of the sample by keys alone (round both turns, the jump, the booster, the loop, the banked turn): ' + ap.t.toFixed(2) + ' s');
   /* back to the race office */
   const ex = await page.evaluate(() => { const g = window.__game, T = g.TB; g.TB.key('Escape'); g.TB.key('Escape'); window.__run(5); return { mode: g.App.mode, on: T.st().on, tracks: g.save.tracks.length, enc: g.renderer.outputEncoding }; });
   console.log(JSON.stringify(ex)); ok(ex.mode === 'rlobby' && !ex.on && ex.tracks >= 1, 'Esc twice: back out to the race office, with your track saved');
