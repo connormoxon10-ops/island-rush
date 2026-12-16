@@ -40,7 +40,7 @@ const TB = (function () {
     const chk = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 16; const g = c.getContext('2d'); for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#fff'; g.fillRect(i * 4, j * 4, 4, 4); } const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; return t; })();
     M = { road: st(0x3d434c, 0.85), edge: st(0xffffff, 0.6, { flatShading: false }), side: st(0xdfe7ee, 0.7), sideD: st(0xdfe7ee, 0.7, { side: THREE.DoubleSide }), pil: st(0xc8d4de, 0.8), green: st(0x2fbf71, 0.5, { emissive: 0x0b3d22 }), yellow: st(0xffc928, 0.5, { emissive: 0x3d2c00 }),
       dark: st(0x222831, 0.5), check: new THREE.MeshBasicMaterial({ map: chk }), boost: new THREE.MeshBasicMaterial({ color: 0x33e0ff }), red: st(0xff4b3a, 0.5), white: st(0xf4f7fa, 0.6), blue: st(0x3b82f6, 0.5), leaf: st(0x5cc46b, 0.8), trunk: st(0x9a6b45, 0.9), block: st(0xf1f4f8, 0.75),
-      ghost: new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.35, depthWrite: false }), bad: new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.35, depthWrite: false }) };
+      inv: new THREE.MeshBasicMaterial({ visible: false }), ghost: new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.35, depthWrite: false }), bad: new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.35, depthWrite: false }) };
   }
 
   /* ---------- a road ribbon along samples {p, side (to the left), up} ---------- */
@@ -55,17 +55,21 @@ const TB = (function () {
     const pos = [], idx = []; S_.forEach((s, i) => { for (const w of [w0, w1]) { const q = s.p.clone().addScaledVector(s.side, w).addScaledVector(s.up, lift || 0); pos.push(q.x, q.y, q.z); } if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = m.castShadow = true; return m;
   }
-  function road(S_) {
+  function strip(A, B, mat) { const pos = [], idx = []; A.forEach((a, i) => { const b = B[i]; pos.push(a.x, a.y, a.z, b.x, b.y, b.z); if (i) { const k = (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; }
+  /* base: the piece is solid down to its foot (slopes and ramps are wedges, not thin sheets you could drive under); otherwise a 0.7 m slab (loops, wall turns) */
+  function road(S_, base) {
     const G = new THREE.Group(), h = W / 2, top = ribbon(S_, M.road, -h, h); top.userData.drive = true; G.add(top); G.add(ribbon(S_, M.edge, h - 0.55, h - 0.25, 0.03)); G.add(ribbon(S_, M.edge, -h + 0.25, -h + 0.55, 0.03));
-    G.add(ribbon(S_.map((s) => ({ p: s.p.clone().addScaledVector(s.up, -0.7), side: s.side, up: s.up })), M.side, h, -h));
-    for (const sd of [1, -1]) { const pos = [], idx = []; S_.forEach((s, i) => { const a = s.p.clone().addScaledVector(s.side, sd * h), b = a.clone().addScaledVector(s.up, -0.7); pos.push(a.x, a.y, a.z, b.x, b.y, b.z); if (i) { const k = (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } });
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, M.sideD); m.castShadow = true; G.add(m); }
+    const L = S_.map((s) => s.p.clone().addScaledVector(s.side, h)), R = S_.map((s) => s.p.clone().addScaledVector(s.side, -h)), foot = (a, s) => base ? V(a.x, -0.7, a.z) : a.clone().addScaledVector(s.up, -0.7), Lb = L.map((a, i) => foot(a, S_[i])), Rb = R.map((a, i) => foot(a, S_[i]));
+    G.add(strip(Rb, Lb, M.sideD));   /* underneath */
+    for (const [A, B] of [[L, Lb], [R, Rb]]) { const m = strip(A, B, M.sideD); m.userData.solid = true; G.add(m); }   /* the sides: you bump off them */
+    for (const n of [0, S_.length - 1]) { const m = strip([L[n], Lb[n]], [R[n], Rb[n]], M.sideD); m.userData.solid = true; G.add(m); }   /* the ends */
     return G;
   }
   const arcL = (R0, cx, cz, bank) => (t) => { const th = t * Math.PI / 2; return { p: V(cx - R0 * Math.cos(th), 0, cz + R0 * Math.sin(th)), bank: bank ? bank(t) : 0 }; }, str = () => samples((t) => ({ p: V(0, 0, -5 + 10 * t) }), 4);
   function gate(G, mat, label) {
-    for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.7, 6, 0.7), mat); p.position.set(sd * 4.8, 3, 0); p.castShadow = true; G.add(p); }
-    const b = new THREE.Mesh(new THREE.BoxGeometry(10.3, 1.2, 0.8), mat); b.position.set(0, 6.2, 0); b.castShadow = true; G.add(b);
+    for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.7, 6, 0.7), mat); p.position.set(sd * 4.8, 3, 0); p.castShadow = true; p.userData.solid = true; G.add(p); }
+    const b = new THREE.Mesh(new THREE.BoxGeometry(10.3, 1.2, 0.8), mat); b.position.set(0, 6.2, 0); b.castShadow = true; b.userData.solid = true; G.add(b);
     if (label) { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.font = '800 24px system-ui'; g.textAlign = 'center'; g.fillText(label, 128, 25);
       const s = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true })); s.position.set(0, 6.2, 0.42); G.add(s); const s2 = s.clone(); s2.rotation.y = Math.PI; s2.position.z = -0.42; G.add(s2); }
   }
@@ -79,7 +83,7 @@ const TB = (function () {
     cp: { cat: 'Road', name: 'Checkpoint', ic: '🟨', fp: [[0, 0]], path: str, deco: (G) => gate(G, M.yellow, 'CHECKPOINT') },
     up: { cat: 'Hills', name: 'Slope', ic: '⟋', fp: [[0, 0]], path: () => samples((t) => ({ p: V(0, HS * sm(0, 1, t), -5 + 10 * t) }), 10) },
     steep: { cat: 'Hills', name: 'Steep slope', ic: '⫽', fp: [[0, 0]], path: () => samples((t) => ({ p: V(0, 2 * HS * sm(0, 1, t), -5 + 10 * t) }), 12) },
-    ramp: { cat: 'Hills', name: 'Jump ramp', ic: '⤒', fp: [[0, 0]], path: () => samples((t) => ({ p: V(0, 1.4 * t * t, -5 + 10 * t) }), 10) },
+    ramp: { cat: 'Hills', name: 'Jump ramp', ic: '⤒', fp: [[0, 0]], path: () => samples((t) => ({ p: V(0, HS * t * t, -5 + 10 * t) }), 12) },   /* ends one height step up, kicking upward: carry on at the next height, or leave a gap and fly */
     bank: { cat: 'Hills', name: 'Banked turn', ic: '◜', fp: [[0, 0], [1, 0], [0, 1], [1, 1]], path: () => samples(arcL(15, 15, -5, (t) => -0.42 * Math.sin(t * Math.PI)), 24) },
     loop: { cat: 'Stunts', name: 'Loop', ic: '➰', fp: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]], guided: true, path: () => { const r = 7.5, sh = 10; return samples((t) => { const a = 0.16, b = 0.84; if (t < a) return { p: V(0, 0, -5 + (t / a) * 7) }; if (t > b) return { p: V(sh, 0, 2 + ((t - b) / (1 - b)) * 23) };
       const th = (t - a) / (b - a) * TAU, p = V(sh * (th / TAU), r - r * Math.cos(th), 2 + r * Math.sin(th)); return { p, up: V(sh * (th / TAU), r, 2).sub(p).normalize() }; }, 90); } },
@@ -89,27 +93,29 @@ const TB = (function () {
     barrier: { cat: 'Scenery', name: 'Barrier', ic: '▤', fp: [[0, 0]], scen: (G) => { for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 0.6), k % 2 ? M.white : M.red); b.position.set(-4 + k * 2, 0.5, 4.6); b.castShadow = true; G.add(b); } } },
     sign: { cat: 'Scenery', name: 'Arrow sign', ic: '➡', fp: [[0, 0]], scen: (G) => { for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3, 0.3), M.white); p.position.set(sd * 1.6, 1.5, 4.6); G.add(p); }
       const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#ffc928'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#16324a'; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(14 + k * 36, 12); g.lineTo(40 + k * 36, 32); g.lineTo(14 + k * 36, 52); g.lineTo(26 + k * 36, 32); g.fill(); }
-      const f = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }), b = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 0.2), [M.white, M.white, M.white, M.white, f, f]); b.position.set(0, 3.6, 4.6); b.castShadow = true; G.add(b); } },
+      const f = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }), b = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 0.2), [M.white, M.white, M.white, M.white, f, f]); b.position.set(0, 3.6, 4.6); b.castShadow = true; G.add(b); const cb = new THREE.Mesh(new THREE.BoxGeometry(3.8, 4.6, 0.6), M.inv); cb.position.set(0, 2.3, 4.6); cb.userData.inv = true; G.add(cb); } },
     tree: { cat: 'Scenery', name: 'Tree', ic: '🌳', fp: [[0, 0]], scen: (G) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 3, 6), M.trunk); t.position.y = 1.5; t.castShadow = true; G.add(t); const l = new THREE.Mesh(new THREE.IcosahedronGeometry(2.6, 0), M.leaf); l.position.y = 4.6; l.castShadow = true; G.add(l); } },
     block: { cat: 'Scenery', name: 'Block', ic: '⬜', fp: [[0, 0]], scen: (G) => { const b = new THREE.Mesh(new THREE.BoxGeometry(10, HS, 10), M.block); b.position.y = HS / 2 - 0.001; b.castShadow = b.receiveShadow = true; b.userData.drive = true; G.add(b); } }
   };
   const ORDER = ['straight', 'turn', 'wide', 'start', 'finish', 'cp', 'up', 'steep', 'ramp', 'bank', 'loop', 'wall', 'boost', 'wallS', 'barrier', 'sign', 'tree', 'block'];
+  const RISE = { up: 1, steep: 2, ramp: 1, loop: 6, wall: 2, start: 2, finish: 2, cp: 2, tree: 2, sign: 1, wallS: 1 }; for (const k in RISE) P[k].rise = RISE[k];
   T.P = P; T.ORDER = ORDER;
 
   /* ---------- the track: placed pieces {t, i, k, h, r} ---------- */
-  let track = [], built = [], occ = new Map(), undo = [], drives = [];
+  let track = [], built = [], occ = new Map(), undo = [], drives = [], solids = [];
   const rotXZ = (x, z, r) => { for (let n = 0; n < r; n++) { const t = x; x = z; z = -t; } return [x, z]; };
   const cellsOf = (pc) => P[pc.t].fp.map(([a, b]) => { const [x, z] = rotXZ(a, b, pc.r); return [pc.i + x, pc.k + z]; });
   function buildPiece(pc) {
     const D = P[pc.t], G = new THREE.Group(); G.position.set(pc.i * CELL, pc.h * HS, pc.k * CELL); G.rotation.y = pc.r * Math.PI / 2; let path = null;
-    if (D.path) { path = D.path(); G.add(road(path)); if (D.deco) D.deco(G); const y0 = pc.h * HS;
-      if (y0 > 0.5 && !D.guided) for (const f of [0.25, 0.75]) { const s = path[Math.round(f * (path.length - 1))], h = y0 + s.p.y - 0.7; if (h > 0.3) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.4, h, 1.4), M.pil); c.position.set(s.p.x, s.p.y - 0.7 - h / 2, s.p.z); c.castShadow = true; G.add(c); } } }
-    if (D.scen) D.scen(G); if (pc.t === 'loop') G.traverse((o) => { if (o.isMesh && o.material === M.edge) o.material = M.blue; });
+    if (D.path) { path = D.path(); G.add(road(path, !D.guided)); if (D.deco) D.deco(G); const y0 = pc.h * HS;
+      if (y0 > 0.5 && !D.guided) for (const f of [0.25, 0.75]) { const s = path[Math.round(f * (path.length - 1))], h = y0 - 0.7; if (h > 0.3) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.4, h, 1.4), M.pil); c.position.set(s.p.x, -0.7 - h / 2, s.p.z); c.castShadow = true; c.userData.solid = true; G.add(c); } } }
+    if (D.scen) { D.scen(G); G.traverse((o) => { if (o.isMesh) o.userData.solid = true; }); }   /* scenery is solid */
+     if (pc.t === 'loop') G.traverse((o) => { if (o.isMesh && o.material === M.edge) o.material = M.blue; });
     S.add(G); G.updateMatrixWorld(true);
     const wp = path ? path.map((s) => ({ p: s.p.clone().applyMatrix4(G.matrixWorld), tan: s.tan.clone().transformDirection(G.matrixWorld), side: s.side.clone().transformDirection(G.matrixWorld), up: s.up.clone().transformDirection(G.matrixWorld) })) : null;
-    const drive = []; G.traverse((o) => { if (o.userData.drive) { drive.push(o); if (pc.t === 'bank') o.userData.grip = 1.6; } });   /* a banked turn holds you in */ return { pc, G, wp, drive, D };
+    const drive = [], solid = []; G.traverse((o) => { if (o.userData.solid) solid.push(o); if (o.userData.drive) { drive.push(o); if (pc.t === 'bank') o.userData.grip = 1.6; } });   /* a banked turn holds you in */ return { pc, G, wp, drive, solid, D };
   }
-  function rebuild() { for (const b of built) S.remove(b.G); built = track.map(buildPiece); occ.clear(); track.forEach((pc, n) => { for (const [i, k] of cellsOf(pc)) occ.set(i + ',' + k + ',' + pc.h, n); }); drives = built.flatMap((b) => b.drive).concat([T.groundMesh]); status(); }
+  function rebuild() { for (const b of built) S.remove(b.G); built = track.map(buildPiece); occ.clear(); track.forEach((pc, n) => { for (const [i, k] of cellsOf(pc)) for (let hh = pc.h; hh <= pc.h + (P[pc.t].rise || 0); hh++) occ.set(i + ',' + k + ',' + hh, n); }); drives = built.flatMap((b) => b.drive).concat([T.groundMesh]); solids = built.flatMap((b) => b.solid); if (T.sel) selPc(track.includes(T.sel) ? T.sel : null); status(); }
   function edited() { rebuild(); const t = curTrack(); if (t) { t.c = code(); writeSave(); } }
   const SAMPLE = [['start', 0, 0, 0, 0], ['straight', 0, 1, 0, 0], ['straight', 0, 2, 0, 0], ['straight', 0, 3, 0, 0], ['up', 0, 4, 0, 0], ['straight', 0, 5, 1, 0], ['ramp', 0, 6, 1, 0], ['straight', 0, 8, 0, 0], ['straight', 0, 9, 0, 0], ['straight', 0, 10, 0, 0], ['straight', 0, 11, 0, 0], ['straight', 0, 12, 0, 0], ['straight', 0, 13, 0, 0],
     ['cp', 0, 14, 0, 0], ['wide', 0, 15, 0, 0], ['straight', 2, 16, 0, 1], ['boost', 3, 16, 0, 1], ['loop', 4, 16, 0, 1], ['straight', 7, 15, 0, 1], ['straight', 8, 15, 0, 1], ['bank', 9, 15, 0, 1], ['straight', 10, 13, 0, 2], ['cp', 10, 12, 0, 2], ['straight', 10, 11, 0, 2], ['straight', 10, 10, 0, 2], ['finish', 10, 9, 0, 2],
@@ -142,16 +148,18 @@ const TB = (function () {
       '@media (max-width:700px){#tbPal{width:150px}#tbBot{left:170px}}body.tbon #hud,body.tbon #phBtn,body.tbon #orb,body.tbon #orbMk,body.tbon #toasts,body.tbon #touch{display:none!important}';
     document.head.appendChild(st); root = document.createElement('div'); root.id = 'tb'; root.hidden = true;
     root.innerHTML = '<div id="tbTop" class="pan"><b>🏁 Track builder</b><input id="tbName" aria-label="Track name" maxlength="40"><button id="tbDrive" class="go ed">▶ Test drive</button><button id="tbRe" class="go dr">↻ Restart</button><button id="tbCk" class="dr">⟲ Checkpoint</button><button id="tbEd" class="dr">✎ Back to editor</button><button id="tbUndo" class="ed">↶ Undo</button><button id="tbClear" class="ed">Clear</button><button id="tbShare" class="ed">Share code</button><button id="tbMine" class="ed">My tracks</button><button id="tbExit">◀ Race office</button></div>' +
-      '<div id="tbPal" class="pan"></div><div id="tbBot" class="pan"><button id="tbRot" title="Rotate (R)">⟳ Rotate</button><button id="tbUp" title="Higher (E)">▲</button><button id="tbDn" title="Lower (Q)">▼</button><button id="tbEr" title="Delete pieces by clicking them">🧽 Erase</button><button id="tbZi" title="Zoom in">＋</button><button id="tbZo" title="Zoom out">－</button><span id="tbStat"></span><span><kbd>Click</kbd> place</span><span><kbd>R</kbd> rotate</span><span><kbd>Q</kbd>/<kbd>E</kbd> height</span><span><kbd>Right-click</kbd> delete</span><span><kbd>Drag</kbd> orbit · <kbd>Shift-drag</kbd>/<kbd>WASD</kbd> pan · wheel zoom</span><span><kbd>Ctrl+Z</kbd> undo</span></div>' +
+      '<div id="tbPal" class="pan"></div><div id="tbBot" class="pan"><button id="tbRot" title="Rotate (R)">⟳ Rotate</button><button id="tbUp" title="Higher (E)">▲</button><button id="tbDn" title="Lower (Q)">▼</button><button id="tbEr" title="Delete pieces by clicking them">🧽 Erase</button><button id="tbMove" title="Pick up a placed piece and move it with the arrow keys (M)">✋ Move</button><button id="tbSnap" class="on" title="New pieces come in at the height of the road they join (H)">🧲 Match height</button><button id="tbZi" title="Zoom in">＋</button><button id="tbZo" title="Zoom out">－</button><span id="tbMv" hidden style="display:inline-flex;gap:4px"><button data-mv="ArrowLeft" title="Move left">←</button><button data-mv="ArrowUp" title="Move away">↑</button><button data-mv="ArrowDown" title="Move nearer">↓</button><button data-mv="ArrowRight" title="Move right">→</button><button data-mv="del" title="Delete it">🗑</button></span><span id="tbStat"></span><span><kbd>Click</kbd> place</span><span><kbd>R</kbd> rotate</span><span><kbd>Q</kbd>/<kbd>E</kbd> height</span><span><kbd>Right-click</kbd> delete</span><span><kbd>Drag</kbd> orbit · <kbd>Shift-drag</kbd>/<kbd>WASD</kbd> pan · wheel zoom</span><span><kbd>M</kbd> move tool: click a piece, then <kbd>←↑↓→</kbd></span><span><kbd>Ctrl+Z</kbd> undo</span></div>' +
       '<div class="pan dr tbHelp" style="left:12px;bottom:12px;padding:7px 12px;font-size:13px;color:#46627a;max-width:calc(100vw - 200px)">W/S or ↑/↓ drive · A/D steer · Space handbrake · R back to checkpoint · Enter restart · C camera · Esc editor</div><div id="tbHud" class="pan" hidden><div class="t" id="tbTm">0:00.000</div><div class="s" id="tbCp"></div></div><div id="tbSpd" class="pan" hidden>0 km/h</div>' +
       '<div id="tbRes" class="pan" hidden><h2 id="tbRT">Finished!</h2><div id="tbRTime" style="font:800 30px system-ui"></div><div id="tbRBest" style="font-size:13px;color:#46627a"></div><div class="m" id="tbRMed"></div><button id="tbAgain" class="go">Drive again</button> <button id="tbBack">Back to editor</button></div>' +
       '<div id="tbModal" class="pan" hidden></div><div id="tbTip"></div><div id="tbTouch" hidden><button data-k="L" style="left:18px">◀</button><button data-k="R" style="left:104px">▶</button><button data-k="B" style="right:104px">▼</button><button data-k="G" style="right:18px">▲</button></div>';
     document.body.appendChild(root); root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) b.blur(); });   /* so Space/Enter don't press it again */
-     for (const id of ['Top', 'Pal', 'Bot', 'Hud', 'Spd', 'Res', 'Modal', 'Tip', 'Touch', 'Name', 'Stat', 'Tm', 'Cp', 'RT', 'RTime', 'RBest', 'RMed']) el[id.toLowerCase()] = root.querySelector('#tb' + id);
+     for (const id of ['Top', 'Pal', 'Bot', 'Hud', 'Spd', 'Res', 'Modal', 'Tip', 'Touch', 'Name', 'Stat', 'Tm', 'Cp', 'RT', 'RTime', 'RBest', 'RMed', 'Mv']) el[id.toLowerCase()] = root.querySelector('#tb' + id);
     let h = '', cat = ''; for (const id of ORDER) { const D = P[id]; if (D.cat !== cat) { if (cat) h += '</div>'; cat = D.cat; h += '<h3>' + cat + '</h3><div class="g">'; } h += '<button type="button" data-p="' + id + '"><span>' + D.ic + '</span>' + D.name + '</button>'; } el.pal.innerHTML = h + '</div>';
-    el.pal.onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; T.piece = b.dataset.p; T.erase = false; root.querySelector('#tbEr').classList.remove('on'); selUI(); makeGhost(); };
+    el.pal.onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; T.piece = b.dataset.p; setTool('place'); selUI(); makeGhost(); };
     const on = (id, f) => { root.querySelector('#tb' + id).onclick = f; };
-    on('Drive', startDrive); on('Undo', doUndo); on('Clear', () => { undo.push({ a: 'set', prev: track.slice() }); track = []; edited(); }); on('Share', showShare); on('Mine', showList); on('Exit', T.close); on('Rot', () => { T.rot = (T.rot + 1) % 4; }); on('Up', () => { T.lvl = Math.min(12, T.lvl + 1); status(); }); on('Dn', () => { T.lvl = Math.max(0, T.lvl - 1); status(); }); on('Er', () => { T.erase = !T.erase; root.querySelector('#tbEr').classList.toggle('on', T.erase); if (ghost) ghost.visible = !T.erase; }); on('Again', startDrive); on('Re', startDrive); on('Ck', respawn); on('Zi', () => { orbit.dist = clamp(orbit.dist / 1.25, 25, 420); }); on('Zo', () => { orbit.dist = clamp(orbit.dist * 1.25, 25, 420); }); on('Ed', toEdit); on('Back', toEdit);
+    on('Drive', startDrive); on('Undo', doUndo); on('Clear', () => { undo.push({ a: 'set', prev: track.slice() }); track = []; edited(); }); on('Share', showShare); on('Mine', showList); on('Exit', T.close); on('Rot', () => { if (T.sel) movePc(0, 0, 0, 1); else T.rot = (T.rot + 1) % 4; }); on('Up', () => { if (T.sel) movePc(0, 0, 1, 0); else { T.lvl = Math.min(12, T.lvl + 1); status(); } }); on('Dn', () => { if (T.sel) movePc(0, 0, -1, 0); else { T.lvl = Math.max(0, T.lvl - 1); status(); } });
+    on('Er', () => setTool(T.tool === 'erase' ? 'place' : 'erase')); on('Move', () => setTool(T.tool === 'move' ? 'place' : 'move')); on('Snap', () => { T.snapH = !T.snapH; root.querySelector('#tbSnap').classList.toggle('on', T.snapH); tip(T.snapH ? 'Match height: on' : 'Match height: off'); });
+    el.mv.onclick = (e) => { const b = e.target.closest('[data-mv]'); if (!b || !T.sel) return; if (b.dataset.mv === 'del') delPc(T.sel); else moveDir(b.dataset.mv); }; on('Again', startDrive); on('Re', startDrive); on('Ck', respawn); on('Zi', () => { orbit.dist = clamp(orbit.dist / 1.25, 25, 420); }); on('Zo', () => { orbit.dist = clamp(orbit.dist * 1.25, 25, 420); }); on('Ed', toEdit); on('Back', toEdit);
     el.name.onchange = () => { const t = curTrack(); if (t) { t.n = el.name.value.slice(0, 40) || t.n; t.c = code(); writeSave(); } };
     root.querySelectorAll('#tbTouch button').forEach((b) => { b.onpointerdown = () => { tk[b.dataset.k] = 1; }; b.onpointerup = b.onpointerleave = () => { tk[b.dataset.k] = 0; }; });
     const cv = renderer.domElement;
@@ -159,7 +167,7 @@ const TB = (function () {
     cv.addEventListener('pointerdown', (e) => { if (!T.on || T.mode !== 'edit') return; downAt = [e.clientX, e.clientY, e.button]; if (e.button <= 2) drag = { x: e.clientX, y: e.clientY, yaw: orbit.yaw, pitch: orbit.pitch, tx: orbit.tx, tz: orbit.tz, pan: e.button === 1 || e.shiftKey, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
     cv.addEventListener('pointermove', (e) => { if (!T.on) return; mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); if (drag && T.mode === 'edit') { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 6) return; drag.moved = true;
       if (drag.pan) { const c = Math.cos(orbit.yaw), s = Math.sin(orbit.yaw), k = orbit.dist / 500; orbit.tx = drag.tx - (dx * c + dy * s) * k; orbit.tz = drag.tz - (-dx * s + dy * c) * k; } else { orbit.yaw = drag.yaw - dx * 0.006; orbit.pitch = clamp(drag.pitch + dy * 0.005, 0.15, 1.45); } } });
-    cv.addEventListener('pointerup', (e) => { if (!T.on) return; const d = downAt, moved = d && Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 5; drag = null; downAt = null; if (!d || T.mode !== 'edit') return; if (!moved) { if (d[2] === 0 && !e.shiftKey) { if (T.erase) del(); else place(); } else if (d[2] === 2) del(); } });
+    cv.addEventListener('pointerup', (e) => { if (!T.on) return; const d = downAt, moved = d && Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 5; drag = null; downAt = null; if (!d || T.mode !== 'edit') return; if (!moved) { if (d[2] === 0 && !e.shiftKey) { if (T.tool === 'move') selPc(pickPc()); else if (T.tool === 'erase') del(); else place(); } else if (d[2] === 2) del(); } });
     cv.addEventListener('wheel', (e) => { if (!T.on || T.mode !== 'edit') return; orbit.dist = clamp(orbit.dist * (1 + Math.sign(e.deltaY) * 0.1), 25, 420); e.preventDefault(); }, { passive: false });
   }
   let tipT = 0; function tip(s) { el.tip.textContent = s; el.tip.style.opacity = 1; clearTimeout(tipT); tipT = setTimeout(() => { el.tip.style.opacity = 0; }, 1800); }
@@ -186,13 +194,30 @@ const TB = (function () {
   let orbit = { yaw: -0.75, pitch: 0.72, dist: 210, tx: 48, tz: 88 }, ghost = null, downAt = null, drag = null; const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tk = {};
   T.piece = 'straight'; T.rot = 0; T.lvl = 0;
   function selUI() { el.pal.querySelectorAll('[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === T.piece)); status(); }
-  function status() { if (el.stat) el.stat.innerHTML = '<b>' + P[T.piece].name + '</b> · height ' + T.lvl + ' · ' + track.length + ' pieces'; }
-  function makeGhost() { if (ghost) S.remove(ghost); const b = buildPiece({ t: T.piece, i: 0, k: 0, h: 0, r: 0 }); S.remove(b.G); ghost = b.G; ghost.traverse((o) => { if (o.isMesh) { o.material = M.ghost; o.castShadow = false; } }); S.add(ghost); }
-  function hoverCell() { ray.setFromCamera(mouse, cam); const p = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), -T.lvl * HS), p)) return null; return [Math.round(p.x / CELL), Math.round(p.z / CELL)]; }
-  const fits = (pc) => cellsOf(pc).every(([i, k]) => !occ.has(i + ',' + k + ',' + pc.h));
-  function place() { const c = hoverCell(); if (!c) return; const pc = { t: T.piece, i: c[0], k: c[1], h: T.lvl, r: T.rot }; if (!fits(pc)) { tip('Something is already there'); return; } if (track.length >= 2000) { tip('That\'s the most pieces a track can have'); return; } track.push(pc); undo.push({ a: 'add', pc }); edited(); Snd.beep(560, 0.03); }
-  function del() { ray.setFromCamera(mouse, cam); const hits = ray.intersectObjects(built.map((b) => b.G), true); if (!hits.length) return; const g = built.find((b) => { let o = hits[0].object; while (o) { if (o === b.G) return true; o = o.parent; } return false; }); if (!g) return; const n = track.indexOf(g.pc); track.splice(n, 1); undo.push({ a: 'del', pc: g.pc, n }); edited(); Snd.beep(330, 0.03); }
-  function doUndo() { const u = undo.pop(); if (!u) return; if (u.a === 'add') track.splice(track.indexOf(u.pc), 1); else if (u.a === 'del') track.splice(u.n, 0, u.pc); else if (u.a === 'set') track = u.prev; edited(); }
+  function status() { if (!el.stat) return; let h; if (T.tool === 'move') h = T.sel ? '<b>' + P[T.sel.t].name + '</b> picked up · arrows move · R turn · Q/E height · Del delete · Esc drop' : '<b>Move:</b> click a piece to pick it up';
+    else if (T.tool === 'erase') h = '<b>Erase:</b> click pieces to delete them'; else h = '<b>' + P[T.piece].name + '</b> · height ' + (T.mh != null ? T.mh + ' <span style="color:#2f9e5a">(matched)</span>' : T.lvl); el.stat.innerHTML = h + ' · ' + track.length + ' pieces'; }
+  function makeGhost() { if (ghost) S.remove(ghost); const b = buildPiece({ t: T.piece, i: 0, k: 0, h: 0, r: 0 }); S.remove(b.G); ghost = b.G; ghost.traverse((o) => { if (o.isMesh) { if (o.userData.inv) o.visible = false; o.material = M.ghost; o.castShadow = false; } }); S.add(ghost); }
+  function hoverCell() { ray.setFromCamera(mouse, cam); const e = T.tool === 'place' && P[T.piece].path ? endSnap() : null; if (e) return e; const p = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), -T.lvl * HS), p)) return null; return [Math.round(p.x / CELL), Math.round(p.z / CELL)]; }
+  /* point near the open end of a road (even one up in the air) and the next piece goes on there */
+  function endSnap() { let best = null, bd = 7; for (const b of built) { if (!b.wp) continue; for (const [s, sg] of [[b.wp[0], -1], [b.wp[b.wp.length - 1], 1]]) { const E = s.p, d = ray.ray.distanceToPoint(E); if (d >= bd) continue; const lv = Math.round(E.y / HS); if (Math.abs(E.y / HS - lv) > 0.05) continue;
+      const out = s.tan.clone().multiplyScalar(sg); out.y = 0; if (out.lengthSq() < 0.01) continue; out.normalize(); const q = E.clone().addScaledVector(out, CELL / 2), i = Math.round(q.x / CELL), k = Math.round(q.z / CELL); if (occ.has(i + ',' + k + ',' + lv)) continue; bd = d; best = [i, k, lv]; } } return best; }
+  const fits = (pc, ign) => cellsOf(pc).every(([i, k]) => { for (let hh = pc.h; hh <= pc.h + (P[pc.t].rise || 0); hh++) { const o = occ.get(i + ',' + k + ',' + hh); if (o !== undefined && o !== ign) return false; } return true; });
+  /* "match height": a piece put against the open end of a road comes in at that road's height (a straight after a slope goes up a step by itself) */
+  function matchH(t, i, k, r) { const D = P[t]; if (!D.path || !T.snapH) return null; if (!D.ends) { const p = D.path(); D.ends = [p[0].p, p[p.length - 1].p]; } const a = r * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+    for (const e of D.ends) { const x = i * CELL + e.x * ca + e.z * sa, z = k * CELL - e.x * sa + e.z * ca; for (const b of built) { if (!b.wp) continue; for (const E of [b.wp[0].p, b.wp[b.wp.length - 1].p]) { if (Math.hypot(E.x - x, E.z - z) > 1) continue; const hh = (E.y - e.y) / HS, hr = Math.round(hh); if (Math.abs(hh - hr) < 0.05 && hr >= 0 && hr <= 12) return hr; } } }
+    return null; }
+  /* the move tool: pick up a placed piece, then arrows move it (as you're looking), R turns it, Q/E lift it, Delete bins it */
+  let selBox = null; T.sel = null; T.tool = 'place'; T.snapH = true;
+  function pickPc() { ray.setFromCamera(mouse, cam); const hits = ray.intersectObjects(built.map((b) => b.G), true); if (!hits.length) return null; const o0 = hits[0].object, g = built.find((b) => { let o = o0; while (o) { if (o === b.G) return true; o = o.parent; } return false; }); return g ? g.pc : null; }
+  function selPc(pc) { T.sel = pc || null; if (selBox) { S.remove(selBox); selBox = null; } const b = pc && built.find((x) => x.pc === pc); if (b) { selBox = new THREE.BoxHelper(b.G, 0xff9f1a); selBox.material.depthTest = false; selBox.renderOrder = 5; S.add(selBox); } if (el.mv) el.mv.hidden = !T.sel; status(); }
+  function movePc(di, dk, dh, dr) { const p = T.sel; if (!p) return false; const n = track.indexOf(p), q = { t: p.t, i: p.i + di, k: p.k + dk, h: p.h + dh, r: (p.r + dr) & 3 }; if (q.h < 0 || q.h > 12) return false; if (!fits(q, n)) { tip('Something is in the way'); return false; }
+    undo.push({ a: 'mv', pc: p, prev: { i: p.i, k: p.k, h: p.h, r: p.r } }); Object.assign(p, q); edited(); Snd.beep(500, 0.02); return true; }
+  function moveDir(code) { let fx = -Math.sin(orbit.yaw), fz = -Math.cos(orbit.yaw); if (Math.abs(fx) > Math.abs(fz)) { fx = Math.sign(fx); fz = 0; } else { fz = Math.sign(fz); fx = 0; } const m = { ArrowUp: [fx, fz], ArrowDown: [-fx, -fz], ArrowRight: [-fz, fx], ArrowLeft: [fz, -fx] }[code]; return m ? movePc(m[0], m[1], 0, 0) : false; }
+  function setTool(t) { T.tool = t; T.erase = t === 'erase'; root.querySelector('#tbEr').classList.toggle('on', t === 'erase'); root.querySelector('#tbMove').classList.toggle('on', t === 'move'); if (ghost) ghost.visible = t === 'place'; if (t !== 'move') selPc(null); status(); }
+  function place() { const c = hoverCell(); if (!c) return; const mh0 = matchH(T.piece, c[0], c[1], T.rot), mh = mh0 != null ? mh0 : c[2], pc = { t: T.piece, i: c[0], k: c[1], h: mh != null ? mh : T.lvl, r: T.rot }; if (!fits(pc)) { tip('Something is already there'); return; } if (track.length >= 2000) { tip('That\'s the most pieces a track can have'); return; } track.push(pc); undo.push({ a: 'add', pc }); edited(); Snd.beep(560, 0.03); }
+  function delPc(pc) { const n = track.indexOf(pc); if (n < 0) return; track.splice(n, 1); undo.push({ a: 'del', pc, n }); if (T.sel === pc) T.sel = null; edited(); Snd.beep(330, 0.03); }
+  function del() { const pc = pickPc(); if (pc) delPc(pc); }
+  function doUndo() { const u = undo.pop(); if (!u) return; if (u.a === 'add') track.splice(track.indexOf(u.pc), 1); else if (u.a === 'del') track.splice(u.n, 0, u.pc); else if (u.a === 'set') track = u.prev; else if (u.a === 'mv') Object.assign(u.pc, u.prev); edited(); }
 
   /* ---------- driving: an arcade model fitted to your car ---------- */
   let cr = null, run = null, best = null, fpView = false, rt = 0; const dn = new THREE.Raycaster();
@@ -206,14 +231,27 @@ const TB = (function () {
     GHO = CAR.clone(true); const gm = new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.35, depthWrite: false }); GHO.traverse((o) => { if (o.isMesh) o.material = gm; }); GHO.visible = false; S.add(GHO);
   }
   function spawnAt(b) { const s = b.wp[Math.floor(b.wp.length / 2)]; cr = { p: s.p.clone().addScaledVector(s.up, 0.02), yaw: Math.atan2(s.tan.x, s.tan.z), v: 0, vy: 0, ground: true, q: new THREE.Quaternion(), guided: null }; }
-  function startDrive() {
+  function startDrive() { if (selBox) selBox.visible = false;
     const st = built.find((b) => b.pc.t === 'start'); if (!st) { tip('Place a Start piece first'); return; } T.mode = 'drive'; root.classList.add('drv'); grid.visible = lvlPlane.visible = false; el.res.hidden = true; el.modal.hidden = true; el.pal.hidden = el.bot.hidden = true; el.hud.hidden = el.spd.hidden = false; if (ghost) ghost.visible = false;
     el.touch.hidden = !TouchIn.on; makeCar(); CAR.visible = true; spawnAt(st); const R0 = rec(); best = R0; run = { t: 0, go: false, cps: new Set(), need: built.filter((b) => b.pc.t === 'cp').length, last: st, lastCp: null, rec: [], done: false };
     const g = ghosts()[(curTrack() || {}).id]; T.gh = R0.best && g ? g : null; GHO.visible = !!T.gh; T.stats = carStats(); for (const k in Keys) Keys[k] = false;
   }
-  function toEdit() { T.mode = 'edit'; grid.visible = lvlPlane.visible = true; root.classList.remove('drv'); engine(false); if (CAR) CAR.visible = GHO.visible = false; el.pal.hidden = el.bot.hidden = false; el.hud.hidden = el.spd.hidden = el.res.hidden = el.touch.hidden = true; if (ghost) ghost.visible = !T.erase; }
+  function toEdit() { T.mode = 'edit'; grid.visible = lvlPlane.visible = true; root.classList.remove('drv'); engine(false); if (CAR) CAR.visible = GHO.visible = false; el.pal.hidden = el.bot.hidden = false; el.hud.hidden = el.spd.hidden = el.res.hidden = el.touch.hidden = true; if (ghost) ghost.visible = T.tool === 'place'; if (selBox) selBox.visible = true; }
   function respawn() { if (run) spawnAt(run.lastCp || run.last); }
-  function ground(p) { dn.set(p.clone().add(V(0, 2.2, 0)), V(0, -1, 0)); dn.far = 4.5; const h = dn.intersectObjects(drives, false); return h[0] || null; }
+  function ground(p, maxY) { dn.set(p.clone().add(V(0, 2.2, 0)), V(0, -1, 0)); dn.far = 4.5; const hs = dn.intersectObjects(drives, false); return hs.find((h) => h.point.y <= maxY) || null; }   /* (nothing higher than a kerb: you don't hop up walls) */
+  /* solid things: rays out of the car's nose (or tail, reversing) at two heights across its width; hit something and you stop short of it, then bounce back (head on) or slide along it */
+  const cray = new THREE.Raycaster();
+  function bump(c, mv, fwd) {
+    if (!solids.length || Math.abs(mv) < 1e-4) return mv; const sg = mv < 0 ? -1 : 1, up = V(0, 1, 0).applyQuaternion(c.q), f = fwd.clone().addScaledVector(up, -fwd.dot(up)).normalize(), side = new THREE.Vector3().crossVectors(up, f).normalize(), dir = f.clone().multiplyScalar(sg);
+    const HL = (CUR && CUR.hl) || 2.2, HW = ((CUR && CUR.body && CUR.body.W) || 1.9) / 2, far = HL + Math.abs(mv) + 0.1; let best = null;
+    for (const hy of [0.6, 1.1]) for (const o of [-0.9, -0.45, 0, 0.45, 0.9]) { cray.set(c.p.clone().addScaledVector(up, hy).addScaledVector(side, o * HW), dir); cray.far = far; const h = cray.intersectObjects(solids, false)[0]; if (h && (!best || h.distance < best.distance)) best = h; }
+    if (!best || !best.face) return mv; const n = best.face.normal.clone().transformDirection(best.object.matrixWorld); n.y = 0; if (n.lengthSq() < 1e-4) return mv; n.normalize();
+    const md = V(fwd.x * sg, 0, fwd.z * sg); if (md.dot(n) > 0) n.negate(); const dd = -md.dot(n); if (dd < 0.08) return mv;
+    const ok = Math.max(0, best.distance - HL - 0.08) * sg, imp = Math.abs(c.v) * dd;
+    if (dd > 0.8) c.v = -c.v * 0.25; else { const t = md.clone().addScaledVector(n, dd).normalize(); c.yaw = sg > 0 ? Math.atan2(t.x, t.z) : Math.atan2(-t.x, -t.z); c.v *= 1 - dd * 0.85; }
+    if (imp > 3) { T.shake = Math.min(1, imp / 25); Snd.beep(70 + Math.random() * 30, 0.07); } T.bumps = (T.bumps || 0) + 1;
+    return Math.abs(ok) < Math.abs(mv) ? ok : mv;
+  }
   function guide(w, d) { const L = [0]; for (let i = 1; i < w.length; i++) L.push(L[i - 1] + w[i].p.distanceTo(w[i - 1].p)); return { w, L, i: 0, dist: 0, s: 0, d }; }
   const fmt = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(3); };
   function drive(dt) {
@@ -231,7 +269,7 @@ const TB = (function () {
        c.v *= 1 - 0.12 * dt; if (!thr && !brk) c.v *= 1 - 0.25 * dt; c.v = clamp(c.v, -12, ST.vmax * 1.4); const hb = (K.Space || tk.H) ? 1 : 0; if (hb) c.v *= 1 - 0.9 * dt;   /* Space: handbrake, to swing round the tight ones */
       c.yaw += st * dt * (2.4 * ST.grip * Math.min(1, Math.abs(c.v) / 6)) * (1 + hb * 0.6) * (c.sg || 1) * (c.grass ? 0.8 : 1) * (c.v < 0 ? -1 : 1) / (1 + Math.abs(c.v) / 90); }
     else c.yaw += st * dt * 0.6;
-    const y0 = c.p.y; c.p.addScaledVector(fwd, c.v * dt); const hit = ground(c.p);
+    const y0 = c.p.y; c.p.addScaledVector(fwd, bump(c, c.v * dt, fwd)); const hit = ground(c.p, y0 + (c.ground ? Math.max(0.7, Math.abs(c.v) * dt * 1.1) : 0.7));
     if (c.ground) { if (hit && hit.point.y > c.p.y - 1.4) { c.sg = hit.object.userData.grip || 1; c.grass = !!hit.object.userData.grass; c.vy = (hit.point.y - y0) / dt; c.p.y = hit.point.y; const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld), yq = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), c.yaw); c.q.slerp(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), n).multiply(yq), Math.min(1, dt * 12)); }
       else c.ground = false; }
     else { c.vy -= 30 * dt; c.p.y += c.vy * dt; if (hit && c.vy < 0 && c.p.y <= hit.point.y + 0.05) { c.p.y = hit.point.y; c.ground = true; c.vy = 0; c.grass = !!hit.object.userData.grass; c.sg = hit.object.userData.grip || 1; Snd.beep(160, 0.04); } c.q.slerp(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), c.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -clamp(c.vy / 40, -0.5, 0.5))), Math.min(1, dt * 3)); }
@@ -270,15 +308,18 @@ const TB = (function () {
   T.close = function () { if (!T.on) return; engine(false); T.on = false; root.hidden = true; document.body.classList.remove('tbon'); renderer.outputEncoding = T.enc; renderer.toneMapping = T.tm; renderer.toneMappingExposure = T.tme; writeSave(); UI.setMode('play'); if (Race.near) Race.open(); };   /* back into the race office */
   T.key = function (code, ev) {
     if (!T.on) return; if (!el.modal.hidden && code === 'Escape') { el.modal.hidden = true; return; }
-    if (T.mode === 'edit') { if (code === 'Escape') { T.close(); return; } if (code === 'KeyR') T.rot = (T.rot + 1) % 4; if (code === 'KeyE' || code === 'PageUp') { T.lvl = Math.min(12, T.lvl + 1); status(); } if (code === 'KeyQ' || code === 'PageDown') { T.lvl = Math.max(0, T.lvl - 1); status(); }
+    if (T.mode === 'edit') { if (code === 'Escape') { if (T.sel) selPc(null); else if (T.tool !== 'place') setTool('place'); else T.close(); return; }
+      if (T.sel && !(ev && (ev.ctrlKey || ev.metaKey))) { if (code.startsWith('Arrow')) { moveDir(code); return; } if (code === 'KeyR') { movePc(0, 0, 0, 1); return; } if (code === 'KeyE' || code === 'PageUp') { movePc(0, 0, 1, 0); return; } if (code === 'KeyQ' || code === 'PageDown') { movePc(0, 0, -1, 0); return; } if (code === 'Delete' || code === 'Backspace' || code === 'KeyX') { delPc(T.sel); return; } }
+      if (code === 'KeyM') setTool(T.tool === 'move' ? 'place' : 'move'); if (code === 'KeyH') root.querySelector('#tbSnap').click();
+      if (code === 'KeyR') T.rot = (T.rot + 1) % 4; if (code === 'KeyE' || code === 'PageUp') { T.lvl = Math.min(12, T.lvl + 1); status(); } if (code === 'KeyQ' || code === 'PageDown') { T.lvl = Math.max(0, T.lvl - 1); status(); }
       if (code === 'KeyZ' && ev && (ev.ctrlKey || ev.metaKey)) doUndo(); if (code === 'Delete' || code === 'KeyX') del(); if (code === 'KeyT' || code === 'Enter') startDrive(); return; }
     if (code === 'Escape' || code === 'Tab') toEdit(); else if (code === 'KeyR') respawn(); else if (code === 'Enter') startDrive(); else if (code === 'KeyC') fpView = !fpView;
   };
   T.frame = function (dt) {
     dt = Math.min(dt, 0.05); App.time += dt; cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
-    if (T.mode === 'edit') { const K = Keys, c = Math.cos(orbit.yaw), s = Math.sin(orbit.yaw), k = orbit.dist * 0.6 * dt; if (K.KeyW) { orbit.tx -= s * k; orbit.tz -= c * k; } if (K.KeyS) { orbit.tx += s * k; orbit.tz += c * k; } if (K.KeyA) { orbit.tx -= c * k; orbit.tz += s * k; } if (K.KeyD) { orbit.tx += c * k; orbit.tz -= s * k; }
+    if (T.mode === 'edit') { const K = Keys, c = Math.cos(orbit.yaw), s = Math.sin(orbit.yaw), k = orbit.dist * 0.6 * dt; const ar = !T.sel; if (K.KeyW || (ar && K.ArrowUp)) { orbit.tx -= s * k; orbit.tz -= c * k; } if (K.KeyS || (ar && K.ArrowDown)) { orbit.tx += s * k; orbit.tz += c * k; } if (K.KeyA || (ar && K.ArrowLeft)) { orbit.tx -= c * k; orbit.tz += s * k; } if (K.KeyD || (ar && K.ArrowRight)) { orbit.tx += c * k; orbit.tz -= s * k; }
       const tg = V(orbit.tx, T.lvl * HS, orbit.tz); cam.up.set(0, 1, 0); cam.position.set(tg.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist, tg.y + Math.sin(orbit.pitch) * orbit.dist, tg.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist); cam.lookAt(tg);
-      lvlPlane.position.y = T.lvl * HS + 0.02; grid.position.y = T.lvl * HS; const hc = hoverCell(); if (ghost && hc) { ghost.position.set(hc[0] * CELL, T.lvl * HS, hc[1] * CELL); ghost.rotation.y = T.rot * Math.PI / 2; const ok = fits({ t: T.piece, i: hc[0], k: hc[1], h: T.lvl, r: T.rot }); ghost.traverse((o) => { if (o.isMesh) o.material = ok ? M.ghost : M.bad; }); } }
+      lvlPlane.position.y = T.lvl * HS + 0.02; grid.position.y = T.lvl * HS; const hc = T.tool === 'place' ? hoverCell() : null, mh0 = hc ? matchH(T.piece, hc[0], hc[1], T.rot) : null, mh = mh0 != null ? mh0 : (hc && hc[2] != null ? hc[2] : null); if (mh !== T.mh) { T.mh = mh; status(); } if (ghost && hc) { const gh = mh != null ? mh : T.lvl; ghost.position.set(hc[0] * CELL, gh * HS, hc[1] * CELL); ghost.rotation.y = T.rot * Math.PI / 2; const ok = fits({ t: T.piece, i: hc[0], k: hc[1], h: gh, r: T.rot }); ghost.traverse((o) => { if (o.isMesh) o.material = ok ? M.ghost : M.bad; }); } }
     else if (cr) {
       drive(dt); engine(true); CAR.position.copy(cr.p); CAR.quaternion.copy(cr.q); el.spd.textContent = Math.round(Math.abs(cr.v) * 3.6) + ' km/h'; el.tm.textContent = fmt(run.t); el.cp.textContent = 'Checkpoints ' + run.cps.size + ' / ' + run.need + (best && best.best ? ' · Best ' + fmt(best.best) : '');
       if (run.go && !run.done) { rt += dt; if (rt > 0.1) { rt = 0; run.rec.push([+run.t.toFixed(2), +cr.p.x.toFixed(2), +cr.p.y.toFixed(2), +cr.p.z.toFixed(2), +cr.q.x.toFixed(3), +cr.q.y.toFixed(3), +cr.q.z.toFixed(3), +cr.q.w.toFixed(3)]); } }
@@ -288,11 +329,12 @@ const TB = (function () {
       if (fpView) { cam.position.copy(cr.p).addScaledVector(up, top * 0.8).addScaledVector(f, 0.3); cam.up.copy(up); cam.lookAt(cam.position.clone().add(f)); }
       else { const want = cr.guided ? cr.p.clone().addScaledVector(f, -(L * 2 + 5)).addScaledVector(up, top + 2.6) : cr.p.clone().addScaledVector(V(Math.sin(cr.yaw), 0, Math.cos(cr.yaw)), -(L * 2 + 5.5)).add(V(0, top + 2.8, 0)); cam.position.lerp(want, Math.min(1, dt * 6)); cam.up.lerp(cr.guided ? up : V(0, 1, 0), Math.min(1, dt * 4)); cam.lookAt(cr.p.clone().addScaledVector(up, top * 0.8).addScaledVector(f, 4)); }
       if (cr.grass && cr.ground) cam.position.y += (Math.random() - 0.5) * 0.08 * Math.min(1, Math.abs(cr.v) / 10);   /* bumpy */
+      if (T.shake > 0) { cam.position.x += (Math.random() - 0.5) * T.shake * 0.7; cam.position.y += (Math.random() - 0.5) * T.shake * 0.7; T.shake = Math.max(0, T.shake - dt * 3); }   /* a knock */
     }
     renderer.setRenderTarget(null); renderer.render(S, cam);
   };
   /* for the tests */
   T.st = () => ({ on: T.on, mode: T.mode, pieces: track.length, cur: T.cur, car: cr && { p: cr.p.toArray(), v: cr.v, ground: cr.ground, grass: !!cr.grass, guided: !!cr.guided, yaw: cr.yaw }, run: run && { t: run.t, cps: run.cps.size, need: run.need, done: run.done } });
-  T.dbg = { built: () => built, stats: () => T.stats, place: (pc) => { if (!fits(pc)) return false; track.push(pc); undo.push({ a: 'add', pc }); edited(); return true; }, undo: doUndo, code, parse, setCar: (p, yaw, v) => { cr.p.set(p[0], p[1], p[2]); cr.yaw = yaw; cr.v = v; cr.guided = null; cr.ground = true; }, tk, startDrive, toEdit, orbit, rec, cam: () => cam };
+  T.dbg = { selPc, movePc, moveDir, setTool, matchH, fits, solids: () => solids.length, built: () => built, stats: () => T.stats, place: (pc) => { if (!fits(pc)) return false; track.push(pc); undo.push({ a: 'add', pc }); edited(); return true; }, undo: doUndo, code, parse, setCar: (p, yaw, v) => { cr.p.set(p[0], p[1], p[2]); cr.yaw = yaw; cr.v = v; cr.guided = null; cr.ground = true; cr.vy = 0; cr.q.setFromAxisAngle(V(0, 1, 0), yaw); }, tk, startDrive, toEdit, orbit, rec, cam: () => cam };
   return T;
 })();

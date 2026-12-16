@@ -24,11 +24,28 @@ const OUT = process.env.OUT || '';
   console.log(JSON.stringify(ed)); ok(ed.a && !ed.b && ed.n1 === ed.n0 + 1 && ed.n2 === ed.n0, 'place a piece; the same cell is refused; undo takes it back');
   /* clicking on the grid places the chosen piece */
   const ck = await page.evaluate(() => { const g = window.__game; document.querySelector('#tbPal [data-p="block"]').click(); return g.TB.st().pieces; });
-  await page.mouse.move(900, 520); await page.evaluate(() => window.__run(2)); await page.mouse.down(); await page.mouse.up(); const ck2 = await page.evaluate(() => window.__game.TB.st().pieces);
+  const sp = await page.evaluate(() => { const g = window.__game, v = new THREE.Vector3(50, 0, 50).project(g.TB.dbg.cam()); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }); await page.mouse.move(sp[0], sp[1]); await page.evaluate(() => window.__run(2)); await page.mouse.down(); await page.mouse.up(); const ck2 = await page.evaluate(() => window.__game.TB.st().pieces);
+  if (ck2 !== ck + 1) console.log('click dbg', await page.evaluate(() => { const T = window.__game.TB; return JSON.stringify({ tool: T.tool, piece: T.piece, lvl: T.lvl, stat: document.getElementById('tbStat').textContent, tip: document.getElementById('tbTip').textContent }); }));
   ok(ck2 === ck + 1, 'pick Block in the palette and click the grid: it\'s placed'); await page.evaluate(() => window.__game.TB.dbg.undo());
   /* share codes */
   const sc = await page.evaluate(() => { const g = window.__game, D = g.TB.dbg, c = D.code(), p = D.parse(c); return { c: c.slice(0, 4), n: p && p.pcs.length, st: g.TB.st().pieces, bad: D.parse('nonsense') }; });
   ok(sc.c === 'IR1:' && sc.n === sc.st && sc.bad === null, 'the share code holds the whole track (and a bad code is refused)');
+  /* pieces join up: the jump ramp ends a whole height step up; a piece put against a slope's or ramp's end comes in at its height; nothing can be put through a slope */
+  const mj = await page.evaluate(() => { const g = window.__game, T = g.TB, D = T.dbg, n0 = T.st().pieces; D.place({ t: 'up', i: 20, k: 0, h: 0, r: 0 }); const m1 = D.matchH('ramp', 20, 1, 0); D.place({ t: 'ramp', i: 20, k: 1, h: m1, r: 0 });
+    const rb = D.built().find((b) => b.pc.t === 'ramp' && b.pc.i === 20), rise = rb.wp[rb.wp.length - 1].p.y - rb.wp[0].p.y, m2 = D.matchH('straight', 20, 2, 0), m3 = D.matchH('up', 21, 5, 0), through = D.fits({ t: 'block', i: 20, k: 0, h: 1, r: 0 });
+    D.undo(); D.undo(); return { m1, m2, m3, rise, through, back: T.st().pieces === n0 }; });
+  console.log(JSON.stringify(mj)); ok(mj.m1 === 1 && mj.m2 === 2 && mj.m3 === null && Math.abs(mj.rise - 2.5) < 0.01 && !mj.through && mj.back, 'a slope then a jump ramp then a straight join up: each comes in at the height the last one ends at (the ramp now ends a whole step up); nothing can be put through a slope');
+  const ep = await page.evaluate(() => { const g = window.__game; document.querySelector('#tbPal [data-p="straight"]').click(); const v = new THREE.Vector3(0, 5, 67).project(g.TB.dbg.cam()); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+  await page.mouse.move(ep[0], ep[1]); const es = await page.evaluate(() => { window.__run(2); return { mh: window.__game.TB.mh, stat: document.getElementById('tbStat').textContent }; });
+  ok(es.mh === 2 && /matched/.test(es.stat), 'point at the end of the jump ramp up in the air: the next straight snaps on there, at its height (' + es.stat.split(' · ')[1] + ')');
+  /* the move tool: click a piece to pick it up, then the arrow keys move it, R turns it, E lifts it; it won't go where something is; undo puts it back */
+  const mv = await page.evaluate(() => { const g = window.__game, T = g.TB, D = T.dbg; D.orbit.yaw = 0; D.setTool('move'); window.__run(1); const v = new THREE.Vector3(20, 4.6, 30).project(D.cam()); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+  await page.mouse.move(mv[0], mv[1]); await page.evaluate(() => window.__run(1)); await page.mouse.down(); await page.mouse.up();
+  const mv2 = await page.evaluate(() => { const g = window.__game, T = g.TB, p = T.sel, o = p && { ...p }, a = []; if (!p) return { sel: false };
+    for (const k of ['ArrowRight', 'ArrowUp', 'KeyE', 'KeyR']) { T.key(k); a.push([p.i, p.k, p.h, p.r].join(',')); }
+    T.key('ArrowDown'); T.key('ArrowLeft'); T.key('KeyQ'); const s1 = [p.i, p.k, p.h, p.r].join(','); T.key('ArrowLeft'); T.key('ArrowLeft'); const blocked = [p.i, p.k].join(',');
+    for (let n = 0; n < 8; n++) T.dbg.undo(); const back = [p.i, p.k, p.h, p.r].join(','); T.key('Escape'); T.dbg.setTool('place'); return { sel: true, t: p.t, o: [o.i, o.k, o.h, o.r].join(','), a, s1, blocked, back, still: T.st().on }; });
+  console.log(JSON.stringify(mv2)); ok(mv2.sel && mv2.t === 'tree' && mv2.a.join(' ') === '3,3,0,0 3,2,0,0 3,2,1,0 3,2,1,1' && mv2.s1 === '2,3,0,1' && mv2.blocked === '1,3' && mv2.back === mv2.o && mv2.still, 'Move tool: click the tree to pick it up; arrows move it a cell (as you look), E lifts it, R turns it; it stops at the road; undo puts it all back');
   /* driving it in your own car */
   const d1 = await page.evaluate(() => { const g = window.__game, T = g.TB; T.dbg.startDrive(); window.__run(3); const s0 = T.st(); g.Keys.KeyW = true; window.__run(120); const s1 = T.st(); return { s0, s1, car: !!document.querySelector('#tbHud:not([hidden])') }; });
   console.log(JSON.stringify(d1.s1)); ok(d1.s0.mode === 'drive' && d1.s1.car.p[2] > 60 && d1.s1.run.t > 2, 'test drive: your car on the start; hold W and the clock runs as you go');
@@ -38,6 +55,13 @@ const OUT = process.env.OUT || '';
   const gr = await page.evaluate(() => { const g = window.__game, T = g.TB; T.dbg.setCar([40, 0, 40], 0, 45); g.Keys.KeyW = true; window.__run(90); const s = T.st(); g.Keys.KeyW = false; return s.car; });
   console.log(JSON.stringify(gr)); ok(gr.ground && gr.grass && Math.abs(gr.p[1] + 0.12) < 0.05 && gr.v < 25, 'drive off the road and you\'re on grass, not falling: you can drive on it, but slowly (' + (gr.v * 3.6).toFixed(0) + ' km/h flat out)');
   await shot('tb_grass');
+  /* solid things: a wall, a tree, a pillar, the side of a slope; head on you bounce off, at an angle you slide along */
+  const co = await page.evaluate(() => { const g = window.__game, T = g.TB, D = T.dbg, K = g.Keys, r = {}; K.KeyW = true;
+    const go = (p, yaw, v, n) => { D.setCar(p, yaw, v); window.__run(n); return T.st().car; };
+    r.wall = go([110, -0.12, 70], 0, 20, 60).p[2]; r.tree = go([20, -0.12, 16], 0, 15, 45).p[2]; r.pillar = go([12, -0.12, 47.5], -Math.PI / 2, 15, 45).p[0]; r.slope = go([12, -0.12, 43.5], -Math.PI / 2, 15, 45).p[0];
+    const sl = go([100, -0.12, 77], 1.0, 18, 30); r.slide = { z: sl.p[2], x: sl.p[0], v: sl.v, yaw: sl.yaw }; K.KeyW = false; r.solids = D.solids(); return r; });
+  console.log(JSON.stringify(co)); ok(co.wall < 83.9 && co.tree < 29.4 && co.pillar > 0.6 && co.slope > 4 && co.solids > 50, 'solid: you stop at the wall, a tree, a pillar under raised road, the side of a slope (not through them)');
+  ok(co.slide.z < 84 && co.slide.x > 108 && co.slide.v > 4 && Math.abs(co.slide.yaw - Math.PI / 2) < 0.2, 'hit the wall at an angle and you slide along it');
   /* the loop: carried round it */
   const lp = await page.evaluate(() => { const g = window.__game, T = g.TB; T.dbg.setCar([22, 0, 160], Math.PI / 2, 34); let gd = 0, top = 0; for (let i = 0; i < 40; i++) { window.__run(1); const s = T.st(); if (s.car.guided) gd++; top = Math.max(top, s.car.p[1]); } return { gd, top, s: T.st() }; });
   console.log(JSON.stringify({ gd: lp.gd, top: lp.top })); ok(lp.gd > 5 && lp.top > 12, 'into the loop at speed: carried round it, upside down at the top (' + lp.top.toFixed(1) + ' m up)');
