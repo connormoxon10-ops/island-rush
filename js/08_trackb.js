@@ -241,7 +241,7 @@ const TB = (function () {
      four wheels, each on its own spring, finding the road with a ray straight down out of the body (so they hold on up a wall or round a loop
      if you're quick enough); tyres that grip up to a limit and then slide (a drift: the handbrake kicks one off); and a body that bumps,
      scrapes, bounces and flips off anything solid. Fixed 100 Hz steps, so the same driving always gives the same run. ---------- */
-  const PH = 0.01, GRAV = 12.3, REST = 0.42, WR = 0.34, KS = 60000, KD = 4800, CS = 14000, RIDE = 0.8, GY = -0.12, PV = 'p2:';
+  const PH = 0.01, GRAV = 12.3, REST = 0.42, WR = 0.34, KS = 60000, KD = 6500, CS = 14000, RIDE = 0.8, GY = -0.12, PV = 'p2:';
   const wray = new THREE.Raycaster(), bray = new THREE.Raycaster(), BC = new THREE.Vector3(), TA = new THREE.Vector3(), TB_ = new THREE.Vector3(), TC = new THREE.Vector3();
   let nearD = [], nearA = [], acc = 0, gl = [];
   function newCar(p, q) {
@@ -250,10 +250,10 @@ const TB = (function () {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(V(sx * HW, -0.42, sz * HL), V(sx * HW * 0.85, 0.52, sz * HL * 0.55));
     pts.push(V(0, -0.42, HL), V(0, -0.42, -HL), V(HW, 0.05, 0), V(-HW, 0.05, 0), V(0, 0.56, 0));
     const f = V(0, 0, 1).applyQuaternion(q);
-    return { p: p.clone(), q: q.clone(), vel: V(0, 0, 0), w: V(0, 0, 0), m, Ii: I.map((x) => 1 / x), HW, HL, pts, steer: 0, v: 0, yaw: Math.atan2(f.x, f.z), nw: 0, ground: false, grass: false, hit: 0,
+    return { p: p.clone(), q: q.clone(), pp: p.clone(), pq: q.clone(), rp: p.clone(), rq: q.clone(), sn: null, vel: V(0, 0, 0), w: V(0, 0, 0), m, Ii: I.map((x) => 1 / x), HW, HL, pts, steer: 0, v: 0, yaw: Math.atan2(f.x, f.z), nw: 0, ground: false, grass: false, hit: 0,
       wh: [[-wx, wz, 1], [wx, wz, 1], [-wx, -wz, 0], [wx, -wz, 0]].map(([x, z, fr]) => ({ o: V(x, -0.1, z), front: !!fr, c: 0, slide: false })) };
   }
-  function spawnAt(b) { const s = b.wp[Math.floor(b.wp.length / 2)], side = new THREE.Vector3().crossVectors(s.up, s.tan).normalize(); cr = newCar(s.p.clone().addScaledVector(s.up, RIDE + 0.03), new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, s.up, s.tan))); acc = 0; T.camQ = null; }
+  function spawnAt(b) { const s = b.wp[Math.floor(b.wp.length / 2)], side = new THREE.Vector3().crossVectors(s.up, s.tan).normalize(); cr = newCar(s.p.clone().addScaledVector(s.up, RIDE + 0.03), new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, s.up, s.tan))); acc = 0; T.camU = T.camF = T.camP = null; }
   function respawn() { if (run) spawnAt(run.lastCp || run.last); }
   /* what's near the car (so each ray only looks at a few pieces) */
   function gatherNear() { const D = new Set(), A = new Set(); for (const b of built) { if (!b.bs || b.bs.center.distanceTo(cr.p) > b.bs.radius + 9) continue; for (const o of b.drive) { D.add(o); A.add(o); } for (const o of b.solid) A.add(o); } nearD = [...D]; nearA = [...A]; }
@@ -280,7 +280,7 @@ const TB = (function () {
       const A = W.o.clone().applyQuaternion(c.q).add(c.p), h = castWheel(A, dn, REST + WR);
       if (!h) { W.c = 0; W.slide = false; W.pt = null; continue; } nw++; W.pt = h.pt; W.n = h.n;
       const comp = REST + WR - h.d, rate = c.vel.clone().add(c.w.clone().cross(A.clone().sub(c.p))).dot(dn);
-      let Fs = KS * comp + KD * rate; if (comp > 0.24) Fs += 8e5 * (comp - 0.24);   /* the bump stop: hard, so the body doesn't scrape round a loop */ Fs = Math.max(0, Fs); W.c = comp;
+      let Fs = KS * comp + KD * rate; if (comp > 0.24) Fs += 8e5 * (comp - 0.24) + Math.max(0, rate) * 9000;   /* the bump stop: hard, so the body doesn't scrape round a loop */ Fs = Math.max(0, Fs); W.c = comp;
       add(h.n.clone().multiplyScalar(Fs), h.pt);
       const ud = h.o.userData, grass = !!ud.grass; if (grass) c.grass = true; if (ud.boost) c.boost = true; if (ud.guide) c.on = ud;
       const f = (W.front ? fw.clone().applyAxisAngle(up, c.steer + (c.auto || 0)) : fw.clone()); f.addScaledVector(h.n, -f.dot(h.n)).normalize(); const s = V(0, 0, 0).crossVectors(h.n, f).normalize();
@@ -293,7 +293,7 @@ const TB = (function () {
       let Fd = -vs * CS; const tot = Math.hypot(Fl, Fd); W.slide = tot > lim; W.slip = Math.abs(vs) + (inp.hb && !W.front ? Math.abs(vl) * 0.5 : 0); W.grass = grass; if (W.slide && tot > 0) { const k = lim / tot; Fl *= k; Fd *= k; }
       add(f.multiplyScalar(Fl).add(s.multiplyScalar(Fd)), h.pt, 0.15);
     }
-    c.nw = nw; c.ground = nw > 0;
+    c.nw = nw; c.ground = nw > 0; { const n = V(0, 0, 0); for (const W of c.wh) if (W.pt) n.add(W.n); c.sn = nw >= 2 ? n.normalize() : null; }
     if (nw) add(dn.clone().multiplyScalar(c.m * GRAV * 0.9 * (sp / 50) ** 2), c.p);   /* downforce: at 180 km/h it presses you down as hard again as gravity */
     if (nw && c.on) add(dn.clone().multiplyScalar(c.m * GRAV * Math.min(3, 1.6 * (sp / 25) ** 2)), c.p);   /* loops and wall turns hold you to them, the faster you go the harder (slow, and you peel off) */
     F.addScaledVector(c.vel, -0.5 * sp); if (c.boost) F.addScaledVector(fw, c.m * 26);
@@ -302,7 +302,7 @@ const TB = (function () {
       const dirn = w[bi].tan.dot(fw) >= 0 ? 1 : -1, tg = w[clamp(bi + dirn * 8, 0, w.length - 1)].p, a = tg.clone().sub(c.p); a.addScaledVector(up, -a.dot(up));
       if (a.lengthSq() > 0.25) c.auto = clamp(Math.atan2(V(0, 0, 0).crossVectors(fw, a).dot(up), fw.dot(a)) * 1.4, -0.35, 0.35); }
     c.vel.addScaledVector(F, PH / c.m); c.w.add(Tq.applyMatrix3(Iw).multiplyScalar(PH)); c.w.multiplyScalar(nw ? 0.996 : 0.9995);
-    if (!nw) { const iq = c.q.clone().invert(), wl = c.w.clone().applyQuaternion(iq); wl.x *= 1 - 2.5 * PH; wl.z *= 1 - 2.5 * PH; c.w.copy(wl.applyQuaternion(c.q)); }   /* in the air the air steadies its pitch and roll a little: you tilt over a jump, you don't cartwheel */
+    if (!nw) { const iq = c.q.clone().invert(), wl = c.w.clone().applyQuaternion(iq); wl.x *= 1 - 2.5 * PH; wl.z *= 1 - 2.5 * PH; c.w.copy(wl.applyQuaternion(c.q)); c.w.addScaledVector(V(0, 0, 0).crossVectors(up, V(0, 1, 0)), 4 * PH); }   /* ...and slowly levels you, so you land on your wheels rather than bouncing off your tail */   /* in the air the air steadies its pitch and roll a little: you tilt over a jump, you don't cartwheel */
     bodyHits(c, Iw);
     c.p.addScaledVector(c.vel, PH); const w = c.w, q = c.q, dq = new THREE.Quaternion(w.x, w.y, w.z, 0).multiply(q); q.set(q.x + dq.x * PH / 2, q.y + dq.y * PH / 2, q.z + dq.z * PH / 2, q.w + dq.w * PH / 2).normalize();
     const f2 = V(0, 0, 1).applyQuaternion(q); c.yaw = Math.atan2(f2.x, f2.z);
@@ -314,7 +314,7 @@ const TB = (function () {
       if (P.y < GY) imp = Math.max(imp, contact(c, Iw, P, V(0, 1, 0), GY - P.y, 0.6));
       if (!nearA.length) continue; const d = P.clone().sub(c.p), L = d.length(); bray.set(c.p, d.divideScalar(L)); bray.far = L; const h = bray.intersectObjects(nearA, false)[0]; if (!h || !h.face) continue;
       const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(bray.ray.direction) > 0) n.negate(); imp = Math.max(imp, contact(c, Iw, P, n, L - h.distance, 0.45)); }
-    if (imp > 4) { T.shake = Math.min(1, imp / 18); Snd.beep(60 + Math.random() * 40, 0.07); } if (imp > 1) c.hit++;
+    if (imp > 6) { T.shake = Math.min(1, imp / 20); Snd.beep(60 + Math.random() * 40, 0.07); } if (imp > 1) c.hit++;
   }
   function contact(c, Iw, P, n, depth, mu) {
     const r = P.clone().sub(c.p), vn = c.vel.clone().add(c.w.clone().cross(r)).dot(n); let im = 0;
@@ -329,7 +329,9 @@ const TB = (function () {
     const K = Keys, inp = { thr: (K.KeyW || K.ArrowUp || tk.G) ? 1 : 0, brk: (K.KeyS || K.ArrowDown || tk.B) ? 1 : 0, st: ((K.KeyA || K.ArrowLeft || tk.L) ? 1 : 0) - ((K.KeyD || K.ArrowRight || tk.R) ? 1 : 0), hb: (K.Space || tk.H) ? 1 : 0 };
     if (!run.go && (inp.thr || inp.st || inp.brk)) run.go = true;
     gatherNear(); acc = Math.min(acc + dt, PH * 8);
-    while (acc >= PH - 1e-9) { acc -= PH; stepCar(cr, inp); if (run.go && !run.done) run.t += PH; gates(); if (cr.p.y < -25) respawn(); }
+    while (acc >= PH - 1e-9) { acc -= PH; cr.pp.copy(cr.p); cr.pq.copy(cr.q); stepCar(cr, inp); if (run.go && !run.done) run.t += PH; gates(); if (cr.p.y < -25) respawn(); }
+    /* draw the car between its last two physics steps (the screen and the physics tick at different rates; without this it judders) */
+    const al = clamp(acc / PH, 0, 1); cr.rp.copy(cr.pp).lerp(cr.p, al); cr.rq.copy(cr.pq).slerp(cr.q, al);
     /* skid marks where a tyre slides on the road (a drift leaves two black lines) */
     T.skid = 0; for (const W of cr.wh) { if (!W.pt || !W.slide || W.grass || W.slip < 2.5) continue; T.skid = Math.max(T.skid, Math.min(1, W.slip / 10)); mark(W.pt, W.n, cr.vel); }
     if (V(0, 1, 0).applyQuaternion(cr.q).y < 0.3 && cr.vel.length() < 2) { if ((T.flipT = (T.flipT || 0) + dt) > 1.5 && !T.flipTip) { tip('Upside down? Press R to get back on (or ⟲ Checkpoint)'); T.flipTip = true; } } else { T.flipT = 0; T.flipTip = false; }
@@ -382,23 +384,26 @@ const TB = (function () {
       const tg = V(orbit.tx, T.lvl * HS, orbit.tz); cam.up.set(0, 1, 0); cam.position.set(tg.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist, tg.y + Math.sin(orbit.pitch) * orbit.dist, tg.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist); cam.lookAt(tg);
       lvlPlane.position.y = T.lvl * HS + 0.02; grid.position.y = T.lvl * HS; const hc = T.tool === 'place' ? hoverCell() : null, mh0 = hc ? matchH(T.piece, hc[0], hc[1], T.rot) : null, mh = mh0 != null ? mh0 : (hc && hc[2] != null ? hc[2] : null); if (mh !== T.mh) { T.mh = mh; status(); } if (ghost && hc) { const gh = mh != null ? mh : T.lvl; ghost.position.set(hc[0] * CELL, gh * HS, hc[1] * CELL); ghost.rotation.y = T.rot * Math.PI / 2; const ok = fits({ t: T.piece, i: hc[0], k: hc[1], h: gh, r: T.rot }); ghost.traverse((o) => { if (o.isMesh) o.material = ok ? M.ghost : M.bad; }); } }
     else if (cr) {
-      drive(dt); engine(true); CAR.position.copy(cr.p); CAR.quaternion.copy(cr.q); el.spd.textContent = Math.round(Math.abs(cr.v) * 3.6) + ' km/h'; el.tm.textContent = fmt(run.t); el.cp.textContent = 'Checkpoints ' + run.cps.size + ' / ' + run.need + (best && best.best ? ' · Best ' + fmt(best.best) : '');
+      drive(dt); engine(true); CAR.position.copy(cr.rp); CAR.quaternion.copy(cr.rq); el.spd.textContent = Math.round(Math.abs(cr.v) * 3.6) + ' km/h'; el.tm.textContent = fmt(run.t); el.cp.textContent = 'Checkpoints ' + run.cps.size + ' / ' + run.need + (best && best.best ? ' · Best ' + fmt(best.best) : '');
       if (run.go && !run.done) { rt += dt; if (rt > 0.1) { rt = 0; run.rec.push([+run.t.toFixed(2), +cr.p.x.toFixed(2), +cr.p.y.toFixed(2), +cr.p.z.toFixed(2), +cr.q.x.toFixed(3), +cr.q.y.toFixed(3), +cr.q.z.toFixed(3), +cr.q.w.toFixed(3)]); } }
       if (T.gh && run.go) { const g = T.gh; let i = 0; while (i < g.length - 1 && g[i + 1][0] < run.t) i++; const a = g[i], b = g[Math.min(i + 1, g.length - 1)], f = b[0] > a[0] ? clamp((run.t - a[0]) / (b[0] - a[0]), 0, 1) : 0;
         GHO.position.set(a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f); GHO.quaternion.set(a[4], a[5], a[6], a[7]).slerp(new THREE.Quaternion(b[4], b[5], b[6], b[7]), f); GHO.visible = true; }
-      const up = V(0, 1, 0).applyQuaternion(cr.q), f = V(0, 0, 1).applyQuaternion(cr.q), L = (CUR && CUR.hl) || 2.2, top = (CUR && CUR.top) || 1.4;
-      /* the chase camera turns with the car while its wheels are down (round loops too); in the air, or tumbling, it stays level behind you */
-      if (!T.camQ) T.camQ = cr.q.clone(); let tq = cr.q; if (cr.nw < 2) { const h = f.clone().setY(0); if (h.lengthSq() < 0.04) h.copy(V(0, 0, 1).applyQuaternion(T.camQ)).setY(0); tq = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(h.x, h.z)); }
-      T.camQ.slerp(tq, Math.min(1, dt * (cr.nw >= 2 ? 6 : 2.5))); const cu = V(0, 1, 0).applyQuaternion(T.camQ), cf = V(0, 0, 1).applyQuaternion(T.camQ);
-      if (fpView) { cam.position.copy(cr.p).addScaledVector(up, 0.45).addScaledVector(f, 0.2); cam.up.copy(up); cam.lookAt(cam.position.clone().add(f)); }
-      else { cam.position.lerp(cr.p.clone().addScaledVector(cf, -(L * 2 + 4.5)).addScaledVector(cu, top + 1.6), Math.min(1, dt * 12)); cam.up.copy(cu); cam.lookAt(cr.p.clone().addScaledVector(cu, 0.9).addScaledVector(cf, 3)); }
-      if (cr.grass && cr.ground) cam.position.y += (Math.random() - 0.5) * 0.08 * Math.min(1, Math.abs(cr.v) / 10);   /* bumpy */
-      if (T.shake > 0) { cam.position.x += (Math.random() - 0.5) * T.shake * 0.7; cam.position.y += (Math.random() - 0.5) * T.shake * 0.7; T.shake = Math.max(0, T.shake - dt * 3); }   /* a knock */
+      const up = V(0, 1, 0).applyQuaternion(cr.rq), f = V(0, 0, 1).applyQuaternion(cr.rq), L = (CUR && CUR.hl) || 2.2, top = (CUR && CUR.top) || 1.4, sm1 = (k) => 1 - Math.exp(-dt * k);
+      /* the chase camera follows the road's slope under the wheels (so round a loop it turns with you) and the way the car points, both smoothed:
+         it doesn't copy the body's lean, dip and bounce. In the air, or tumbling, it stays level behind you */
+      if (!T.camU) { T.camU = V(0, 1, 0); T.camF = f.clone().setY(0); if (T.camF.lengthSq() < 1e-4) T.camF.set(0, 0, 1); T.camF.normalize(); }
+      T.camU.lerp(cr.sn || V(0, 1, 0), sm1(cr.sn ? 5 : 2)).normalize();
+      const hf = f.clone().addScaledVector(T.camU, -f.dot(T.camU)); if (hf.lengthSq() > 0.04) T.camF.lerp(hf.normalize(), sm1(7)); T.camF.addScaledVector(T.camU, -T.camF.dot(T.camU)).normalize();
+      const cu = T.camU, cf = T.camF;
+      if (fpView) { cam.position.copy(cr.rp).addScaledVector(up, 0.45).addScaledVector(f, 0.2); cam.up.copy(up); cam.lookAt(cam.position.clone().add(f)); }
+      else { const want = cr.rp.clone().addScaledVector(cf, -(L * 2 + 4.5)).addScaledVector(cu, top + 1.6); if (!T.camP) T.camP = want.clone(); T.camP.lerp(want, sm1(14)); cam.position.copy(T.camP); cam.up.copy(cu); cam.lookAt(cr.rp.clone().addScaledVector(cu, 0.9).addScaledVector(cf, 3)); }
+      if (cr.grass && cr.ground) cam.position.addScaledVector(cu, Math.sin(App.time * 31) * Math.sin(App.time * 17) * 0.025 * Math.min(1, Math.abs(cr.v) / 12));   /* a gentle rumble on the grass */
+      if (T.shake > 0) { cam.position.addScaledVector(cu, Math.sin(App.time * 60) * T.shake * 0.25); T.shake = Math.max(0, T.shake - dt * 4); }   /* a knock */
     }
     renderer.setRenderTarget(null); renderer.render(S, cam);
   };
   /* for the tests */
   T.st = () => ({ on: T.on, mode: T.mode, pieces: track.length, cur: T.cur, car: cr && { p: cr.p.toArray(), v: cr.v, sp: cr.vel.length(), ground: cr.ground, nw: cr.nw, grass: !!cr.grass, yaw: cr.yaw, upY: V(0, 1, 0).applyQuaternion(cr.q).y, hit: cr.hit, slide: cr.wh.filter((w) => w.slide).length }, run: run && { t: run.t, cps: run.cps.size, need: run.need, done: run.done } });
-  T.dbg = { phys: (n) => { for (let i = 0; i < n; i++) drive(PH); }, skids: () => skN, selPc, movePc, moveDir, setTool, matchH, fits, solids: () => solids.length, built: () => built, stats: () => T.stats, place: (pc) => { if (!fits(pc)) return false; track.push(pc); undo.push({ a: 'add', pc }); edited(); return true; }, undo: doUndo, code, parse, setCar: (p, yaw, v) => { const q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw); cr = newCar(V(p[0], p[1] + RIDE + 0.02, p[2]), q); cr.vel.copy(V(0, 0, 1).applyQuaternion(q).multiplyScalar(v)); acc = 0; gatherNear(); }, tk, startDrive, toEdit, orbit, rec, cam: () => cam };
+  T.dbg = { car: () => cr, phys: (n) => { for (let i = 0; i < n; i++) drive(PH); }, skids: () => skN, selPc, movePc, moveDir, setTool, matchH, fits, solids: () => solids.length, built: () => built, stats: () => T.stats, place: (pc) => { if (!fits(pc)) return false; track.push(pc); undo.push({ a: 'add', pc }); edited(); return true; }, undo: doUndo, code, parse, setCar: (p, yaw, v) => { const q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw); cr = newCar(V(p[0], p[1] + RIDE + 0.02, p[2]), q); cr.vel.copy(V(0, 0, 1).applyQuaternion(q).multiplyScalar(v)); acc = 0; gatherNear(); }, tk, startDrive, toEdit, orbit, rec, cam: () => cam };
   return T;
 })();

@@ -51,6 +51,10 @@ const OUT = process.env.OUT || '';
   console.log(JSON.stringify(d1.s0.car), JSON.stringify(d1.s1.car)); ok(d1.s0.mode === 'drive' && d1.s0.car.nw === 4 && Math.abs(d1.s0.car.p[1] - 0.8) < 0.08 && d1.s0.car.upY > 0.999 && d1.s1.car.p[2] > 50 && d1.s1.run.t > 2, 'test drive: your car settles on its four springs on the start; hold W and the clock runs as you go, over the jump');
   await shot('tb_drive');
   const d2 = await page.evaluate(() => { const g = window.__game, T = g.TB; window.__run(110); g.Keys.KeyW = false; return T.st(); }); console.log(JSON.stringify(d2.run)); ok(d2.run.cps >= 1, 'over the jump and through the first checkpoint');
+  /* smooth: the car is drawn between physics steps (no judder from 3 or 4 steps a frame), and a landing doesn't bounce you back into the air */
+  const sm = await page.evaluate(() => { const g = window.__game, T = g.TB, D = T.dbg; D.setCar([0, 0, 50], 0, 30); window.__run(3); const d = []; let z = D.car().rp.z; for (let i = 0; i < 20; i++) { window.__run(1); d.push(D.car().rp.z - z); z = D.car().rp.z; }
+    D.setCar([0, 3, 60], 0, 25); let land = -1, air = 0; for (let i = 0; i < 60; i++) { window.__run(1); const c = D.car(); if (land < 0 && c.nw > 0) land = i; else if (land >= 0 && c.nw === 0) air++; } return { ratio: Math.max(...d) / Math.min(...d), air }; });
+  console.log(JSON.stringify(sm)); ok(sm.ratio < 1.1 && sm.air <= 1, 'smooth: the car moves evenly frame to frame (' + sm.ratio.toFixed(2) + '), and lands without bouncing back up');
   /* off the road: real ground, grassy and slow */
   const gr = await page.evaluate(() => { const g = window.__game, T = g.TB; T.dbg.setCar([40, -0.12, 40], 0, 45); g.Keys.KeyW = true; window.__run(90); const s = T.st(); g.Keys.KeyW = false; return s.car; });
   console.log(JSON.stringify(gr)); ok(gr.ground && gr.grass && Math.abs(gr.p[1] - 0.68) < 0.15 && gr.v < 25, 'drive off the road and you\'re on grass, not falling: you can drive on it, but slowly (' + (gr.v * 3.6).toFixed(0) + ' km/h flat out)');
