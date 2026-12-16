@@ -27719,16 +27719,16 @@ const TB = (function () {
       const ud = h.o.userData, grass = !!ud.grass; if (grass) c.grass = true; if (ud.boost) c.boost = true; if (ud.guide) c.on = ud;
       const f = (W.front ? fw.clone().applyAxisAngle(up, c.steer + (c.auto || 0)) : fw.clone()); f.addScaledVector(h.n, -f.dot(h.n)).normalize(); const s = V(0, 0, 0).crossVectors(h.n, f).normalize();
       const vC = c.vel.clone().add(c.w.clone().cross(h.pt.clone().sub(c.p))), vl = vC.dot(f), vs = vC.dot(s);
-      const lim = (grass ? 0.75 : 1.55 * ST.grip) * (W.slide ? 0.8 : 1) * (inp.hb && !W.front ? 0.42 : 1) * Fs;   /* grip: a sliding tyre grips less than a rolling one, so a drift holds */
+      const lim = (grass ? 0.9 : 2.1 * ST.grip) * (W.slide && W.slip > 2.5 ? 0.85 : 1) * (inp.hb && !W.front ? 0.38 : 1) * Fs;   /* grip: sticky tyres; only a tyre that's really sliding (a drift) grips a bit less, so the drift holds */
       let Fl = -vl * (grass ? 220 : 30);
-      if (inp.thr) Fl += eng * (W.front ? 0.3 : 0.7) / 2;   /* most of the push from the back: lift, turn in, plant it, and the tail comes round */
-      if (inp.brk) { if (vf > 1) Fl -= Math.sign(vl) * c.m * 15 / 4; else Fl -= c.m * 7 * (W.front ? 0.3 : 0.7) / 2; }
+      if (inp.thr) Fl += eng * (W.front ? 0.45 : 0.55) / 2;   /* all four wheels drive, a little more at the back */
+      if (inp.brk) { if (vf > 1) Fl -= Math.sign(vl) * c.m * 15 / 4; else Fl -= c.m * 7 * (W.front ? 0.45 : 0.55) / 2; }
       if (inp.hb && !W.front) Fl = -Math.sign(vl) * Math.min(Math.abs(vl) * 3000, lim * 0.9);
       let Fd = -vs * CS; const tot = Math.hypot(Fl, Fd); W.slide = tot > lim; W.slip = Math.abs(vs) + (inp.hb && !W.front ? Math.abs(vl) * 0.5 : 0); W.grass = grass; if (W.slide && tot > 0) { const k = lim / tot; Fl *= k; Fd *= k; }
       add(f.multiplyScalar(Fl).add(s.multiplyScalar(Fd)), h.pt, 0.15);
     }
     c.nw = nw; c.ground = nw > 0; { const n = V(0, 0, 0); for (const W of c.wh) if (W.pt) n.add(W.n); c.sn = nw >= 2 ? n.normalize() : null; }
-    if (nw) add(dn.clone().multiplyScalar(c.m * GRAV * 0.9 * (sp / 50) ** 2), c.p);   /* downforce: at 180 km/h it presses you down as hard again as gravity */
+    if (nw) add(dn.clone().multiplyScalar(c.m * GRAV * 1.2 * (sp / 50) ** 2), c.p);   /* downforce: at 180 km/h it presses you down harder than gravity does */
     if (nw && c.on) add(dn.clone().multiplyScalar(c.m * GRAV * Math.min(3, 1.6 * (sp / 25) ** 2)), c.p);   /* loops and wall turns hold you to them, the faster you go the harder (slow, and you peel off) */
     F.addScaledVector(c.vel, -0.5 * sp); if (c.boost) F.addScaledVector(fw, c.m * 26);
     /* loops and wall turns: the road steers the front wheels along itself, aiming a few metres ahead (you still need the speed to stay on) */
