@@ -510,6 +510,7 @@ function onKey(code) {
   if (App.mode === 'replay') { Replay.key(code); return; }
   if (App.mode === 'dive') { Dive.key(code); return; }
   if (App.mode === 'space') { Orbit.key(code); return; }
+  if (App.mode === 'tb') { TB.key(code, UI.lastKeyEv); return; }   /* the track builder (08_trackb.js) */
   if (App.mode === 'station') { Sta.key(code); return; }
   if (App.mode === 'puzzle') { Puz.key(code); return; }
   if (App.mode === 'hatch') { Hatch.key(code); return; }
@@ -569,6 +570,7 @@ function bindInput() {
     if (Gate.lock) { if (e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Shift|Control|Alt|Meta|CapsLock|Tab)/.test(e.code)) return; e.preventDefault(); if (!e.repeat) Gate.key(e.code); return; }   /* the password lock takes every key (11_gate.js) */
     if (News.open && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(F\d+|Shift|Control|Alt|Meta|CapsLock|Tab)/.test(e.code)) { e.preventDefault(); if (!e.repeat) News.key(e.code); return; }   /* what's new takes the keys while it is up (11_news.js) */
     if (Bust.on) { e.preventDefault(); if (!e.repeat) Bust.key(e.code); return; }
+    UI.lastKeyEv = e; if (App.mode === 'tb' && (((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') || e.code === 'Tab')) e.preventDefault();
     if (e.code === 'Space' && Pale.mashing()) { e.preventDefault(); if (!e.repeat) Pale.press(); return; }   /* a quicktime takes Space (15_secretpale.js) */
     if (App.mode === 'wk') { if (/^(Arrow|Space|Tab|Key|Digit|Backspace|Delete|Comma|Period|Shift)/.test(e.code) && (!(e.ctrlKey || e.metaKey) || /^Key[ZY]$/.test(e.code))) e.preventDefault(); } else if (game(e.code)) e.preventDefault(); if (e.repeat) return; Keys[e.code] = true; onKey(e.code);
   });

@@ -39,7 +39,7 @@ Race.key = function (code) { if (Split.lobby) { Split.lobbyKey(code); return; } 
 Race.paint = function () {
   const R = save.race, c = Race.cfg, seg = (k, opts) => '<div class="rseg" data-k="' + k + '">' + opts.map(([v, l]) => '<button type="button" class="' + (c[k] === v ? 'on' : '') + '" data-v="' + v + '">' + l + '</button>').join('') + '</div>';
   E.rlTitle.textContent = Track.name; E.rlCash.textContent = money(save.money); const EL = c.fmt === 1; E.rlSub.textContent = EL ? 'Elimination' : 'Grand Prix'; E.rlPanel.classList.remove('jk');
-  E.rlFoot.innerHTML = '<button class="btn" type="button" data-act="leave">Leave</button><button class="btn" type="button" data-act="rally">Rally stage \u25b8</button><button class="btn" type="button" data-act="drag">Drag strip \u25b8</button><button class="btn" type="button" data-act="derby">Derby \u25b8</button><button class="btn" type="button" data-act="split">Split screen \u25b8</button><button class="btn primary" type="button" data-act="start">Start race</button>';
+  E.rlFoot.innerHTML = '<button class="btn" type="button" data-act="leave">Leave</button><button class="btn" type="button" data-act="rally">Rally stage \u25b8</button><button class="btn" type="button" data-act="drag">Drag strip \u25b8</button><button class="btn" type="button" data-act="derby">Derby \u25b8</button><button class="btn" type="button" data-act="split">Split screen \u25b8</button><button class="btn" type="button" data-act="tb">Track builder \u25b8</button><button class="btn primary" type="button" data-act="start">Start race</button>';
   const lm = EL ? raceElimM(c.n) : RACE_LAPM[c.laps], base = RACE_PRIZE.slice(0, c.n + 1).map((p, i) => '<span>' + (i + 1) + '. <b>' + money(Math.round(p * RACE_DIFF[c.diff].mult * lm / 10) * 10) + '</b></span>').slice(0, 4).join('');
   E.rlBody.innerHTML = '<p class="rlp">' + (EL ? 'Elimination on the 2.2 km circuit: at the end of every lap the last car across the line is knocked out and leaves the track. One lap per rival, and the last car still running wins. Get knocked out and your race is over.'
       : 'A 2.2 km grand-prix circuit with a long start straight, a hairpin and an infield chicane. Rivals drive the same physics you do, and they are not shy about contact.') + '</p>' +
@@ -65,6 +65,7 @@ Race.initUI = function () {
     if (b.dataset.act === 'drag') { Drag.open(); return; }
     if (b.dataset.act === 'derby') { Derby.open(); return; }
     if (b.dataset.act === 'split') { Split.open(); return; }
+    if (b.dataset.act === 'tb') { TB.open(); return; }   /* build your own track (08_trackb.js) */
     if (b.dataset.act === 'start') Race.start(); else if (b.dataset.act === 'leave') Race.leave();
     else if (b.parentNode && b.parentNode.dataset.k) { Race.cfg[b.parentNode.dataset.k] = +b.dataset.v; Race.paint(); Snd.beep(520, 0.04); }
   });
