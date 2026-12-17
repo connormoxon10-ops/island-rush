@@ -6,7 +6,7 @@
    like); their ghosts in a localStorage key of their own (they are big). Share a track as a code (IR1:...) and load anyone's.
    It is its own world: the island is frozen while you are here (App.mode 'tb'), and the driving is an arcade model fitted to your car's speed. ===== */
 const TB = (function () {
-  const V = (x, y, z) => new THREE.Vector3(x, y, z), sm = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, CELL = 10, HS = 2.5, W = 8, GHK = 'island-rush-tb-ghosts';
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), sm = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, CELL = 10, HS = 2.5, W = 8, GHK = 'island-rush-tb-ghosts2';
   const T = { on: false, mode: 'edit', built: false };
   let S, cam, sun, grid, lvlPlane, M, CAR, GHO, root, el = {};
 
@@ -66,7 +66,7 @@ const TB = (function () {
     for (const n of [0, S_.length - 1]) { const m = strip([L[n], Lb[n]], [R[n], Rb[n]], M.sideD); m.userData.solid = true; G.add(m); }   /* the ends */
     return G;
   }
-  const arcL = (R0, cx, cz, bank) => (t) => { const th = t * Math.PI / 2; return { p: V(cx - R0 * Math.cos(th), 0, cz + R0 * Math.sin(th)), bank: bank ? bank(t) : 0 }; }, str = () => samples((t) => ({ p: V(0, 0, -5 + 10 * t) }), 4);
+  const arcL = (R0, cx, cz, bank) => (t) => { const th = t * Math.PI / 2, bk = bank ? bank(t) : 0; return { p: V(cx - R0 * Math.cos(th), W / 2 * Math.abs(Math.sin(bk)), cz + R0 * Math.sin(th)), bank: bk }; }   /* banked: tilted about the inside edge, which stays down on the ground */, str = () => samples((t) => ({ p: V(0, 0, -5 + 10 * t) }), 4);
   function gate(G, mat, label) {
     for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.7, 6, 0.7), mat); p.position.set(sd * 4.8, 3, 0); p.castShadow = true; p.userData.solid = true; G.add(p); }
     const b = new THREE.Mesh(new THREE.BoxGeometry(10.3, 1.2, 0.8), mat); b.position.set(0, 6.2, 0); b.castShadow = true; b.userData.solid = true; G.add(b);
@@ -85,9 +85,9 @@ const TB = (function () {
     steep: { cat: 'Hills', name: 'Steep slope', ic: '⫽', fp: [[0, 0]], path: () => samples((t) => ({ p: V(0, 2 * HS * sm(0, 1, t), -5 + 10 * t) }), 12) },
     ramp: { cat: 'Hills', name: 'Jump ramp', ic: '⤒', fp: [[0, 0]], path: () => samples((t) => ({ p: V(0, HS * t * t, -5 + 10 * t) }), 12) },   /* ends one height step up, kicking upward: carry on at the next height, or leave a gap and fly */
     bank: { cat: 'Hills', name: 'Banked turn', ic: '◜', fp: [[0, 0], [1, 0], [0, 1], [1, 1]], path: () => samples(arcL(15, 15, -5, (t) => -0.42 * Math.sin(t * Math.PI)), 24) },
-    loop: { cat: 'Stunts', name: 'Loop', ic: '➰', fp: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]], guided: true, path: () => { const r = 7.5, sh = 10; return samples((t) => { const a = 0.16, b = 0.84; if (t < a) return { p: V(0, 0, -5 + (t / a) * 7) }; if (t > b) return { p: V(sh, 0, 2 + ((t - b) / (1 - b)) * 23) };
-      const th = (t - a) / (b - a) * TAU, p = V(sh * (th / TAU), r - r * Math.cos(th), 2 + r * Math.sin(th)); return { p, up: V(sh * (th / TAU), r, 2).sub(p).normalize() }; }, 90); } },
-    wall: { cat: 'Stunts', name: 'Wall turn', ic: '◟', fp: [[0, 0], [1, 0], [0, 1], [1, 1]], guided: true, path: () => samples(arcL(15, 15, -5, (t) => -1.25 * Math.sin(t * Math.PI)), 28) },
+    loop: { cat: 'Stunts', name: 'Loop', ic: '➰', fp: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]], guided: true, path: () => { const r = 11, sh = 10, zc = 8, a = 0.13, b = 0.83; return samples((t) => { if (t < a) return { p: V(0, 0, -5 + (t / a) * (zc + 5)) }; if (t > b) return { p: V(sh, 0, zc + ((t - b) / (1 - b)) * (25 - zc)) };   /* a big loop (22 m high): a car can get round it without scraping, if it's quick enough */
+      const th = (t - a) / (b - a) * TAU, x = sh * sm(0, 1, th / TAU), p = V(x, r - r * Math.cos(th), zc + r * Math.sin(th)); return { p, up: V(x, r, zc).sub(p).normalize() }; }, 120); } },
+    wall: { cat: 'Stunts', name: 'Wall turn', ic: '◟', fp: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]], guided: true, path: () => samples(arcL(25, 25, -5, (t) => -1.0 * Math.sin(t * Math.PI) ** 2), 48) },   /* a big sweeping turn that banks up to 57 degrees and back, easing in and out */
     boost: { cat: 'Stunts', name: 'Booster', ic: '⏩', fp: [[0, 0]], path: str, deco: (G) => { for (let k = 0; k < 3; k++) { const s = new THREE.Shape(); s.moveTo(-2.4, 0); s.lineTo(0, 1.6); s.lineTo(2.4, 0); s.lineTo(2.4, -0.9); s.lineTo(0, 0.7); s.lineTo(-2.4, -0.9); const m = new THREE.Mesh(new THREE.ShapeGeometry(s), M.boost); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.05, -3 + k * 2.8); G.add(m); } } },
     wallS: { cat: 'Scenery', name: 'Wall', ic: '▭', fp: [[0, 0]], scen: (G) => { const b = new THREE.Mesh(new THREE.BoxGeometry(10, 3, 1), M.white); b.position.set(0, 1.5, 4.5); b.castShadow = b.receiveShadow = true; G.add(b); } },
     barrier: { cat: 'Scenery', name: 'Barrier', ic: '▤', fp: [[0, 0]], scen: (G) => { for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 0.6), k % 2 ? M.white : M.red); b.position.set(-4 + k * 2, 0.5, 4.6); b.castShadow = true; G.add(b); } } },
@@ -98,7 +98,7 @@ const TB = (function () {
     block: { cat: 'Scenery', name: 'Block', ic: '⬜', fp: [[0, 0]], scen: (G) => { const b = new THREE.Mesh(new THREE.BoxGeometry(10, HS, 10), M.block); b.position.y = HS / 2 - 0.001; b.castShadow = b.receiveShadow = true; b.userData.drive = true; G.add(b); } }
   };
   const ORDER = ['straight', 'turn', 'wide', 'start', 'finish', 'cp', 'up', 'steep', 'ramp', 'bank', 'loop', 'wall', 'boost', 'wallS', 'barrier', 'sign', 'tree', 'block'];
-  const RISE = { up: 1, steep: 2, ramp: 1, loop: 6, wall: 2, start: 2, finish: 2, cp: 2, tree: 2, sign: 1, wallS: 1 }; for (const k in RISE) P[k].rise = RISE[k];
+  const RISE = { up: 1, steep: 2, ramp: 1, loop: 9, wall: 3, bank: 1, start: 2, finish: 2, cp: 2, tree: 2, sign: 1, wallS: 1 }; for (const k in RISE) P[k].rise = RISE[k];
   T.P = P; T.ORDER = ORDER;
 
   /* ---------- the track: placed pieces {t, i, k, h, r} ---------- */
@@ -113,11 +113,11 @@ const TB = (function () {
      if (pc.t === 'loop') G.traverse((o) => { if (o.isMesh && o.material === M.edge) o.material = M.blue; });
     S.add(G); G.updateMatrixWorld(true);
     const wp = path ? path.map((s) => ({ p: s.p.clone().applyMatrix4(G.matrixWorld), tan: s.tan.clone().transformDirection(G.matrixWorld), side: s.side.clone().transformDirection(G.matrixWorld), up: s.up.clone().transformDirection(G.matrixWorld) })) : null;
-    const drive = [], solid = []; G.traverse((o) => { if (o.userData.solid) solid.push(o); if (o.userData.drive) { drive.push(o); if (pc.t === 'bank') o.userData.grip = 1.6; } });   /* a banked turn holds you in */ return { pc, G, wp, drive, solid, D };
+    const drive = [], solid = []; G.traverse((o) => { if (o.userData.solid) solid.push(o); if (o.userData.drive) drive.push(o); }); return { pc, G, wp, drive, solid, D };
   }
-  function rebuild() { for (const b of built) S.remove(b.G); built = track.map(buildPiece); occ.clear(); track.forEach((pc, n) => { for (const [i, k] of cellsOf(pc)) for (let hh = pc.h; hh <= pc.h + (P[pc.t].rise || 0); hh++) occ.set(i + ',' + k + ',' + hh, n); }); drives = built.flatMap((b) => b.drive).concat([T.groundMesh]); solids = built.flatMap((b) => b.solid); if (T.sel) selPc(track.includes(T.sel) ? T.sel : null); status(); }
+  function rebuild() { for (const b of built) S.remove(b.G); built = track.map(buildPiece); occ.clear(); track.forEach((pc, n) => { for (const [i, k] of cellsOf(pc)) for (let hh = pc.h; hh <= pc.h + (P[pc.t].rise || 0); hh++) occ.set(i + ',' + k + ',' + hh, n); }); drives = built.flatMap((b) => b.drive).concat([T.groundMesh]); solids = built.flatMap((b) => b.solid); for (const b of built) { b.bs = new THREE.Box3().setFromObject(b.G).getBoundingSphere(new THREE.Sphere()); for (const o of b.drive) Object.assign(o.userData, { b, guide: !!b.D.guided, boost: b.pc.t === 'boost' }); } if (T.sel) selPc(track.includes(T.sel) ? T.sel : null); status(); }
   function edited() { rebuild(); const t = curTrack(); if (t) { t.c = code(); writeSave(); } }
-  const SAMPLE = [['start', 0, 0, 0, 0], ['straight', 0, 1, 0, 0], ['straight', 0, 2, 0, 0], ['straight', 0, 3, 0, 0], ['up', 0, 4, 0, 0], ['straight', 0, 5, 1, 0], ['ramp', 0, 6, 1, 0], ['straight', 0, 8, 0, 0], ['straight', 0, 9, 0, 0], ['straight', 0, 10, 0, 0], ['straight', 0, 11, 0, 0], ['straight', 0, 12, 0, 0], ['straight', 0, 13, 0, 0],
+  const SAMPLE = [['start', 0, 0, 0, 0], ['straight', 0, 1, 0, 0], ['straight', 0, 2, 0, 0], ['ramp', 0, 3, 0, 0], ['straight', 0, 5, 0, 0], ['straight', 0, 6, 0, 0], ['straight', 0, 7, 0, 0], ['straight', 0, 8, 0, 0], ['straight', 0, 9, 0, 0], ['straight', 0, 10, 0, 0], ['straight', 0, 11, 0, 0], ['straight', 0, 12, 0, 0], ['straight', 0, 13, 0, 0],
     ['cp', 0, 14, 0, 0], ['wide', 0, 15, 0, 0], ['straight', 2, 16, 0, 1], ['boost', 3, 16, 0, 1], ['loop', 4, 16, 0, 1], ['straight', 7, 15, 0, 1], ['straight', 8, 15, 0, 1], ['bank', 9, 15, 0, 1], ['straight', 10, 13, 0, 2], ['cp', 10, 12, 0, 2], ['straight', 10, 11, 0, 2], ['straight', 10, 10, 0, 2], ['finish', 10, 9, 0, 2],
     ['tree', 2, 3, 0, 0], ['tree', -2, 6, 0, 0], ['barrier', 1, 14, 0, 3], ['sign', 1, 15, 0, 3], ['tree', 6, 13, 0, 0], ['block', 12, 11, 0, 0], ['block', 12, 11, 1, 0], ['tree', 12, 11, 2, 0], ['wallS', 11, 8, 0, 0], ['tree', -2, 12, 0, 0], ['tree', 8, 7, 0, 0], ['tree', -3, 9, 0, 0]];
 
@@ -131,7 +131,7 @@ const TB = (function () {
   function newTrack(name, c) { const t = { id: 't' + Date.now().toString(36) + ((Math.random() * 1e4) | 0), n: name || 'New track', c: c || 'IR1:' + btoa(JSON.stringify([name || 'New track', []])) }; TR().push(t); return t; }
   /* bests, author time and ghost belong to one exact version of the track: change it and they reset */
   function ghosts() { try { return JSON.parse(localStorage.getItem(GHK) || '{}'); } catch (e) { return {}; } }
-  const sig = () => JSON.stringify(track.map((p) => [ORDER.indexOf(p.t), p.i, p.k, p.h, p.r]));   /* the layout alone: renaming keeps your times */
+  const sig = () => PV + JSON.stringify(track.map((p) => [ORDER.indexOf(p.t), p.i, p.k, p.h, p.r]));   /* the layout alone: renaming keeps your times */
   function rec() { const t = curTrack(); if (!t) return {}; const c = sig(); if (t.rc !== c) { t.rc = c; t.best = t.author = null; const g = ghosts(); delete g[t.id]; try { localStorage.setItem(GHK, JSON.stringify(g)); } catch (e) { /* full */ } } return t; }
 
   /* ---------- the page around it ---------- */
@@ -220,73 +220,136 @@ const TB = (function () {
   function doUndo() { const u = undo.pop(); if (!u) return; if (u.a === 'add') track.splice(track.indexOf(u.pc), 1); else if (u.a === 'del') track.splice(u.n, 0, u.pc); else if (u.a === 'set') track = u.prev; else if (u.a === 'mv') Object.assign(u.pc, u.prev); edited(); }
 
   /* ---------- driving: an arcade model fitted to your car ---------- */
-  let cr = null, run = null, best = null, fpView = false, rt = 0; const dn = new THREE.Raycaster();
+  let cr = null, run = null, best = null, fpView = false, rt = 0;
   function carStats() { const d = CUR || {}, vmax = clamp((d.dial || 260) / 3.6 * 0.72, 32, 90), acc = clamp(((d.t && d.t.Tmax) || 450) / ((d.p && d.p.m) || 1400) * 50, 12, 34), grip = clamp((d.t && d.t.mu) || 1.1, 0.8, 1.5); return { vmax, acc, grip }; }
   /* a copy of your car's looks only (the real one carries game state in userData that won't clone) */
   function cloneVis(o) { const n = o.isMesh ? new THREE.Mesh(o.geometry, o.material) : new THREE.Group(); n.position.copy(o.position); n.quaternion.copy(o.quaternion); n.scale.copy(o.scale); n.visible = o.visible;
     for (const ch of o.children) if (ch.isMesh || ch.type === 'Group' || ch.type === 'Object3D') n.add(cloneVis(ch)); return n; }
   function makeCar() {
     if (CAR) { S.remove(CAR); S.remove(GHO); } CAR = new THREE.Group(); let m = null; try { m = cloneVis(car.ext || car.body); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.visible = true;   /* (hidden on the island in the cockpit view) */ } catch (e) { m = null; }
-    if (!m) { m = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4.2), M.red); m.position.y = 0.7; } CAR.add(m); CAR.traverse((o) => { if (o.isMesh) o.castShadow = true; }); S.add(CAR); CAR.visible = false;
+    if (!m) { m = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4.2), M.red); m.position.y = 0.7; } const off = new THREE.Group(); off.position.y = -RIDE; off.add(m); CAR.add(off);   /* (the physics body's centre is RIDE above the road) */ CAR.traverse((o) => { if (o.isMesh) o.castShadow = true; }); S.add(CAR); CAR.visible = false;
     GHO = CAR.clone(true); const gm = new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.35, depthWrite: false }); GHO.traverse((o) => { if (o.isMesh) o.material = gm; }); GHO.visible = false; S.add(GHO);
   }
-  function spawnAt(b) { const s = b.wp[Math.floor(b.wp.length / 2)]; cr = { p: s.p.clone().addScaledVector(s.up, 0.02), yaw: Math.atan2(s.tan.x, s.tan.z), v: 0, vy: 0, ground: true, q: new THREE.Quaternion(), guided: null }; }
+  /* (spawnAt: in the physics section below) */
   function startDrive() { if (selBox) selBox.visible = false;
     const st = built.find((b) => b.pc.t === 'start'); if (!st) { tip('Place a Start piece first'); return; } T.mode = 'drive'; root.classList.add('drv'); grid.visible = lvlPlane.visible = false; el.res.hidden = true; el.modal.hidden = true; el.pal.hidden = el.bot.hidden = true; el.hud.hidden = el.spd.hidden = false; if (ghost) ghost.visible = false;
-    el.touch.hidden = !TouchIn.on; makeCar(); CAR.visible = true; spawnAt(st); const R0 = rec(); best = R0; run = { t: 0, go: false, cps: new Set(), need: built.filter((b) => b.pc.t === 'cp').length, last: st, lastCp: null, rec: [], done: false };
+    el.touch.hidden = !TouchIn.on; makeCar(); CAR.visible = true; T.stats = carStats(); if (SK) { skN = 0; SK.count = 0; } spawnAt(st); gl = built.filter((b) => b.pc.t === 'cp' || b.pc.t === 'finish'); const R0 = rec(); best = R0; run = { t: 0, go: false, cps: new Set(), need: built.filter((b) => b.pc.t === 'cp').length, last: st, lastCp: null, rec: [], done: false };
     const g = ghosts()[(curTrack() || {}).id]; T.gh = R0.best && g ? g : null; GHO.visible = !!T.gh; T.stats = carStats(); for (const k in Keys) Keys[k] = false;
   }
   function toEdit() { T.mode = 'edit'; grid.visible = lvlPlane.visible = true; root.classList.remove('drv'); engine(false); if (CAR) CAR.visible = GHO.visible = false; el.pal.hidden = el.bot.hidden = false; el.hud.hidden = el.spd.hidden = el.res.hidden = el.touch.hidden = true; if (ghost) ghost.visible = T.tool === 'place'; if (selBox) selBox.visible = true; }
-  function respawn() { if (run) spawnAt(run.lastCp || run.last); }
-  function ground(p, maxY) { dn.set(p.clone().add(V(0, 2.2, 0)), V(0, -1, 0)); dn.far = 4.5; const hs = dn.intersectObjects(drives, false); return hs.find((h) => h.point.y <= maxY) || null; }   /* (nothing higher than a kerb: you don't hop up walls) */
-  /* solid things: rays out of the car's nose (or tail, reversing) at two heights across its width; hit something and you stop short of it, then bounce back (head on) or slide along it */
-  const cray = new THREE.Raycaster();
-  function bump(c, mv, fwd) {
-    if (!solids.length || Math.abs(mv) < 1e-4) return mv; const sg = mv < 0 ? -1 : 1, up = V(0, 1, 0).applyQuaternion(c.q), f = fwd.clone().addScaledVector(up, -fwd.dot(up)).normalize(), side = new THREE.Vector3().crossVectors(up, f).normalize(), dir = f.clone().multiplyScalar(sg);
-    const HL = (CUR && CUR.hl) || 2.2, HW = ((CUR && CUR.body && CUR.body.W) || 1.9) / 2, far = HL + Math.abs(mv) + 0.1; let best = null;
-    for (const hy of [0.6, 1.1]) for (const o of [-0.9, -0.45, 0, 0.45, 0.9]) { cray.set(c.p.clone().addScaledVector(up, hy).addScaledVector(side, o * HW), dir); cray.far = far; const h = cray.intersectObjects(solids, false)[0]; if (h && (!best || h.distance < best.distance)) best = h; }
-    if (!best || !best.face) return mv; const n = best.face.normal.clone().transformDirection(best.object.matrixWorld); n.y = 0; if (n.lengthSq() < 1e-4) return mv; n.normalize();
-    const md = V(fwd.x * sg, 0, fwd.z * sg); if (md.dot(n) > 0) n.negate(); const dd = -md.dot(n); if (dd < 0.08) return mv;
-    const ok = Math.max(0, best.distance - HL - 0.08) * sg, imp = Math.abs(c.v) * dd;
-    if (dd > 0.8) c.v = -c.v * 0.25; else { const t = md.clone().addScaledVector(n, dd).normalize(); c.yaw = sg > 0 ? Math.atan2(t.x, t.z) : Math.atan2(-t.x, -t.z); c.v *= 1 - dd * 0.85; }
-    if (imp > 3) { T.shake = Math.min(1, imp / 25); Snd.beep(70 + Math.random() * 30, 0.07); } T.bumps = (T.bumps || 0) + 1;
-    return Math.abs(ok) < Math.abs(mv) ? ok : mv;
+  /* ---------- driving: a proper physics car, the kind PolyTrack gets from the Bullet engine. A solid body that pitches, rolls and can tumble;
+     four wheels, each on its own spring, finding the road with a ray straight down out of the body (so they hold on up a wall or round a loop
+     if you're quick enough); tyres that grip up to a limit and then slide (a drift: the handbrake kicks one off); and a body that bumps,
+     scrapes, bounces and flips off anything solid. Fixed 100 Hz steps, so the same driving always gives the same run. ---------- */
+  const PH = 0.01, GRAV = 12.3, REST = 0.42, WR = 0.34, KS = 60000, KD = 6500, CS = 14000, RIDE = 0.8, GY = -0.12, PV = 'p2:';
+  const wray = new THREE.Raycaster(), bray = new THREE.Raycaster(), BC = new THREE.Vector3(), TA = new THREE.Vector3(), TB_ = new THREE.Vector3(), TC = new THREE.Vector3();
+  let nearD = [], nearA = [], acc = 0, gl = [];
+  function newCar(p, q) {
+    const d = CUR || {}, HW = clamp(((d.body && d.body.W) || 1.9) / 2, 0.8, 1.15), HL = clamp(d.hl || 2.2, 1.8, 2.7), m = 1200, wx = HW - 0.12, wz = HL - 0.62;
+    const I = [m / 12 * (1 + 4 * HL * HL) * 1.3, m / 12 * (4 * HW * HW + 4 * HL * HL) * 1.1, m / 12 * (4 * HW * HW + 1) * 1.3], pts = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(V(sx * HW, -0.42, sz * HL), V(sx * HW * 0.85, 0.52, sz * HL * 0.55));
+    pts.push(V(0, -0.42, HL), V(0, -0.42, -HL), V(HW, 0.05, 0), V(-HW, 0.05, 0), V(0, 0.56, 0));
+    const f = V(0, 0, 1).applyQuaternion(q);
+    return { p: p.clone(), q: q.clone(), pp: p.clone(), pq: q.clone(), rp: p.clone(), rq: q.clone(), sn: null, vel: V(0, 0, 0), w: V(0, 0, 0), m, Ii: I.map((x) => 1 / x), HW, HL, pts, steer: 0, v: 0, yaw: Math.atan2(f.x, f.z), nw: 0, ground: false, grass: false, hit: 0,
+      wh: [[-wx, wz, 1], [wx, wz, 1], [-wx, -wz, 0], [wx, -wz, 0]].map(([x, z, fr]) => ({ o: V(x, -0.1, z), front: !!fr, c: 0, slide: false })) };
   }
-  function guide(w, d) { const L = [0]; for (let i = 1; i < w.length; i++) L.push(L[i - 1] + w[i].p.distanceTo(w[i - 1].p)); return { w, L, i: 0, dist: 0, s: 0, d }; }
+  function spawnAt(b) { const s = b.wp[Math.floor(b.wp.length / 2)], side = new THREE.Vector3().crossVectors(s.up, s.tan).normalize(); cr = newCar(s.p.clone().addScaledVector(s.up, RIDE + 0.03), new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, s.up, s.tan))); acc = 0; T.camU = T.camF = T.camP = null; }
+  function respawn() { if (run) spawnAt(run.lastCp || run.last); }
+  /* what's near the car (so each ray only looks at a few pieces) */
+  function gatherNear() { const D = new Set(), A = new Set(); for (const b of built) { if (!b.bs || b.bs.center.distanceTo(cr.p) > b.bs.radius + 9) continue; for (const o of b.drive) { D.add(o); A.add(o); } for (const o of b.solid) A.add(o); } nearD = [...D]; nearA = [...A]; }
+  /* a wheel's ray: the nearest road (or the grass) along the suspension, and the road's smoothed slope there */
+  function castWheel(A, dn, len) {
+    let best = null; if (nearD.length) { wray.set(A, dn); wray.far = len; const h = wray.intersectObjects(nearD, false)[0]; if (h) best = { d: h.distance, pt: h.point, n: smoothN(h, dn), o: h.object }; }
+    if (dn.y < -1e-3) { const t = (GY - A.y) / dn.y; if (t >= 0 && t <= len && (!best || t < best.d)) best = { d: t, pt: A.clone().addScaledVector(dn, t), n: V(0, 1, 0), o: T.groundMesh }; }
+    return best;
+  }
+  function smoothN(h, dn) { const g = h.object.geometry, nm = g.attributes.normal; let n;
+    if (nm && h.face) { const ps = g.attributes.position, a = h.face.a, b = h.face.b, c = h.face.c; THREE.Triangle.getBarycoord(h.object.worldToLocal(h.point.clone()), TA.fromBufferAttribute(ps, a), TB_.fromBufferAttribute(ps, b), TC.fromBufferAttribute(ps, c), BC);
+      n = V(0, 0, 0).addScaledVector(TA.fromBufferAttribute(nm, a), BC.x).addScaledVector(TB_.fromBufferAttribute(nm, b), BC.y).addScaledVector(TC.fromBufferAttribute(nm, c), BC.z); if (n.lengthSq() < 1e-6) n.copy(h.face.normal); n.transformDirection(h.object.matrixWorld); }
+    else n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+    if (n.dot(dn) > 0) n.negate(); return n; }
+  function invIw(c) { const R = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(c.q)), D = new THREE.Matrix3().set(c.Ii[0], 0, 0, 0, c.Ii[1], 0, 0, 0, c.Ii[2]); return R.clone().multiply(D).multiply(R.transpose()); }
+  function stepCar(c, inp) {
+    const ST = T.stats, up = V(0, 1, 0).applyQuaternion(c.q), fw = V(0, 0, 1).applyQuaternion(c.q), dn = up.clone().negate(), Iw = invIw(c), F = V(0, -GRAV * c.m, 0), Tq = V(0, 0, 0);
+    const add = (f, at, roll) => { F.add(f); const r = at.clone().sub(c.p); if (roll !== undefined) r.addScaledVector(up, -r.dot(up) * (1 - roll)); Tq.add(r.cross(f)); };   /* roll: tyre forces act nearer the middle, as Bullet's "roll influence", so you lean but don't topple in every bend */
+    const vf = c.vel.dot(fw), sp = c.vel.length(); c.v = vf;
+    const sMax = 0.62 / (1 + Math.abs(vf) / 16); c.steer += (inp.st * sMax - c.steer) * Math.min(1, PH * 10);
+    const eng = inp.thr ? c.m * Math.min(ST.acc * 0.8, 16) * Math.max(0, 1 - (vf / ST.vmax) ** 2) : 0;
+    let nw = 0; c.grass = false; c.boost = false; c.on = null;
+    for (const W of c.wh) {
+      const A = W.o.clone().applyQuaternion(c.q).add(c.p), h = castWheel(A, dn, REST + WR);
+      if (!h) { W.c = 0; W.slide = false; W.pt = null; continue; } nw++; W.pt = h.pt; W.n = h.n;
+      const comp = REST + WR - h.d, rate = c.vel.clone().add(c.w.clone().cross(A.clone().sub(c.p))).dot(dn);
+      let Fs = KS * comp + KD * rate; if (comp > 0.24) Fs += 8e5 * (comp - 0.24) + Math.max(0, rate) * 9000;   /* the bump stop: hard, so the body doesn't scrape round a loop */ Fs = Math.max(0, Fs); W.c = comp;
+      add(h.n.clone().multiplyScalar(Fs), h.pt);
+      const ud = h.o.userData, grass = !!ud.grass; if (grass) c.grass = true; if (ud.boost) c.boost = true; if (ud.guide) c.on = ud;
+      const f = (W.front ? fw.clone().applyAxisAngle(up, c.steer + (c.auto || 0)) : fw.clone()); f.addScaledVector(h.n, -f.dot(h.n)).normalize(); const s = V(0, 0, 0).crossVectors(h.n, f).normalize();
+      const vC = c.vel.clone().add(c.w.clone().cross(h.pt.clone().sub(c.p))), vl = vC.dot(f), vs = vC.dot(s);
+      const lim = (grass ? 0.9 : 2.1 * ST.grip) * (W.slide && W.slip > 2.5 ? 0.85 : 1) * (inp.hb && !W.front ? 0.38 : 1) * Fs;   /* grip: sticky tyres; only a tyre that's really sliding (a drift) grips a bit less, so the drift holds */
+      let Fl = -vl * (grass ? 220 : 30);
+      if (inp.thr) Fl += eng * (W.front ? 0.45 : 0.55) / 2;   /* all four wheels drive, a little more at the back */
+      if (inp.brk) { if (vf > 1) Fl -= Math.sign(vl) * c.m * 15 / 4; else Fl -= c.m * 7 * (W.front ? 0.45 : 0.55) / 2; }
+      if (inp.hb && !W.front) Fl = -Math.sign(vl) * Math.min(Math.abs(vl) * 3000, lim * 0.9);
+      let Fd = -vs * CS; const tot = Math.hypot(Fl, Fd); W.slide = tot > lim; W.slip = Math.abs(vs) + (inp.hb && !W.front ? Math.abs(vl) * 0.5 : 0); W.grass = grass; if (W.slide && tot > 0) { const k = lim / tot; Fl *= k; Fd *= k; }
+      add(f.multiplyScalar(Fl).add(s.multiplyScalar(Fd)), h.pt, 0.15);
+    }
+    c.nw = nw; c.ground = nw > 0; { const n = V(0, 0, 0); for (const W of c.wh) if (W.pt) n.add(W.n); c.sn = nw >= 2 ? n.normalize() : null; }
+    if (nw) add(dn.clone().multiplyScalar(c.m * GRAV * 1.2 * (sp / 50) ** 2), c.p);   /* downforce: at 180 km/h it presses you down harder than gravity does */
+    if (nw && c.on) add(dn.clone().multiplyScalar(c.m * GRAV * Math.min(3, 1.6 * (sp / 25) ** 2)), c.p);   /* loops and wall turns hold you to them, the faster you go the harder (slow, and you peel off) */
+    F.addScaledVector(c.vel, -0.5 * sp); if (c.boost) F.addScaledVector(fw, c.m * 26);
+    /* loops and wall turns: the road steers the front wheels along itself, aiming a few metres ahead (you still need the speed to stay on) */
+    c.auto = 0; if (c.on && sp > 3) { const w = c.on.b.wp; let bi = 0, bd = 1e9; for (let i = 0; i < w.length; i++) { const d = w[i].p.distanceToSquared(c.p); if (d < bd) { bd = d; bi = i; } }
+      const dirn = w[bi].tan.dot(fw) >= 0 ? 1 : -1, tg = w[clamp(bi + dirn * 8, 0, w.length - 1)].p, a = tg.clone().sub(c.p); a.addScaledVector(up, -a.dot(up));
+      if (a.lengthSq() > 0.25) c.auto = clamp(Math.atan2(V(0, 0, 0).crossVectors(fw, a).dot(up), fw.dot(a)) * 1.4, -0.35, 0.35); }
+    c.vel.addScaledVector(F, PH / c.m); c.w.add(Tq.applyMatrix3(Iw).multiplyScalar(PH)); c.w.multiplyScalar(nw ? 0.996 : 0.9995);
+    if (!nw) { const iq = c.q.clone().invert(), wl = c.w.clone().applyQuaternion(iq); wl.x *= 1 - 2.5 * PH; wl.z *= 1 - 2.5 * PH; c.w.copy(wl.applyQuaternion(c.q)); c.w.addScaledVector(V(0, 0, 0).crossVectors(up, V(0, 1, 0)), 4 * PH); }   /* ...and slowly levels you, so you land on your wheels rather than bouncing off your tail */   /* in the air the air steadies its pitch and roll a little: you tilt over a jump, you don't cartwheel */
+    bodyHits(c, Iw);
+    c.p.addScaledVector(c.vel, PH); const w = c.w, q = c.q, dq = new THREE.Quaternion(w.x, w.y, w.z, 0).multiply(q); q.set(q.x + dq.x * PH / 2, q.y + dq.y * PH / 2, q.z + dq.z * PH / 2, q.w + dq.w * PH / 2).normalize();
+    const f2 = V(0, 0, 1).applyQuaternion(q); c.yaw = Math.atan2(f2.x, f2.z);
+  }
+  /* the body: points round its corners, roof and sides; any that end up in something get pushed out, with a knock that can spin or flip you */
+  function bodyHits(c, Iw) {
+    let imp = 0;
+    for (const lp of c.pts) { const P = lp.clone().applyQuaternion(c.q).add(c.p);
+      if (P.y < GY) imp = Math.max(imp, contact(c, Iw, P, V(0, 1, 0), GY - P.y, 0.6));
+      if (!nearA.length) continue; const d = P.clone().sub(c.p), L = d.length(); bray.set(c.p, d.divideScalar(L)); bray.far = L; const h = bray.intersectObjects(nearA, false)[0]; if (!h || !h.face) continue;
+      const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(bray.ray.direction) > 0) n.negate(); imp = Math.max(imp, contact(c, Iw, P, n, L - h.distance, 0.45)); }
+    if (imp > 6) { T.shake = Math.min(1, imp / 20); Snd.beep(60 + Math.random() * 40, 0.07); } if (imp > 1) c.hit++;
+  }
+  function contact(c, Iw, P, n, depth, mu) {
+    const r = P.clone().sub(c.p), vn = c.vel.clone().add(c.w.clone().cross(r)).dot(n); let im = 0;
+    if (vn < 0) { const k = 1 / c.m + n.dot(r.clone().cross(n).applyMatrix3(Iw).cross(r)), jn = -1.25 * vn / k; c.vel.addScaledVector(n, jn / c.m); c.w.add(r.clone().cross(n).multiplyScalar(jn).applyMatrix3(Iw)); im = -vn;
+      const v2 = c.vel.clone().add(c.w.clone().cross(r)), vt = v2.addScaledVector(n, -v2.dot(n)), vtl = vt.length();
+      if (vtl > 1e-3) { const t = vt.divideScalar(vtl), kt = 1 / c.m + t.dot(r.clone().cross(t).applyMatrix3(Iw).cross(r)), jt = Math.min(vtl / kt, mu * jn); c.vel.addScaledVector(t, -jt / c.m); c.w.add(r.clone().cross(t).multiplyScalar(-jt).applyMatrix3(Iw)); } }
+    if (depth > 0.01) c.p.addScaledVector(n, Math.min(0.2, (depth - 0.01) * 0.5));
+    return im;
+  }
   const fmt = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(3); };
   function drive(dt) {
-    const c = cr, K = Keys, ST = T.stats, thr = (K.KeyW || K.ArrowUp || tk.G) ? 1 : 0, brk = (K.KeyS || K.ArrowDown || tk.B) ? 1 : 0, st = ((K.KeyA || K.ArrowLeft || tk.L) ? 1 : 0) - ((K.KeyD || K.ArrowRight || tk.R) ? 1 : 0);
-    if (!run.go && (thr || st)) run.go = true; if (run.go && !run.done) run.t += dt;
-    if (c.guided) {   /* loops and wall turns: carried along the curve if you're fast enough */
-      const g = c.guided, w = g.w, L = g.L; let i = g.i; c.v += (thr * ST.acc * 0.8 - brk * 26) * dt - 9.8 * w[i].tan.y * dt; g.dist += c.v * dt; while (i < w.length - 1 && L[i + 1] <= g.dist) i++; g.i = i; g.s = i < w.length - 1 ? i + (g.dist - L[i]) / Math.max(1e-6, L[i + 1] - L[i]) : i;
-      if (i >= w.length - 1) { const e = w[w.length - 1]; c.p.copy(e.p).addScaledVector(e.side, g.d); c.yaw = Math.atan2(e.tan.x, e.tan.z); c.guided = null; c.ground = true; c.vy = 0; }
-      else if (c.v < 7 && w[i].up.y < 0.25) { const s = w[i]; c.guided = null; c.ground = false; c.vy = s.tan.y * c.v; c.yaw = Math.atan2(s.tan.x, s.tan.z); tip('Too slow!'); }
-      else { const a = w[i], b = w[i + 1], f = g.s - i, p = a.p.clone().lerp(b.p, f), up = a.up.clone().lerp(b.up, f).normalize(), tan = a.tan.clone().lerp(b.tan, f).normalize(), side = new THREE.Vector3().crossVectors(up, tan).normalize(); c.p.copy(p).addScaledVector(side, g.d);
-        c.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, tan)); c.yaw = Math.atan2(tan.x, tan.z); return; }
-    }
-    const fwd = V(Math.sin(c.yaw), 0, Math.cos(c.yaw));
-    const gv = c.grass ? ST.vmax * 0.4 : ST.vmax; if (c.ground) { c.v += (thr * (c.v < gv ? ST.acc * (c.grass ? 0.6 : 1) : 0) - brk * (c.v > 0 ? 32 : 12)) * dt; if (c.grass && c.v > gv) c.v *= 1 - 1.6 * dt;   /* off the road, on the grass: slow going */
-       c.v *= 1 - 0.12 * dt; if (!thr && !brk) c.v *= 1 - 0.25 * dt; c.v = clamp(c.v, -12, ST.vmax * 1.4); const hb = (K.Space || tk.H) ? 1 : 0; if (hb) c.v *= 1 - 0.9 * dt;   /* Space: handbrake, to swing round the tight ones */
-      c.yaw += st * dt * (2.4 * ST.grip * Math.min(1, Math.abs(c.v) / 6)) * (1 + hb * 0.6) * (c.sg || 1) * (c.grass ? 0.8 : 1) * (c.v < 0 ? -1 : 1) / (1 + Math.abs(c.v) / 90); }
-    else c.yaw += st * dt * 0.6;
-    const y0 = c.p.y; c.p.addScaledVector(fwd, bump(c, c.v * dt, fwd)); const hit = ground(c.p, y0 + (c.ground ? Math.max(0.7, Math.abs(c.v) * dt * 1.1) : 0.7));
-    if (c.ground) { if (hit && hit.point.y > c.p.y - 1.4) { c.sg = hit.object.userData.grip || 1; c.grass = !!hit.object.userData.grass; c.vy = (hit.point.y - y0) / dt; c.p.y = hit.point.y; const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld), yq = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), c.yaw); c.q.slerp(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), n).multiply(yq), Math.min(1, dt * 12)); }
-      else c.ground = false; }
-    else { c.vy -= 30 * dt; c.p.y += c.vy * dt; if (hit && c.vy < 0 && c.p.y <= hit.point.y + 0.05) { c.p.y = hit.point.y; c.ground = true; c.vy = 0; c.grass = !!hit.object.userData.grass; c.sg = hit.object.userData.grip || 1; Snd.beep(160, 0.04); } c.q.slerp(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), c.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -clamp(c.vy / 40, -0.5, 0.5))), Math.min(1, dt * 3)); }
-    if (c.p.y < -25) respawn();
-    /* the special pieces: into a loop or wall turn (either way round), boosters, checkpoints, the finish */
-    for (const b of built) { if (!b.D.guided || !b.wp || !c.ground) continue; const w = b.wp, s0 = w[0], s1 = w[w.length - 1];
-      if (s0.p.distanceTo(c.p) < 4.5 && s0.tan.dot(fwd) > 0.6) { const side = new THREE.Vector3().crossVectors(s0.up, s0.tan).normalize(); c.guided = guide(w, clamp(c.p.clone().sub(s0.p).dot(side), -3, 3)); break; }
-      if (s1.p.distanceTo(c.p) < 4.5 && s1.tan.dot(fwd) < -0.6) { const r = w.slice().reverse().map((s) => ({ p: s.p, tan: s.tan.clone().negate(), up: s.up, side: s.side })), side = new THREE.Vector3().crossVectors(r[0].up, r[0].tan).normalize(); c.guided = guide(r, clamp(c.p.clone().sub(r[0].p).dot(side), -3, 3)); break; } }
-    if (c.ground && built.some((b) => b.pc.t === 'boost' && b.wp.some((s) => s.p.distanceTo(c.p) < 5.5))) c.v = Math.min(ST.vmax * 1.45, c.v + 45 * dt);
-    const cp = built.find((b) => b.pc.t === 'cp' && b.G.position.distanceTo(c.p) < 6.5 && Math.abs(b.G.position.y - c.p.y) < 4); if (cp && !run.cps.has(cp)) { run.cps.add(cp); run.lastCp = cp; tip('Checkpoint ' + run.cps.size + ' / ' + run.need + '  ' + fmt(run.t)); Snd.beep(880, 0.05); }
-    const fin = built.find((b) => b.pc.t === 'finish' && b.G.position.distanceTo(c.p) < 5.5 && Math.abs(b.G.position.y - c.p.y) < 4); if (fin && run.go && !run.done) { if (run.cps.size < run.need) tip('You missed a checkpoint'); else finish(); }
+    const K = Keys, inp = { thr: (K.KeyW || K.ArrowUp || tk.G) ? 1 : 0, brk: (K.KeyS || K.ArrowDown || tk.B) ? 1 : 0, st: ((K.KeyA || K.ArrowLeft || tk.L) ? 1 : 0) - ((K.KeyD || K.ArrowRight || tk.R) ? 1 : 0), hb: (K.Space || tk.H) ? 1 : 0 };
+    if (!run.go && (inp.thr || inp.st || inp.brk)) run.go = true;
+    gatherNear(); acc = Math.min(acc + dt, PH * 8);
+    while (acc >= PH - 1e-9) { acc -= PH; cr.pp.copy(cr.p); cr.pq.copy(cr.q); stepCar(cr, inp); if (run.go && !run.done) run.t += PH; gates(); if (cr.p.y < -25) respawn(); }
+    /* draw the car between its last two physics steps (the screen and the physics tick at different rates; without this it judders) */
+    const al = clamp(acc / PH, 0, 1); cr.rp.copy(cr.pp).lerp(cr.p, al); cr.rq.copy(cr.pq).slerp(cr.q, al);
+    /* skid marks where a tyre slides on the road (a drift leaves two black lines) */
+    T.skid = 0; for (const W of cr.wh) { if (!W.pt || !W.slide || W.grass || W.slip < 2.5) continue; T.skid = Math.max(T.skid, Math.min(1, W.slip / 10)); mark(W.pt, W.n, cr.vel); }
+    if (V(0, 1, 0).applyQuaternion(cr.q).y < 0.3 && cr.vel.length() < 2) { if ((T.flipT = (T.flipT || 0) + dt) > 1.5 && !T.flipTip) { tip('Upside down? Press R to get back on (or ⟲ Checkpoint)'); T.flipTip = true; } } else { T.flipT = 0; T.flipTip = false; }
+  }
+  let SK = null, skN = 0; const SKN = 700, skO = new THREE.Object3D();
+  function mark(pt, n, v) { if (!SK) { const g = new THREE.PlaneGeometry(0.3, 0.85); g.rotateX(-Math.PI / 2); SK = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x15171b, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), SKN); SK.count = 0; SK.frustumCulled = false; S.add(SK); }
+    const d = v.clone().addScaledVector(n, -v.dot(n)); if (d.lengthSq() < 0.5) return; skO.position.copy(pt).addScaledVector(n, 0.02); skO.quaternion.setFromUnitVectors(V(0, 1, 0), n); skO.rotateY(Math.atan2(d.clone().applyQuaternion(skO.quaternion.clone().invert()).x, d.clone().applyQuaternion(skO.quaternion.clone().invert()).z)); skO.updateMatrix();
+    SK.setMatrixAt(skN % SKN, skO.matrix); skN++; SK.count = Math.min(SKN, skN); SK.instanceMatrix.needsUpdate = true; }
+  /* checkpoints and the finish */
+  function gates() {
+    const c = cr.p, cp = gl.find((b) => b.pc.t === 'cp' && b.G.position.distanceTo(c) < 6.5 && Math.abs(b.G.position.y + 0.8 - c.y) < 4); if (cp && !run.cps.has(cp)) { run.cps.add(cp); run.lastCp = cp; tip('Checkpoint ' + run.cps.size + ' / ' + run.need + '  ' + fmt(run.t)); Snd.beep(880, 0.05); }
+    const fin = gl.find((b) => b.pc.t === 'finish' && b.G.position.distanceTo(c) < 5.5 && Math.abs(b.G.position.y + 0.8 - c.y) < 4); if (fin && run.go && !run.done) { if (run.cps.size < run.need) { if (!run.miss) tip('You missed a checkpoint'); run.miss = true; } else finish(); } else run.miss = false;
   }
   function engine(on) {
-    if (!Snd.ok || !Snd.eng) return; const t = Snd.ctx.currentTime; if (!on || !cr) { Snd.eng.gain.setTargetAtTime(0, t, 0.05); Snd.wind.g.gain.setTargetAtTime(0, t, 0.05); Snd.rumble.g.gain.setTargetAtTime(0, t, 0.05); return; }
+    if (!Snd.ok || !Snd.eng) return; const t = Snd.ctx.currentTime; if (!on || !cr) { Snd.eng.gain.setTargetAtTime(0, t, 0.05); Snd.wind.g.gain.setTargetAtTime(0, t, 0.05); Snd.rumble.g.gain.setTargetAtTime(0, t, 0.05); Snd.skid.g.gain.setTargetAtTime(0, t, 0.05); return; }
     const sn = (CUR && CUR.snd) || { f: 1, lp: 1 }, v = Math.abs(cr.v), r = clamp(v / T.stats.vmax, 0, 1.2) * 5, g = Math.min(4, Math.floor(r)), rpm = 1100 + (r - g) * 4600 + (g ? 900 : 0), f0 = rpm / 60 * 2 * sn.f, thr = (Keys.KeyW || Keys.ArrowUp || tk.G) ? 1 : 0;
     Snd.o1.frequency.setTargetAtTime(f0, t, 0.03); Snd.o2.frequency.setTargetAtTime(f0 * 0.5, t, 0.03); Snd.o3.frequency.setTargetAtTime(f0 * 1.007, t, 0.03); Snd.o4.frequency.setTargetAtTime(f0 * 0.25, t, 0.03);
-    Snd.lp.frequency.setTargetAtTime((380 + thr * 1500 + rpm * 0.28) * sn.lp, t, 0.05); Snd.eng.gain.setTargetAtTime(0.07 + 0.15 * thr, t, 0.04); Snd.wind.g.gain.setTargetAtTime(Math.pow(clamp(v / 70, 0, 1), 1.6) * 0.5, t, 0.1); Snd.wind.f.frequency.setTargetAtTime(350 + v * 18, t, 0.1); Snd.rumble.g.gain.setTargetAtTime((cr.grass ? 0.3 : 0.04) * clamp(v / 25, 0, 1) * (cr.ground ? 1 : 0), t, 0.1);
+    Snd.lp.frequency.setTargetAtTime((380 + thr * 1500 + rpm * 0.28) * sn.lp, t, 0.05); Snd.eng.gain.setTargetAtTime(0.07 + 0.15 * thr, t, 0.04); Snd.wind.g.gain.setTargetAtTime(Math.pow(clamp(v / 70, 0, 1), 1.6) * 0.5, t, 0.1); Snd.wind.f.frequency.setTargetAtTime(350 + v * 18, t, 0.1); Snd.skid.g.gain.setTargetAtTime((T.skid || 0) * 0.3, t, 0.05); Snd.rumble.g.gain.setTargetAtTime((cr.grass ? 0.3 : 0.04) * clamp(v / 25, 0, 1) * (cr.ground ? 1 : 0), t, 0.1);
   }
   const MED = [['Author', 1], ['Gold', 1.1], ['Silver', 1.25], ['Bronze', 1.5]];
   function finish() {
@@ -321,20 +384,26 @@ const TB = (function () {
       const tg = V(orbit.tx, T.lvl * HS, orbit.tz); cam.up.set(0, 1, 0); cam.position.set(tg.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist, tg.y + Math.sin(orbit.pitch) * orbit.dist, tg.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist); cam.lookAt(tg);
       lvlPlane.position.y = T.lvl * HS + 0.02; grid.position.y = T.lvl * HS; const hc = T.tool === 'place' ? hoverCell() : null, mh0 = hc ? matchH(T.piece, hc[0], hc[1], T.rot) : null, mh = mh0 != null ? mh0 : (hc && hc[2] != null ? hc[2] : null); if (mh !== T.mh) { T.mh = mh; status(); } if (ghost && hc) { const gh = mh != null ? mh : T.lvl; ghost.position.set(hc[0] * CELL, gh * HS, hc[1] * CELL); ghost.rotation.y = T.rot * Math.PI / 2; const ok = fits({ t: T.piece, i: hc[0], k: hc[1], h: gh, r: T.rot }); ghost.traverse((o) => { if (o.isMesh) o.material = ok ? M.ghost : M.bad; }); } }
     else if (cr) {
-      drive(dt); engine(true); CAR.position.copy(cr.p); CAR.quaternion.copy(cr.q); el.spd.textContent = Math.round(Math.abs(cr.v) * 3.6) + ' km/h'; el.tm.textContent = fmt(run.t); el.cp.textContent = 'Checkpoints ' + run.cps.size + ' / ' + run.need + (best && best.best ? ' · Best ' + fmt(best.best) : '');
+      drive(dt); engine(true); CAR.position.copy(cr.rp); CAR.quaternion.copy(cr.rq); el.spd.textContent = Math.round(Math.abs(cr.v) * 3.6) + ' km/h'; el.tm.textContent = fmt(run.t); el.cp.textContent = 'Checkpoints ' + run.cps.size + ' / ' + run.need + (best && best.best ? ' · Best ' + fmt(best.best) : '');
       if (run.go && !run.done) { rt += dt; if (rt > 0.1) { rt = 0; run.rec.push([+run.t.toFixed(2), +cr.p.x.toFixed(2), +cr.p.y.toFixed(2), +cr.p.z.toFixed(2), +cr.q.x.toFixed(3), +cr.q.y.toFixed(3), +cr.q.z.toFixed(3), +cr.q.w.toFixed(3)]); } }
       if (T.gh && run.go) { const g = T.gh; let i = 0; while (i < g.length - 1 && g[i + 1][0] < run.t) i++; const a = g[i], b = g[Math.min(i + 1, g.length - 1)], f = b[0] > a[0] ? clamp((run.t - a[0]) / (b[0] - a[0]), 0, 1) : 0;
         GHO.position.set(a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f); GHO.quaternion.set(a[4], a[5], a[6], a[7]).slerp(new THREE.Quaternion(b[4], b[5], b[6], b[7]), f); GHO.visible = true; }
-      const up = V(0, 1, 0).applyQuaternion(cr.q), f = V(0, 0, 1).applyQuaternion(cr.q), L = (CUR && CUR.hl) || 2.2, top = (CUR && CUR.top) || 1.4;
-      if (fpView) { cam.position.copy(cr.p).addScaledVector(up, top * 0.8).addScaledVector(f, 0.3); cam.up.copy(up); cam.lookAt(cam.position.clone().add(f)); }
-      else { const want = cr.guided ? cr.p.clone().addScaledVector(f, -(L * 2 + 5)).addScaledVector(up, top + 2.6) : cr.p.clone().addScaledVector(V(Math.sin(cr.yaw), 0, Math.cos(cr.yaw)), -(L * 2 + 5.5)).add(V(0, top + 2.8, 0)); cam.position.lerp(want, Math.min(1, dt * 6)); cam.up.lerp(cr.guided ? up : V(0, 1, 0), Math.min(1, dt * 4)); cam.lookAt(cr.p.clone().addScaledVector(up, top * 0.8).addScaledVector(f, 4)); }
-      if (cr.grass && cr.ground) cam.position.y += (Math.random() - 0.5) * 0.08 * Math.min(1, Math.abs(cr.v) / 10);   /* bumpy */
-      if (T.shake > 0) { cam.position.x += (Math.random() - 0.5) * T.shake * 0.7; cam.position.y += (Math.random() - 0.5) * T.shake * 0.7; T.shake = Math.max(0, T.shake - dt * 3); }   /* a knock */
+      const up = V(0, 1, 0).applyQuaternion(cr.rq), f = V(0, 0, 1).applyQuaternion(cr.rq), L = (CUR && CUR.hl) || 2.2, top = (CUR && CUR.top) || 1.4, sm1 = (k) => 1 - Math.exp(-dt * k);
+      /* the chase camera follows the road's slope under the wheels (so round a loop it turns with you) and the way the car points, both smoothed:
+         it doesn't copy the body's lean, dip and bounce. In the air, or tumbling, it stays level behind you */
+      if (!T.camU) { T.camU = V(0, 1, 0); T.camF = f.clone().setY(0); if (T.camF.lengthSq() < 1e-4) T.camF.set(0, 0, 1); T.camF.normalize(); }
+      T.camU.lerp(cr.sn || V(0, 1, 0), sm1(cr.sn ? 5 : 2)).normalize();
+      const hf = f.clone().addScaledVector(T.camU, -f.dot(T.camU)); if (hf.lengthSq() > 0.04) T.camF.lerp(hf.normalize(), sm1(7)); T.camF.addScaledVector(T.camU, -T.camF.dot(T.camU)).normalize();
+      const cu = T.camU, cf = T.camF;
+      if (fpView) { cam.position.copy(cr.rp).addScaledVector(up, 0.45).addScaledVector(f, 0.2); cam.up.copy(up); cam.lookAt(cam.position.clone().add(f)); }
+      else { const want = cr.rp.clone().addScaledVector(cf, -(L * 2 + 4.5)).addScaledVector(cu, top + 1.6); if (!T.camP) T.camP = want.clone(); T.camP.lerp(want, sm1(14)); cam.position.copy(T.camP); cam.up.copy(cu); cam.lookAt(cr.rp.clone().addScaledVector(cu, 0.9).addScaledVector(cf, 3)); }
+      if (cr.grass && cr.ground) cam.position.addScaledVector(cu, Math.sin(App.time * 31) * Math.sin(App.time * 17) * 0.025 * Math.min(1, Math.abs(cr.v) / 12));   /* a gentle rumble on the grass */
+      if (T.shake > 0) { cam.position.addScaledVector(cu, Math.sin(App.time * 60) * T.shake * 0.25); T.shake = Math.max(0, T.shake - dt * 4); }   /* a knock */
     }
     renderer.setRenderTarget(null); renderer.render(S, cam);
   };
   /* for the tests */
-  T.st = () => ({ on: T.on, mode: T.mode, pieces: track.length, cur: T.cur, car: cr && { p: cr.p.toArray(), v: cr.v, ground: cr.ground, grass: !!cr.grass, guided: !!cr.guided, yaw: cr.yaw }, run: run && { t: run.t, cps: run.cps.size, need: run.need, done: run.done } });
-  T.dbg = { selPc, movePc, moveDir, setTool, matchH, fits, solids: () => solids.length, built: () => built, stats: () => T.stats, place: (pc) => { if (!fits(pc)) return false; track.push(pc); undo.push({ a: 'add', pc }); edited(); return true; }, undo: doUndo, code, parse, setCar: (p, yaw, v) => { cr.p.set(p[0], p[1], p[2]); cr.yaw = yaw; cr.v = v; cr.guided = null; cr.ground = true; cr.vy = 0; cr.q.setFromAxisAngle(V(0, 1, 0), yaw); }, tk, startDrive, toEdit, orbit, rec, cam: () => cam };
+  T.st = () => ({ on: T.on, mode: T.mode, pieces: track.length, cur: T.cur, car: cr && { p: cr.p.toArray(), v: cr.v, sp: cr.vel.length(), ground: cr.ground, nw: cr.nw, grass: !!cr.grass, yaw: cr.yaw, upY: V(0, 1, 0).applyQuaternion(cr.q).y, hit: cr.hit, slide: cr.wh.filter((w) => w.slide).length }, run: run && { t: run.t, cps: run.cps.size, need: run.need, done: run.done } });
+  T.dbg = { car: () => cr, phys: (n) => { for (let i = 0; i < n; i++) drive(PH); }, skids: () => skN, selPc, movePc, moveDir, setTool, matchH, fits, solids: () => solids.length, built: () => built, stats: () => T.stats, place: (pc) => { if (!fits(pc)) return false; track.push(pc); undo.push({ a: 'add', pc }); edited(); return true; }, undo: doUndo, code, parse, setCar: (p, yaw, v) => { const q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw); cr = newCar(V(p[0], p[1] + RIDE + 0.02, p[2]), q); cr.vel.copy(V(0, 0, 1).applyQuaternion(q).multiplyScalar(v)); acc = 0; gatherNear(); }, tk, startDrive, toEdit, orbit, rec, cam: () => cam };
   return T;
 })();
